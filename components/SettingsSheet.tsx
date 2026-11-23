@@ -1,0 +1,127 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import type { Session } from "@supabase/supabase-js";
+import { supabase } from "@/lib/supabase";
+import type { Category, Household, Member } from "@/lib/types";
+
+export default function SettingsSheet({ session, household, members, onClose, onHousehold, onLeft, toast }: {
+  session: Session; household: Household; members: Member[];
+  onClose: () => void; onHousehold: (h: Household) => void; onLeft: () => void; toast: (html: string) => void;
+}) {
+  const [show, setShow] = useState(false);
+  const [name, setName] = useState(household.name);
+  const [cats, setCats] = useState<Category[]>(household.categories.map((c) => ({ ...c })));
+  const [confirmLeave, setConfirmLeave] = useState(false);
+  useEffect(() => { requestAnimationFrame(() => setShow(true)); }, []);
+
+  const close = () => { setShow(false); setTimeout(onClose, 220); };
+  const link = typeof window !== "undefined" ? `${window.location.origin}/?invite=${household.invite_code}` : "";
+
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(link); toast("招待リンクをコピーしました"); }
+    catch { toast("コピーできませんでした。リンクを長押ししてコピーしてください"); }
+  };
+  const share = async () => {
+    if (navigator.share) {
+      try { await navigator.share({ title: "おうち食品ストックへの招待", text: `「${household.name}」のストックに参加してね`, url: link }); } catch {}
+    } else copy();
+  };
+  const regen = async () => {
+    const { data, error } = await supabase.rpc("regenerate_invite", { p_household: household.id });
+    if (error) { toast("作り直せませんでした"); return; }
+    onHousehold({ ...household, invite_code: data as string });
+    toast("招待リンクを作り直しました。古いリンクは使えなくなります");
+  };
+  const saveName = async () => {
+    const n = name.trim() || "わが家";
+    const { error } = await supabase.from("households").update({ name: n }).eq("id", household.id);
+    if (!error) { onHousehold({ ...household, name: n }); toast("世帯名を変更しました"); }
+  };
+  const saveCats = async () => {
+    let next = cats.filter((c) => c.name.trim()).map((c) => ({ ...c, name: c.name.trim(), icon: c.icon.trim() || "🏷️" }));
+    if (!next.find((c) => c.id === "other")) next = [...next, { id: "other", name: "その他", icon: "📦" }];
+    const removed = household.categories.filter((c) => !next.find((n) => n.id === c.id)).map((c) => c.id);
+    const { error } = await supabase.from("households").update({ categories: next }).eq("id", household.id);
+    if (error) { toast("保存できませんでした"); return; }
+    if (removed.length) await supabase.from("items").update({ cat: "other" }).eq("household_id", household.id).in("cat", removed);
+    onHousehold({ ...household, categories: next });
+    toast("カテゴリを保存しました");
+  };
+  const leave = async () => {
+    const { error } = await supabase.from("household_members").delete()
+      .eq("household_id", household.id).eq("user_id", session.user.id);
+    if (error) { toast("抜けられませんでした"); return; }
+    onClose(); onLeft();
+  };
+
+  const inputStyle = { padding: 10, border: "1px solid var(--line)", borderRadius: 10, fontSize: 15 } as const;
+
+  return (
+    <>
+      <div className={"scrim" + (show ? " show" : "")} onClick={close} />
+      <div className={"sheet" + (show ? " show" : "")} role="dialog" aria-modal="true">
+        <div className="grab" />
+        <div className="nm" style={{ fontSize: 18, fontWeight: 900 }}>⚙️ 設定</div>
+
+        <div className="h2">🏠 世帯</div>
+        <div className="row">
+          <input style={{ ...inputStyle, flex: 1 }} value={name} onChange={(e) => setName(e.target.value)} />
+          <button className="act" style={{ padding: "10px 14px" }} onClick={saveName}>保存</button>
+        </div>
+
+        <div className="h2">👪 家族を招待 <span className="sub">リンクを開いて登録すると同じ世帯に入れます</span></div>
+        <div className="tip" style={{ marginTop: 0, wordBreak: "break-all", userSelect: "all" }}>{link}</div>
+        <div className="actions">
+          <button className="act primary" onClick={share}>📤 送る</button>
+          <button className="act" onClick={copy}>📋 コピー</button>
+          <button className="act full" style={{ fontWeight: 500, fontSize: 13 }} onClick={regen}>🔄 招待リンクを作り直す(古いリンクを無効化)</button>
+        </div>
+
+        <div className="h2">メンバー <span className="sub">{members.length}人</span></div>
+        <div className="recent">
+          {members.map((m) => (
+            <div key={m.user_id} className="recent-item">
+              <span className="e">{m.role === "owner" ? "👑" : "🙂"}</span>
+              <div>{m.display_name || "(名前なし)"}{m.user_id === session.user.id && <small>(あなた)</small>}</div>
+            </div>
+          ))}
+        </div>
+
+        <div className="h2">🏷️ カテゴリ <span className="sub">削除した分の食品は「その他」へ</span></div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          {cats.map((c, n) => (
+            <div key={c.id} className="row">
+              <input style={{ ...inputStyle, width: 52, textAlign: "center" }} maxLength={2} value={c.icon}
+                onChange={(e) => setCats(cats.map((x, j) => (j === n ? { ...x, icon: e.target.value } : x)))} />
+              <input style={{ ...inputStyle, flex: 1 }} value={c.name}
+                onChange={(e) => setCats(cats.map((x, j) => (j === n ? { ...x, name: e.target.value } : x)))} />
+              {c.id === "other" ? <span style={{ width: 36 }} /> : (
+                <button style={{ width: 36, height: 36, borderRadius: 10, background: "var(--soft)" }}
+                  onClick={() => setCats(cats.filter((_, j) => j !== n))}>✕</button>
+              )}
+            </div>
+          ))}
+        </div>
+        <div className="actions">
+          <button className="act" onClick={() => {
+            const i = cats.findIndex((c) => c.id === "other");
+            const add = { id: crypto.randomUUID().slice(0, 8), name: "新しいカテゴリ", icon: "🏷️" };
+            setCats(i < 0 ? [...cats, add] : [...cats.slice(0, i), add, ...cats.slice(i)]);
+          }}>＋ 追加</button>
+          <button className="act primary" onClick={saveCats}>保存</button>
+        </div>
+
+        <div className="h2">👤 アカウント</div>
+        <div className="note" style={{ marginTop: 0 }}>{session.user.email}</div>
+        <div className="actions">
+          <button className="act" onClick={() => supabase.auth.signOut()}>ログアウト</button>
+          {!confirmLeave
+            ? <button className="act" style={{ color: "var(--red)" }} onClick={() => setConfirmLeave(true)}>世帯から抜ける</button>
+            : <button className="act" style={{ background: "var(--red)", color: "#fff" }} onClick={leave}>本当に抜ける</button>}
+        </div>
+        <button className="del" style={{ color: "var(--sub)" }} onClick={close}>閉じる</button>
+      </div>
+    </>
+  );
+}

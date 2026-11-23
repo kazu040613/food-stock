@@ -1,0 +1,45 @@
+export type Store = "fridge" | "vege" | "freezer" | "room";
+export type ItemType = "shomi" | "shohi" | "bought";
+export type Status = "expired" | "soon" | "week" | "ok";
+
+export type Category = { id: string; name: string; icon: string };
+
+export type Household = {
+  id: string;
+  name: string;
+  invite_code: string;
+  categories: Category[];
+};
+
+export type Member = { user_id: string; display_name: string; role: "owner" | "member" };
+
+export type Item = {
+  id: string;
+  household_id: string;
+  name: string;
+  cat: string;
+  store: Store;
+  type: ItemType;
+  date: string; // YYYY-MM-DD(購入日管理なら購入日)
+  est: number | null; // 購入日管理の使い切り目安(日)
+  qty: number;
+  unit: string;
+  memo: string;
+  opened: boolean;
+  opened_at: string | null;
+  code: string | null;
+  created_at: string;
+};
+
+export type Barcode = {
+  household_id: string;
+  code: string;
+  name: string;
+  cat: string;
+  store: Store;
+  type: ItemType;
+  unit: string;
+  est: number | null;
+};
+
+export type ItemDraft = Omit<Item, "id" | "household_id" | "created_at">;
