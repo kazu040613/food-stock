@@ -1,5 +1,5 @@
 import { FOODS, FREEZE_DAYS, FREEZE_TIP, RECIPES, type Food, type Recipe } from "./foods";
-import type { Category, Item, Status, Store } from "./types";
+import type { Category, CookAction, HouseRecipe, Item, Status, Store } from "./types";
 
 export const S: Record<Store, string> = { fridge: "冷蔵", vege: "野菜室", freezer: "冷凍", room: "常温" };
 export const SI: Record<Store, string> = { fridge: "🧊", vege: "🥬", freezer: "❄️", room: "🧺" };
@@ -88,22 +88,70 @@ export function longLabel(i: Item): string {
 }
 export const byDeadline = (a: Item, b: Item) => deadline(a).localeCompare(deadline(b));
 
+/* ---------- 数量 ---------- */
+/** 1.5 → "1½"、0.5 → "½"、2 → "2" */
+export const fmtQty = (n: number) => {
+  const v = Math.round(Number(n) * 100) / 100;
+  const w = Math.floor(v), r = Math.round((v - w) * 100) / 100;
+  if (r === 0) return String(w);
+  if (r === 0.5) return w ? `${w}½` : "½";
+  return String(v);
+};
+/** DB(リアルタイム含む)から来た行の数量を数値にそろえる */
+export const normItem = (x: Item): Item => ({ ...x, qty: Number(x.qty) });
+
 /* ---------- レシピ ---------- */
-export type ScoredRecipe = { r: Recipe; miss: string[]; all: Item[]; hot: Item[] };
-export function scoreRecipes(items: Item[]): ScoredRecipe[] {
+export type AnyRecipe = Recipe & { id?: string; custom?: boolean; memo?: string };
+export type ScoredRecipe = { r: AnyRecipe; miss: string[]; all: Item[]; hot: Item[] };
+
+/** 材料として同じものとみなす食品(冷凍うどん → うどん など) */
+const SAME_AS: Record<string, string> = { "冷凍うどん": "うどん" };
+const baseCanon = (n: string) => { const c = canon(n); return SAME_AS[c] ?? c; };
+
+/**
+ * ストックの食品が材料に当てはまるか。
+ * 食品データにあるものは「同じ食品か」で判定する(「玉ねぎ」は「ねぎ」に当てはまらない)。
+ * データにない食品だけ、名前に材料名が含まれるかで判定する。
+ */
+export const matchIngredient = (itemName: string, ing: string) =>
+  baseCanon(itemName) === baseCanon(ing) || (!lookupFood(itemName) && ing.length >= 2 && itemName.includes(ing));
+
+/** 材料名に合うストックを探す("A|B" はどちらか) */
+export function findStock(ing: string, items: Item[]): Item | undefined {
   const stock = items.filter((i) => i.qty > 0);
-  const find = (ing: string) =>
-    ing.split("|").map((a) => stock.find((i) => canon(i.name) === a || (a.length >= 2 && i.name.includes(a)))).find(Boolean);
-  return RECIPES.map((r) => {
-    const have: Item[] = [];
-    const miss: string[] = [];
-    r.need.forEach((ing) => { const it = find(ing); if (it) have.push(it); else miss.push(ing.split("|")[0]); });
-    const opt = r.opt.map(find).filter((x): x is Item => Boolean(x));
-    const all = [...new Set([...have, ...opt])];
-    return { r, miss, all, hot: all.filter(isHot) };
-  })
+  return ing.split("|").map((a) => stock.find((i) => matchIngredient(i.name, a))).find(Boolean);
+}
+
+export const toRecipe = (h: HouseRecipe): AnyRecipe =>
+  ({ n: h.name, e: h.emoji || "🍳", need: h.need, opt: h.opt, id: h.id, custom: true, memo: h.memo });
+
+export function scoreOne(r: AnyRecipe, items: Item[]): ScoredRecipe {
+  const have: Item[] = [];
+  const miss: string[] = [];
+  r.need.forEach((ing) => { const it = findStock(ing, items); if (it) have.push(it); else miss.push(ing.split("|")[0]); });
+  const opt = r.opt.map((ing) => findStock(ing, items)).filter((x): x is Item => Boolean(x));
+  const all = [...new Set([...have, ...opt])];
+  return { r, miss, all, hot: all.filter(isHot) };
+}
+const byScore = (a: ScoredRecipe, b: ScoredRecipe) =>
+  a.miss.length - b.miss.length || b.hot.length - a.hot.length || b.all.length - a.all.length;
+
+/** 作れそうなレシピ(足りないのが1品まで)。自分のレシピも含める */
+export function scoreRecipes(items: Item[], custom: HouseRecipe[] = []): ScoredRecipe[] {
+  return [...RECIPES, ...custom.map(toRecipe)].map((r) => scoreOne(r, items))
     .filter((x) => x.miss.length === 0 || (x.miss.length === 1 && x.all.length >= 1))
-    .sort((a, b) => a.miss.length - b.miss.length || b.hot.length - a.hot.length || b.all.length - a.all.length);
+    .sort(byScore);
+}
+/** 自分のレシピは全部(作れる順) */
+export const scoreCustom = (items: Item[], custom: HouseRecipe[]) =>
+  custom.map(toRecipe).map((r) => scoreOne(r, items)).sort(byScore);
+
+/** 「作った!」の最初の減らし方:少しずつ使うもの(調味料・米・パスタなど)は減らさない */
+export function defaultCookAction(i: Item): CookAction {
+  if (i.cat === "season") return "keep";
+  const c = canon(i.name);
+  if (["米", "パスタ", "砂糖", "ごま油"].includes(c)) return "keep";
+  return "one";
 }
 
 /** トーストなどHTMLに入れる文字列をエスケープ */

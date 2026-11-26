@@ -6,12 +6,12 @@ import {
   addDays, byDeadline, catOf, emojiOf, esc, freezeDays, freezeTip, isUrgent, longLabel, lookupFood, md, S, SI, scoreRecipes,
   status, STORES,
 } from "@/lib/logic";
-import type { Barcode, Category, Item, ItemDraft, ItemType, Store } from "@/lib/types";
+import type { Barcode, Category, HouseRecipe, Item, ItemDraft, ItemType, Store } from "@/lib/types";
 
 export type ScanResult = { code: string; nonce: number };
 
 type Props = {
-  cats: Category[]; items: Item[]; barcodes: Barcode[]; recent: string[];
+  cats: Category[]; items: Item[]; barcodes: Barcode[]; recent: string[]; recipes: HouseRecipe[];
   editing: Item | null; setEditing: (i: Item | null) => void; scan: ScanResult | null;
   onScan: () => void; onSave: (d: ItemDraft[], editingId?: string) => void; onDelete: (i: Item) => void;
   onDetail: (i: Item) => void; onGo: (t: "stock" | "recipe", place?: string) => void; toast: (html: string) => void;
@@ -146,7 +146,7 @@ export default function AddTab(p: Props) {
   /* ----- ホームの要約 ----- */
   const recentItems = p.recent.map((id) => items.find((i) => i.id === id)).filter((x): x is Item => Boolean(x));
   const hurry = items.filter(isUrgent).sort(byDeadline);
-  const top = scoreRecipes(items).find((x) => !x.miss.length);
+  const top = scoreRecipes(items, p.recipes).find((x) => !x.miss.length);
 
   return (
     <div className="tab on">

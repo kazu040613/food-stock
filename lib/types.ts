@@ -46,3 +46,18 @@ export type Barcode = {
 };
 
 export type ItemDraft = Omit<Item, "id" | "household_id" | "created_at">;
+
+/** わが家のレシピ */
+export type HouseRecipe = {
+  id: string;
+  household_id: string;
+  name: string;
+  emoji: string;
+  need: string[]; // 必ず使う材料
+  opt: string[];  // あれば使う材料
+  memo: string;   // 作り方のメモやURL
+  created_at: string;
+};
+
+/** 「作った!」での減らし方 */
+export type CookAction = "one" | "half" | "all" | "keep";

@@ -3,15 +3,15 @@
 import { useEffect, useState } from "react";
 import Sheet from "./Sheet";
 import {
-  addDays, canFreeze, catOf, emojiOf, freezeDays, freezeTip, isFrozen, longLabel, lookupFood, md, S, SI, status,
+  addDays, canFreeze, catOf, emojiOf, fmtQty, freezeDays, freezeTip, isFrozen, longLabel, lookupFood, md, S, SI, status,
 } from "@/lib/logic";
 import type { Category, Item } from "@/lib/types";
 
-export default function DetailSheet({ item, cats, onClose, onQty, onOpen, onDone, onEdit, onDelete, onFreeze, onThaw }: {
+export default function DetailSheet({ item, cats, onClose, onQty, onOpen, onDone, onEdit, onDelete, onFreeze, onThaw, onHalf }: {
   item: Item | null; cats: Category[]; onClose: () => void;
   onQty: (i: Item, n: number) => void; onOpen: (i: Item) => void; onDone: (i: Item) => void;
   onEdit: (i: Item) => void; onDelete: (i: Item) => void;
-  onFreeze: (i: Item, n: number) => void; onThaw: (i: Item) => void;
+  onFreeze: (i: Item, n: number) => void; onThaw: (i: Item) => void; onHalf: (i: Item) => void;
 }) {
   const show = Boolean(item);
   const i = item;
@@ -65,11 +65,12 @@ export default function DetailSheet({ item, cats, onClose, onQty, onOpen, onDone
         </div>
         <div className="block row">
           <b style={{ fontSize: 14 }}>残り</b>
-          <div className="stepper" style={{ marginLeft: "auto" }}>
-            <button onClick={() => onQty(i, i.qty - 1)}>−</button>
-            <input type="number" value={i.qty} readOnly />
+          <button className="half-btn" onClick={() => onHalf(i)}>½使った</button>
+          <div className="stepper" style={{ marginLeft: 8 }}>
+            <button onClick={() => onQty(i, Math.round((i.qty - 1) * 100) / 100)}>−</button>
+            <span className="qty-v">{fmtQty(i.qty)}</span>
             <span className="unit">{i.unit}</span>
-            <button onClick={() => onQty(i, i.qty + 1)}>＋</button>
+            <button onClick={() => onQty(i, Math.round((i.qty + 1) * 100) / 100)}>＋</button>
           </div>
         </div>
         <div className="actions">

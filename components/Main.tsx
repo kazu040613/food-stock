@@ -3,14 +3,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
-import { addDays, emojiOf, esc, freezeDays, isUrgent, lookupFood, md, S, SI } from "@/lib/logic";
-import type { Barcode, Household, Item, ItemDraft, Member } from "@/lib/types";
+import { addDays, emojiOf, esc, fmtQty, freezeDays, isUrgent, lookupFood, md, normItem, S, SI, type AnyRecipe } from "@/lib/logic";
+import type { Barcode, Household, HouseRecipe, Item, ItemDraft, Member } from "@/lib/types";
 import AddTab, { type ScanResult } from "./AddTab";
 import StockTab from "./StockTab";
 import RecipeTab from "./RecipeTab";
 import DetailSheet from "./DetailSheet";
 import SettingsSheet from "./SettingsSheet";
 import Scanner from "./Scanner";
+import CookSheet, { type CookChange } from "./CookSheet";
+import RecipeEditSheet, { type RecipeDraft } from "./RecipeEditSheet";
 
 type Tab = "add" | "stock" | "recipe";
 type Step = { kind: "insert"; id: string } | { kind: "delete"; item: Item } | { kind: "update"; before: Item };
@@ -24,6 +26,9 @@ export default function Main({ session, householdId, onLeft }: {
   const [members, setMembers] = useState<Member[]>([]);
   const [items, setItems] = useState<Item[]>([]);
   const [barcodes, setBarcodes] = useState<Barcode[]>([]);
+  const [recipes, setRecipes] = useState<HouseRecipe[]>([]);
+  const [cooking, setCooking] = useState<AnyRecipe | null>(null);
+  const [recipeEdit, setRecipeEdit] = useState<{ open: boolean; r: HouseRecipe | null }>({ open: false, r: null });
   const [loading, setLoading] = useState(true);
   const [loadErr, setLoadErr] = useState("");
   const [tab, setTab] = useState<Tab>("add");
@@ -48,17 +53,19 @@ export default function Main({ session, householdId, onLeft }: {
 
   /* ---------- 読み込み ---------- */
   const loadAll = useCallback(async () => {
-    const [h, m, it, bc] = await Promise.all([
+    const [h, m, it, bc, rc] = await Promise.all([
       supabase.from("households").select("id,name,invite_code,categories").eq("id", householdId).single(),
       supabase.from("household_members").select("user_id,display_name,role").eq("household_id", householdId),
       supabase.from("items").select("*").eq("household_id", householdId),
       supabase.from("barcodes").select("*").eq("household_id", householdId),
+      supabase.from("household_recipes").select("*").eq("household_id", householdId).order("created_at"),
     ]);
-    const e = h.error || m.error || it.error || bc.error;
+    const e = h.error || m.error || it.error || bc.error || rc.error;
     if (e) { setLoadErr(e.message); setLoading(false); return; }
     setHousehold(h.data as Household);
     setMembers((m.data ?? []) as Member[]);
-    setItems((it.data ?? []) as Item[]);
+    setItems(((it.data ?? []) as Item[]).map(normItem));
+    setRecipes((rc.data ?? []) as HouseRecipe[]);
     setBarcodes((bc.data ?? []) as Barcode[]);
     setLoading(false);
   }, [householdId]);
@@ -82,7 +89,7 @@ export default function Main({ session, householdId, onLeft }: {
           const id = (p.old as Item).id;
           setItems((xs) => xs.filter((x) => x.id !== id));
         } else {
-          const row = p.new as Item;
+          const row = normItem(p.new as Item);
           setItems((xs) => (xs.some((x) => x.id === row.id) ? xs.map((x) => (x.id === row.id ? row : x)) : [...xs, row]));
         }
       })
@@ -90,6 +97,11 @@ export default function Main({ session, householdId, onLeft }: {
         if (p.eventType === "DELETE") return;
         const row = p.new as Barcode;
         setBarcodes((xs) => [...xs.filter((x) => x.code !== row.code), row]);
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "household_recipes", filter }, (p) => {
+        if (p.eventType === "DELETE") { const id = (p.old as HouseRecipe).id; setRecipes((xs) => xs.filter((x) => x.id !== id)); return; }
+        const row = p.new as HouseRecipe;
+        setRecipes((xs) => (xs.some((x) => x.id === row.id) ? xs.map((x) => (x.id === row.id ? row : x)) : [...xs, row]));
       })
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "households", filter: `id=eq.${householdId}` }, (p) => {
         setHousehold((h) => (h ? { ...h, ...(p.new as Household) } : h));
@@ -203,10 +215,55 @@ export default function Main({ session, householdId, onLeft }: {
       moveTo ? `${SI[moveTo]} ${S[moveTo]}に移してね` : "開封済みにしました");
   };
 
-  const consumeOne = (it: Item) => {
-    if (it.qty <= 1) { removeItem(it, "使い切りました 🎉"); return; }
-    const n = it.qty - 1;
-    patchItem(it, { qty: n }, `${esc(emojiOf(it, household?.categories ?? []))} ${esc(it.name)} を1つ使いました(残り${n}${esc(it.unit)})`);
+  const consume = (it: Item, amount: number) => {
+    const n = Math.round((it.qty - amount) * 100) / 100;
+    if (n <= 0) { removeItem(it, "使い切りました 🎉"); return; }
+    patchItem(it, { qty: n },
+      `${esc(emojiOf(it, household?.categories ?? []))} ${esc(it.name)} を${amount === 0.5 ? "半分" : "1つ"}使いました(残り${fmtQty(n)}${esc(it.unit)})`);
+  };
+  const consumeOne = (it: Item) => consume(it, 1);
+
+  /** 「作った!」:まとめて減らす */
+  const applyCook = async (r: AnyRecipe, changes: CookChange[]) => {
+    setCooking(null);
+    const steps: Step[] = [];
+    const del: string[] = [];
+    const ups: { id: string; qty: number }[] = [];
+    for (const { item, action } of changes) {
+      const n = action === "all" ? 0 : Math.round((item.qty - (action === "half" ? 0.5 : 1)) * 100) / 100;
+      if (n <= 0) { del.push(item.id); steps.push({ kind: "delete", item }); }
+      else { ups.push({ id: item.id, qty: n }); steps.push({ kind: "update", before: item }); }
+    }
+    setItems((xs) => xs.filter((x) => !del.includes(x.id)).map((x) => { const u = ups.find((y) => y.id === x.id); return u ? { ...x, qty: u.qty } : x; }));
+    const res = await Promise.all([
+      ...(del.length ? [supabase.from("items").delete().in("id", del)] : []),
+      ...ups.map((u) => supabase.from("items").update({ qty: u.qty }).eq("id", u.id)),
+    ]);
+    const err = res.find((x) => x.error)?.error ?? null;
+    if (err) { loadAll(); fail(err); return; }
+    showToast(`${esc(r.e)} ${esc(r.n)}を作りました!` + (changes.length ? `<br>${changes.length}品のストックを更新` : ""), steps.length ? steps : undefined);
+  };
+
+  const saveRecipe = async (d: RecipeDraft, id?: string) => {
+    setRecipeEdit({ open: false, r: null });
+    if (id) {
+      setRecipes((xs) => xs.map((x) => (x.id === id ? { ...x, ...d } : x)));
+      fail((await supabase.from("household_recipes").update(d).eq("id", id)).error);
+      showToast(`${esc(d.emoji)} ${esc(d.name)} を保存しました`);
+    } else {
+      const row: HouseRecipe = { ...d, id: crypto.randomUUID(), household_id: householdId, created_at: new Date().toISOString() };
+      setRecipes((xs) => [...xs, row]);
+      const { error } = await supabase.from("household_recipes").insert({ ...d, id: row.id, household_id: householdId });
+      if (error) { setRecipes((xs) => xs.filter((x) => x.id !== row.id)); fail(error); return; }
+      showToast(`${esc(d.emoji)} ${esc(d.name)} をわが家のレシピに追加しました`);
+    }
+  };
+  const deleteRecipe = async (r: HouseRecipe) => {
+    setRecipeEdit({ open: false, r: null });
+    setRecipes((xs) => xs.filter((x) => x.id !== r.id));
+    const { error } = await supabase.from("household_recipes").delete().eq("id", r.id);
+    if (error) { setRecipes((xs) => [...xs, r]); fail(error); return; }
+    showToast(`${esc(r.name)} を削除しました`);
   };
 
   const startEdit = (it: Item) => { setDetail(null); setEditing(it); setTab("add"); window.scrollTo({ top: 0 }); };
@@ -238,7 +295,7 @@ export default function Main({ session, householdId, onLeft }: {
 
         {tab === "add" && (
           <AddTab
-            cats={cats} items={items} barcodes={barcodes} recent={recent}
+            cats={cats} items={items} barcodes={barcodes} recent={recent} recipes={recipes}
             editing={editing} setEditing={setEditing} scan={scan}
             onScan={() => setScanning(true)} onSave={saveItem}
             onDelete={(it) => removeItem(it, "削除しました")}
@@ -250,7 +307,10 @@ export default function Main({ session, householdId, onLeft }: {
             onDetail={setDetail} onEditCats={() => setSettings(true)}
             onUseOne={consumeOne} onFinish={(it) => removeItem(it, "使い切りました 🎉")} />
         )}
-        {tab === "recipe" && <RecipeTab items={items} />}
+        {tab === "recipe" && (
+          <RecipeTab items={items} recipes={recipes} onCook={setCooking}
+            onAdd={() => setRecipeEdit({ open: true, r: null })} onEdit={(r) => setRecipeEdit({ open: true, r })} />
+        )}
       </div>
 
       <nav className="tabbar">
@@ -265,9 +325,13 @@ export default function Main({ session, householdId, onLeft }: {
         item={detail} cats={cats} onClose={() => setDetail(null)}
         onQty={(it, n) => (n <= 0 ? removeItem(it, "使い切りました 🎉") : patchItem(it, { qty: n }))}
         onOpen={openItem} onDone={(it) => removeItem(it, "使い切りました 🎉")}
-        onFreeze={freezeItem} onThaw={thawItem}
+        onFreeze={freezeItem} onThaw={thawItem} onHalf={(it) => consume(it, 0.5)}
         onEdit={startEdit} onDelete={(it) => removeItem(it, "削除しました")}
       />
+
+      <CookSheet recipe={cooking} items={items} cats={cats} onClose={() => setCooking(null)} onApply={applyCook} />
+      <RecipeEditSheet open={recipeEdit.open} editing={recipeEdit.r} items={items}
+        onClose={() => setRecipeEdit({ open: false, r: null })} onSave={saveRecipe} onDelete={deleteRecipe} />
 
       {settings && (
         <SettingsSheet
