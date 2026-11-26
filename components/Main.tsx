@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
-import { addDays, emojiOf, esc, isUrgent, lookupFood, md, S, SI } from "@/lib/logic";
+import { addDays, emojiOf, esc, freezeDays, isUrgent, lookupFood, md, S, SI } from "@/lib/logic";
 import type { Barcode, Household, Item, ItemDraft, Member } from "@/lib/types";
 import AddTab, { type ScanResult } from "./AddTab";
 import StockTab from "./StockTab";
@@ -13,7 +13,8 @@ import SettingsSheet from "./SettingsSheet";
 import Scanner from "./Scanner";
 
 type Tab = "add" | "stock" | "recipe";
-type Undo = { kind: "insert"; id: string } | { kind: "delete"; item: Item } | { kind: "update"; before: Item };
+type Step = { kind: "insert"; id: string } | { kind: "delete"; item: Item } | { kind: "update"; before: Item };
+type Undo = Step | Step[];
 type Toast = { html: string; undo?: Undo; key: number };
 
 export default function Main({ session, householdId, onLeft }: {
@@ -103,7 +104,9 @@ export default function Main({ session, householdId, onLeft }: {
   }, [items]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* ---------- 操作 ---------- */
-  const saveItem = async (draft: ItemDraft, editingId?: string) => {
+  /** 登録・更新。新規は複数件まとめて登録できる(一部だけ冷凍で2件に分けるとき) */
+  const saveItem = async (drafts: ItemDraft[], editingId?: string) => {
+    const draft = drafts[0];
     if (editingId) {
       const before = items.find((i) => i.id === editingId)!;
       const next = { ...before, ...draft };
@@ -112,17 +115,23 @@ export default function Main({ session, householdId, onLeft }: {
       if (error) { setItems((xs) => xs.map((x) => (x.id === editingId ? before : x))); fail(error); return; }
       showToast(`「${esc(draft.name)}」を更新しました`, { kind: "update", before });
     } else {
-      const id = crypto.randomUUID();
-      const row: Item = { ...draft, id, household_id: householdId, created_at: new Date().toISOString() };
-      setItems((xs) => [...xs, row]);
-      setRecent((r) => [id, ...r].slice(0, 3));
-      const { error } = await supabase.from("items").insert({ ...draft, id, household_id: householdId });
-      if (error) { setItems((xs) => xs.filter((x) => x.id !== id)); fail(error); return; }
-      showToast(`${esc(emojiOf(row, household?.categories ?? []))} ${esc(row.name)} を登録しました`, { kind: "insert", id });
+      const now = new Date().toISOString();
+      const rows: Item[] = drafts.map((d) => ({ ...d, id: crypto.randomUUID(), household_id: householdId, created_at: now }));
+      const ids = rows.map((r) => r.id);
+      setItems((xs) => [...xs, ...rows]);
+      setRecent((r) => [...ids, ...r].slice(0, 3));
+      const { error } = await supabase.from("items").insert(rows.map(({ created_at, ...r }) => r)); // eslint-disable-line @typescript-eslint/no-unused-vars
+      if (error) { setItems((xs) => xs.filter((x) => !ids.includes(x.id))); fail(error); return; }
+      const emoji = esc(emojiOf(rows[0], household?.categories ?? []));
+      const msg = rows.length > 1
+        ? `${emoji} ${esc(draft.name)} を登録しました<br>❄️ 冷凍${rows[0].qty}${esc(draft.unit)}・${SI[rows[1].store]} ${S[rows[1].store]}${rows[1].qty}${esc(draft.unit)}`
+        : `${emoji} ${esc(draft.name)} を登録しました${draft.frozen_at ? "(冷凍)" : ""}`;
+      showToast(msg, ids.map((id) => ({ kind: "insert" as const, id })));
     }
     if (draft.code) {
+      const base = drafts.find((d) => !d.frozen_at) ?? draft;
       const bc: Barcode = { household_id: householdId, code: draft.code, name: draft.name, cat: draft.cat,
-        store: draft.store, type: draft.type, unit: draft.unit, est: draft.est };
+        store: base.store, type: draft.type, unit: draft.unit, est: draft.est };
       setBarcodes((xs) => [...xs.filter((x) => x.code !== bc.code), bc]);
       await supabase.from("barcodes").upsert(bc);
     }
@@ -146,18 +155,46 @@ export default function Main({ session, householdId, onLeft }: {
 
   const undo = async (u: Undo) => {
     setToast(null);
-    if (u.kind === "insert") {
-      setItems((xs) => xs.filter((x) => x.id !== u.id));
-      fail((await supabase.from("items").delete().eq("id", u.id)).error);
-    } else if (u.kind === "delete") {
-      setItems((xs) => [...xs, u.item]);
-      fail((await supabase.from("items").insert(u.item)).error);
-    } else {
-      const { id, household_id, created_at, ...rest } = u.before; // eslint-disable-line @typescript-eslint/no-unused-vars
-      setItems((xs) => xs.map((x) => (x.id === id ? u.before : x)));
-      fail((await supabase.from("items").update(rest).eq("id", id)).error);
+    for (const step of Array.isArray(u) ? u : [u]) {
+      if (step.kind === "insert") {
+        setItems((xs) => xs.filter((x) => x.id !== step.id));
+        fail((await supabase.from("items").delete().eq("id", step.id)).error);
+      } else if (step.kind === "delete") {
+        setItems((xs) => [...xs, step.item]);
+        fail((await supabase.from("items").insert(step.item)).error);
+      } else {
+        const { id, household_id, created_at, ...rest } = step.before; // eslint-disable-line @typescript-eslint/no-unused-vars
+        setItems((xs) => xs.map((x) => (x.id === id ? step.before : x)));
+        fail((await supabase.from("items").update(rest).eq("id", id)).error);
+      }
     }
   };
+
+  /** 冷凍した(n個だけ冷凍するときは、元の食品から分ける) */
+  const freezeItem = async (it: Item, n: number) => {
+    const days = freezeDays(it.name) || 30;
+    const frozen = { store: "freezer" as const, frozen_at: addDays(0), frozen_days: days, thawed_at: null, opened: false, opened_at: null };
+    const emoji = esc(emojiOf(it, household?.categories ?? []));
+    if (n >= it.qty) {
+      patchItem(it, frozen, `${emoji} ${esc(it.name)} を冷凍しました<br>❄️ ${md(addDays(days))}ごろまでが目安`);
+      return;
+    }
+    // 一部だけ冷凍:元の数を減らして、冷凍分を新しく登録
+    const rest = it.qty - n;
+    const row: Item = { ...it, ...frozen, id: crypto.randomUUID(), qty: n, created_at: new Date().toISOString() };
+    setItems((xs) => [...xs.map((x) => (x.id === it.id ? { ...x, qty: rest } : x)), row]);
+    const [a, b] = await Promise.all([
+      supabase.from("items").update({ qty: rest }).eq("id", it.id),
+      supabase.from("items").insert((({ created_at, ...r }) => r)(row)), // eslint-disable-line @typescript-eslint/no-unused-vars
+    ]);
+    if (a.error || b.error) { loadAll(); fail(a.error || b.error); return; }
+    showToast(`${emoji} ${esc(it.name)} を${n}${esc(it.unit)}冷凍しました<br>残り${rest}${esc(it.unit)}は${S[it.store]}のまま`,
+      [{ kind: "insert", id: row.id }, { kind: "update", before: it }]);
+  };
+
+  const thawItem = (it: Item) =>
+    patchItem(it, { thawed_at: addDays(0), store: "fridge" },
+      `${esc(emojiOf(it, household?.categories ?? []))} ${esc(it.name)} を解凍しました<br>🧊 冷蔵で、明日までに使い切ってね`);
 
   const openItem = (it: Item) => {
     const f = lookupFood(it.name);
@@ -228,6 +265,7 @@ export default function Main({ session, householdId, onLeft }: {
         item={detail} cats={cats} onClose={() => setDetail(null)}
         onQty={(it, n) => (n <= 0 ? removeItem(it, "使い切りました 🎉") : patchItem(it, { qty: n }))}
         onOpen={openItem} onDone={(it) => removeItem(it, "使い切りました 🎉")}
+        onFreeze={freezeItem} onThaw={thawItem}
         onEdit={startEdit} onDelete={(it) => removeItem(it, "削除しました")}
       />
 

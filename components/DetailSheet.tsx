@@ -1,46 +1,67 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Sheet from "./Sheet";
-import { catOf, emojiOf, longLabel, lookupFood, md, S, SI, status } from "@/lib/logic";
+import {
+  addDays, canFreeze, catOf, emojiOf, freezeDays, freezeTip, isFrozen, longLabel, lookupFood, md, S, SI, status,
+} from "@/lib/logic";
 import type { Category, Item } from "@/lib/types";
 
-export default function DetailSheet({ item, cats, onClose, onQty, onOpen, onDone, onEdit, onDelete }: {
+export default function DetailSheet({ item, cats, onClose, onQty, onOpen, onDone, onEdit, onDelete, onFreeze, onThaw }: {
   item: Item | null; cats: Category[]; onClose: () => void;
   onQty: (i: Item, n: number) => void; onOpen: (i: Item) => void; onDone: (i: Item) => void;
   onEdit: (i: Item) => void; onDelete: (i: Item) => void;
+  onFreeze: (i: Item, n: number) => void; onThaw: (i: Item) => void;
 }) {
   const show = Boolean(item);
   const i = item;
+  const [freezing, setFreezing] = useState(false); // 「何個冷凍する?」を表示中
+  const [fzN, setFzN] = useState(1);
+  useEffect(() => { setFreezing(false); setFzN(item?.qty ?? 1); }, [item?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
   let body: React.ReactNode = null;
 
   if (i) {
     const f = lookupFood(i.name);
     const st = status(i);
     const c = catOf(cats, i.cat);
-    const canOpen = !i.opened && f && (f.od || f.ost);
+    const frozen = isFrozen(i);
+    const canOpen = !frozen && !i.thawed_at && !i.opened && f && (f.od || f.ost);
     const moveTo = f?.ost && f.ost !== i.store ? f.ost : null;
-    const sub = i.type === "bought" ? `購入日 ${md(i.date)}` : `${i.type === "shohi" ? "消費" : "賞味"}期限 ${md(i.date)}`;
-    const note = st === "expired"
-      ? i.type === "shomi" ? "賞味期限なので、見た目やにおいで判断を" : i.type === "shohi" ? "消費期限切れ。食べないようにしましょう" : "状態を確認してください"
-      : "";
+    const fzDays = freezeDays(i.name);
+    const freezable = canFreeze(i);
+    const sub = i.thawed_at ? `解凍日 ${md(i.thawed_at)}`
+      : frozen ? `冷凍日 ${md(i.frozen_at!)}・目安${i.frozen_days || fzDays || 30}日`
+      : i.type === "bought" ? `購入日 ${md(i.date)}` : `${i.type === "shohi" ? "消費" : "賞味"}期限 ${md(i.date)}`;
+    const note = st !== "expired" ? ""
+      : frozen ? "冷凍焼けしていないか確認を"
+      : i.thawed_at ? "解凍したものは早めに。状態を確認してください"
+      : i.type === "shomi" ? "賞味期限なので、見た目やにおいで判断を"
+      : i.type === "shohi" ? "消費期限切れ。食べないようにしましょう" : "状態を確認してください";
+    const n = Math.min(i.qty, Math.max(1, fzN));
+
     body = (
       <>
         <div className="sheet-head">
           <div className="big-emoji">{emojiOf(i, cats)}</div>
           <div>
             <div className="nm">{i.name}</div>
-            <div className="meta">{c.icon} {c.name}{i.opened ? " · 開封済み" : ""}{i.memo ? " · " + i.memo : ""}</div>
+            <div className="meta">
+              {c.icon} {c.name}{frozen ? " · ❄️ 冷凍中" : i.thawed_at ? " · 解凍済み" : i.opened ? " · 開封済み" : ""}{i.memo ? " · " + i.memo : ""}
+            </div>
           </div>
         </div>
-        <div className={"dl " + st}>
+        <div className={"dl " + (frozen && st === "ok" ? "frozen" : st)}>
           <b>{longLabel(i)}</b>
           <div className="r">{sub}{note && <><br />{note}</>}</div>
         </div>
         <div className="tip">
           <b>{SI[i.store]} {S[i.store]}で保存</b>
-          {!i.opened && moveTo && <span className="warn">⚠ 開封したら {SI[moveTo]} {S[moveTo]} へ(目安{f!.od}日)</span>}
-          {i.opened && i.opened_at && f?.od && <span className="ln">開封日 {md(i.opened_at)}・開封後は{f.od}日が目安</span>}
-          {f?.tip && <span className="ln">💡 {f.tip}</span>}
+          {!frozen && !i.opened && moveTo && <span className="warn">⚠ 開封したら {SI[moveTo]} {S[moveTo]} へ(目安{f!.od}日)</span>}
+          {!frozen && i.opened && i.opened_at && f?.od && <span className="ln">開封日 {md(i.opened_at)}・開封後は{f.od}日が目安</span>}
+          {frozen && freezeTip(i.name) && <span className="ln">💡 {freezeTip(i.name)}</span>}
+          {!frozen && f?.tip && <span className="ln">💡 {f.tip}</span>}
+          {!frozen && !i.thawed_at && f && fzDays === 0 && i.cat !== "season" && <span className="ln" style={{ color: "var(--sub)" }}>❄️ 冷凍には向きません</span>}
         </div>
         <div className="block row">
           <b style={{ fontSize: 14 }}>残り</b>
@@ -53,6 +74,32 @@ export default function DetailSheet({ item, cats, onClose, onQty, onOpen, onDone
         </div>
         <div className="actions">
           {canOpen && <button className="act warn full" onClick={() => onOpen(i)}>📭 開封した{moveTo ? `(${S[moveTo]}へ移す)` : ""}</button>}
+
+          {freezable && !freezing && (
+            <button className="act freeze full" onClick={() => (i.qty > 1 ? setFreezing(true) : onFreeze(i, 1))}>
+              🧊 冷凍した<small>(目安{fzDays}日 → {md(addDays(fzDays))}ごろまで)</small>
+            </button>
+          )}
+          {freezable && freezing && (
+            <div className="freeze-panel">
+              <div className="row">
+                <b style={{ fontSize: 14 }}>何{i.unit}冷凍する?</b>
+                <div className="stepper" style={{ marginLeft: "auto", background: "#fff" }}>
+                  <button onClick={() => setFzN(Math.max(1, n - 1))}>−</button>
+                  <input type="number" value={n} readOnly />
+                  <span className="unit">/ {i.qty}{i.unit}</span>
+                  <button onClick={() => setFzN(Math.min(i.qty, n + 1))}>＋</button>
+                </div>
+              </div>
+              <div className="hint">{n < i.qty ? `残り${i.qty - n}${i.unit}は${S[i.store]}のまま残ります` : "全部冷凍します"}</div>
+              <div className="actions" style={{ marginTop: 10 }}>
+                <button className="act" onClick={() => setFreezing(false)}>やめる</button>
+                <button className="act freeze-go" onClick={() => { setFreezing(false); onFreeze(i, n); }}>🧊 {n}{i.unit}冷凍する</button>
+              </div>
+            </div>
+          )}
+          {frozen && <button className="act thaw full" onClick={() => onThaw(i)}>💧 解凍した(冷蔵へ・明日までに使う)</button>}
+
           <button className="act primary" onClick={() => onDone(i)}>✓ 使い切った</button>
           <button className="act" onClick={() => onEdit(i)}>✏️ 編集</button>
         </div>

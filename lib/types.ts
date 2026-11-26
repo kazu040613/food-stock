@@ -28,6 +28,9 @@ export type Item = {
   opened: boolean;
   opened_at: string | null;
   code: string | null;
+  frozen_at: string | null;   // 冷凍した日
+  frozen_days: number | null; // 冷凍の目安日数
+  thawed_at: string | null;   // 解凍した日
   created_at: string;
 };
 

@@ -265,3 +265,19 @@
   .swipe-hint{display:flex;align-items:center;gap:8px;background:var(--blue-soft);color:var(--blue);border-radius:12px;padding:8px 12px;font-size:12px;margin-top:12px}
   .swipe-hint b{font-weight:700}
   .swipe-hint button{margin-left:auto;font-size:12px;font-weight:700;color:var(--blue);padding:2px 6px}
+
+  /* ========== 冷凍 ========== */
+  .freeze-box{margin-top:12px;border-radius:14px;padding:10px 12px;background:var(--soft)}
+  .freeze-box.on{background:#e8f1fb}
+  .freeze-box .toggle input:checked + .sw{background:var(--blue)}
+  .freeze-box .hint{margin-top:8px}
+  .badge.frozen{background:#e8f1fb;color:var(--blue)}
+  .badge.frozen small{color:inherit;opacity:.8}
+  .tag.frozen{background:#e8f1fb;color:var(--blue)}
+  .tag.thawed{background:var(--orange-soft);color:var(--orange)}
+  .freeze-panel{grid-column:1/-1;background:#e8f1fb;border-radius:14px;padding:12px}
+  .dl.frozen{background:#e8f1fb;color:var(--blue)}
+  .act.freeze{background:#e8f1fb;color:var(--blue);flex-direction:column;gap:2px}
+  .act.freeze small{font-weight:500;font-size:11px;opacity:.8}
+  .act.freeze-go{background:var(--blue);color:#fff}
+  .act.thaw{background:var(--orange-soft);color:var(--orange)}

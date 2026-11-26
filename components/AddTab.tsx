@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FOODS } from "@/lib/foods";
 import {
-  addDays, byDeadline, catOf, emojiOf, esc, isUrgent, longLabel, lookupFood, md, S, SI, scoreRecipes, status, STORES,
+  addDays, byDeadline, catOf, emojiOf, esc, freezeDays, freezeTip, isUrgent, longLabel, lookupFood, md, S, SI, scoreRecipes,
+  status, STORES,
 } from "@/lib/logic";
 import type { Barcode, Category, Item, ItemDraft, ItemType, Store } from "@/lib/types";
 
@@ -12,7 +13,7 @@ export type ScanResult = { code: string; nonce: number };
 type Props = {
   cats: Category[]; items: Item[]; barcodes: Barcode[]; recent: string[];
   editing: Item | null; setEditing: (i: Item | null) => void; scan: ScanResult | null;
-  onScan: () => void; onSave: (d: ItemDraft, editingId?: string) => void; onDelete: (i: Item) => void;
+  onScan: () => void; onSave: (d: ItemDraft[], editingId?: string) => void; onDelete: (i: Item) => void;
   onDetail: (i: Item) => void; onGo: (t: "stock" | "recipe", place?: string) => void; toast: (html: string) => void;
 };
 
@@ -27,6 +28,7 @@ const EXP_DATES: [number, string][] = [[3, "3日後"], [7, "1週間"], [14, "2�
 const empty = () => ({
   name: "", cat: "other", store: "fridge" as Store, type: "shomi" as ItemType, date: addDays(7),
   est: 7, qty: 1, unit: "個", memo: "", opened: false, code: "",
+  freeze: false, freezeQty: 1, frozenDays: 30,
 });
 
 export default function AddTab(p: Props) {
@@ -52,6 +54,7 @@ export default function AddTab(p: Props) {
     setF((x) => ({
       ...x, name, cat: src.cat ?? "other", store: (src.store ?? "fridge") as Store, type,
       unit: src.unit ?? "個", est: src.est ?? food?.fd ?? 7, date: addDays(type === "bought" ? 0 : 7),
+      freeze: false, freezeQty: x.qty, frozenDays: freezeDays(name) || 30,
     }));
     setPicked(true);
     scrollToDraft();
@@ -61,7 +64,9 @@ export default function AddTab(p: Props) {
   useEffect(() => {
     if (!editing) return;
     setF({ name: editing.name, cat: editing.cat, store: editing.store, type: editing.type, date: editing.date,
-      est: editing.est ?? 7, qty: editing.qty, unit: editing.unit, memo: editing.memo, opened: editing.opened, code: editing.code ?? "" });
+      est: editing.est ?? 7, qty: editing.qty, unit: editing.unit, memo: editing.memo, opened: editing.opened, code: editing.code ?? "",
+      freeze: Boolean(editing.frozen_at && !editing.thawed_at), freezeQty: editing.qty,
+      frozenDays: editing.frozen_days ?? (freezeDays(editing.name) || 30) });
     setPicked(true); setMore(true); setShowCode(Boolean(editing.code));
     scrollToDraft();
   }, [editing]);
@@ -87,14 +92,30 @@ export default function AddTab(p: Props) {
   const save = () => {
     const name = f.name.trim();
     if (!name) { nameRef.current?.focus(); return; }
-    const draft: ItemDraft = {
+    const qty = Math.max(1, Number(f.qty) || 1);
+    const days = Math.max(1, Number(f.frozenDays) || 30);
+    const base: ItemDraft = {
       name, cat: f.cat, store: f.store, type: f.type, date: f.date || addDays(0),
       est: f.type === "bought" ? Math.max(1, Number(f.est) || 7) : null,
-      qty: Math.max(1, Number(f.qty) || 1), unit: f.unit.trim() || "個", memo: f.memo.trim(),
+      qty, unit: f.unit.trim() || "個", memo: f.memo.trim(),
       opened: f.opened, opened_at: f.opened ? (editing?.opened_at ?? addDays(0)) : null,
       code: f.code.trim() || null,
+      frozen_at: null, frozen_days: null, thawed_at: null,
     };
-    p.onSave(draft, editing?.id);
+    if (editing) {
+      const wasFrozen = Boolean(editing.frozen_at && !editing.thawed_at);
+      const draft: ItemDraft = f.freeze
+        ? { ...base, store: "freezer", frozen_at: wasFrozen ? editing.frozen_at : addDays(0), frozen_days: days, thawed_at: null }
+        : { ...base, frozen_at: editing.thawed_at ? editing.frozen_at : null, frozen_days: editing.thawed_at ? editing.frozen_days : null, thawed_at: editing.thawed_at };
+      p.onSave([draft], editing.id);
+    } else if (f.freeze) {
+      const n = Math.min(qty, Math.max(1, Number(f.freezeQty) || qty));
+      const frozen: ItemDraft = { ...base, qty: n, store: "freezer", opened: false, opened_at: null,
+        frozen_at: addDays(0), frozen_days: days };
+      p.onSave(n < qty ? [frozen, { ...base, qty: qty - n }] : [frozen]);
+    } else {
+      p.onSave([base]);
+    }
     reset();
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -115,6 +136,10 @@ export default function AddTab(p: Props) {
 
   const food = lookupFood(f.name);
   const cat = catOf(cats, f.cat);
+  const fzDays = freezeDays(f.name);
+  const showFreeze = f.freeze || (fzDays > 0 && f.store !== "freezer" && f.cat !== "frozen");
+  const fzN = Math.min(f.qty, Math.max(1, Number(f.freezeQty) || f.qty));
+  const split = f.freeze && fzN < f.qty;
   const isBought = f.type === "bought";
   const dates = isBought ? BOUGHT_DATES : EXP_DATES;
 
@@ -202,6 +227,7 @@ export default function AddTab(p: Props) {
               ? <span className="warn">⚠ 開封したら {SI[food.ost]} {S[food.ost]} へ(目安{food.od}日)</span>
               : food?.od ? <>・開封後は{food.od}日くらいで</> : null}
             {food?.tip && <span className="ln">💡 {food.tip}</span>}
+            {food && fzDays === 0 && f.cat !== "season" && <span className="ln" style={{ color: "var(--sub)" }}>❄️ 冷凍には向きません</span>}
             {!food && <span className="ln" style={{ color: "var(--sub)" }}>保存方法データがない食品です。カテゴリと保存場所をタップして選べます。</span>}
           </div>
 
@@ -248,6 +274,36 @@ export default function AddTab(p: Props) {
             </label>
           </div>
 
+          {showFreeze && (
+            <div className={"freeze-box" + (f.freeze ? " on" : "")}>
+              <label className="toggle" style={{ marginLeft: 0 }}>
+                <input type="checkbox" checked={f.freeze}
+                  onChange={(e) => set({ freeze: e.target.checked, freezeQty: f.qty, ...(e.target.checked ? { opened: false } : {}) })} />
+                <span className="sw" />🧊 {editing ? "冷凍中" : "すぐ冷凍する"}
+              </label>
+              {f.freeze && (
+                <>
+                  {!editing && f.qty > 1 && (
+                    <div className="row" style={{ marginTop: 10 }}>
+                      <span style={{ fontSize: 13 }}>冷凍する数</span>
+                      <div className="stepper" style={{ marginLeft: "auto" }}>
+                        <button onClick={() => set({ freezeQty: Math.max(1, fzN - 1) })}>−</button>
+                        <input type="number" min={1} max={f.qty} value={fzN} onChange={(e) => set({ freezeQty: Number(e.target.value) })} />
+                        <span className="unit">/ {f.qty}{f.unit || "個"}</span>
+                        <button onClick={() => set({ freezeQty: Math.min(f.qty, fzN + 1) })}>＋</button>
+                      </div>
+                    </div>
+                  )}
+                  <div className="hint">
+                    ❄️ 冷凍の目安 {f.frozenDays}日 → {md(addDays(Number(f.frozenDays) || 30))}ごろまで
+                    {split && <><br />残り{f.qty - fzN}{f.unit || "個"}は{SI[f.store]} {S[f.store]}で登録します</>}
+                    {freezeTip(f.name) && <><br />💡 {freezeTip(f.name)}</>}
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
           <details className="more" open={more} onToggle={(e) => setMore((e.target as HTMLDetailsElement).open)}>
             <summary>詳しく設定</summary>
             <div className="fields">
@@ -256,12 +312,18 @@ export default function AddTab(p: Props) {
                 <div className="f"><label>使い切り目安(日)</label>
                   <input type="number" min={1} value={f.est} onChange={(e) => set({ est: Number(e.target.value) })} /></div>
               )}
+              {f.freeze && (
+                <div className="f"><label>冷凍の目安(日)</label>
+                  <input type="number" min={1} value={f.frozenDays} onChange={(e) => set({ frozenDays: Number(e.target.value) })} /></div>
+              )}
               <div className="f full"><label>メモ</label>
                 <input value={f.memo} placeholder="半分使用、など" onChange={(e) => set({ memo: e.target.value })} /></div>
             </div>
           </details>
 
-          <button className="save" onClick={save}>{editing ? "更新する" : `${SI[f.store]} ${S[f.store]}に登録する`}</button>
+          <button className="save" onClick={save}>{editing ? "更新する"
+            : !f.freeze ? `${SI[f.store]} ${S[f.store]}に登録する`
+            : split ? `❄️ 冷凍${fzN}・${S[f.store]}${f.qty - fzN}で登録する` : "❄️ 冷凍で登録する"}</button>
           {editing && (
             <button className="save" style={{ background: "none", color: "var(--red)", marginTop: 4, padding: 8 }}
               onClick={() => { p.onDelete(editing); reset(); }}>この食品を削除</button>

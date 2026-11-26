@@ -1,4 +1,4 @@
-import { FOODS, RECIPES, type Food, type Recipe } from "./foods";
+import { FOODS, FREEZE_DAYS, FREEZE_TIP, RECIPES, type Food, type Recipe } from "./foods";
 import type { Category, Item, Status, Store } from "./types";
 
 export const S: Record<Store, string> = { fridge: "冷蔵", vege: "野菜室", freezer: "冷凍", room: "常温" };
@@ -32,8 +32,23 @@ export const catOf = (cats: Category[], id: string): Category =>
 export const emojiOf = (i: Pick<Item, "name" | "cat">, cats: Category[]) =>
   lookupFood(i.name)?.e ?? catOf(cats, i.cat).icon;
 
+/* ---------- 冷凍 ---------- */
+/** 冷凍の目安日数。0 は冷凍に向かない。データがない食品は 30日 */
+export const freezeDays = (name: string): number => {
+  const f = lookupFood(name);
+  if (!f) return 30;
+  return FREEZE_DAYS[f.k[0]] ?? 30;
+};
+export const freezeTip = (name: string) => { const f = lookupFood(name); return f ? FREEZE_TIP[f.k[0]] : undefined; };
+/** 「冷凍した」を出せるか(もともと冷凍食品のものや、冷凍に向かないものは出さない) */
+export const canFreeze = (i: Pick<Item, "name" | "store" | "frozen_at" | "cat">) =>
+  !i.frozen_at && i.store !== "freezer" && i.cat !== "frozen" && freezeDays(i.name) > 0;
+export const isFrozen = (i: Pick<Item, "frozen_at" | "thawed_at">) => Boolean(i.frozen_at && !i.thawed_at);
+
 /* ---------- 期限 ---------- */
 export function deadline(i: Item): string {
+  if (i.thawed_at) return addDays(1, i.thawed_at); // 解凍したら翌日までに
+  if (i.frozen_at) return addDays(i.frozen_days || freezeDays(i.name) || 30, i.frozen_at);
   let d = i.type === "bought" ? addDays(i.est || 7, i.date) : i.date;
   const f = lookupFood(i.name);
   if (i.opened && i.opened_at && f?.od) {
@@ -50,7 +65,12 @@ export const isUrgent = (i: Item) => ["expired", "soon"].includes(status(i));
 export const isHot = (i: Item) => ["expired", "soon", "week"].includes(status(i));
 export function badge(i: Item): [string, string] {
   const d = diffDays(deadline(i));
-  const b = i.type === "bought";
+  if (isFrozen(i)) {
+    if (d < 0) return [`${-d}日`, "すぎ"];
+    if (d > 90) return [`${Math.round(d / 30)}ヶ月`, "冷凍"];
+    return [`${d}日`, "冷凍"];
+  }
+  const b = i.type === "bought" || Boolean(i.thawed_at);
   if (d < 0) return [`${-d}日`, "すぎ"];
   if (d === 0) return ["今日", b ? "目安" : "まで"];
   if (d === 1) return ["明日", b ? "目安" : "まで"];
@@ -59,6 +79,8 @@ export function badge(i: Item): [string, string] {
 }
 export function longLabel(i: Item): string {
   const d = diffDays(deadline(i));
+  if (i.thawed_at) return d < 0 ? `解凍から${-d + 1}日たっています` : d === 0 ? "解凍済み・今日中に" : "解凍済み・明日までに";
+  if (isFrozen(i)) return d < 0 ? `冷凍の目安を${-d}日すぎています` : `冷凍中・あと${d}日`;
   const b = i.type === "bought";
   if (d < 0) return `${-d}日すぎています`;
   if (d === 0) return b ? "今日が使い切り目安" : "今日まで";
