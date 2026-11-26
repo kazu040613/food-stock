@@ -250,3 +250,7 @@
   .invite-code small{display:block;font-size:11px;opacity:.7}
   .invite-code b{display:block;font-size:24px;letter-spacing:.12em;font-family:ui-monospace,Menlo,Consolas,monospace;margin-top:2px}
   .code-input{letter-spacing:.1em;font-family:ui-monospace,Menlo,Consolas,monospace;text-transform:uppercase}
+  .sheet{overscroll-behavior:contain}
+  .sheet .grab{touch-action:none}
+  .sheet-x{position:absolute;top:10px;right:12px;width:32px;height:32px;border-radius:50%;background:var(--soft);color:var(--sub);font-size:14px;z-index:1}
+  .sheet-x:hover{color:var(--ink)}

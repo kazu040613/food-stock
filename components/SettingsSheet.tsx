@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
+import Sheet from "./Sheet";
 import type { Category, Household, Member } from "@/lib/types";
 
 export default function SettingsSheet({ session, household, members, onClose, onHousehold, onLeft, toast }: {
@@ -60,10 +61,7 @@ export default function SettingsSheet({ session, household, members, onClose, on
   const inputStyle = { padding: 10, border: "1px solid var(--line)", borderRadius: 10, fontSize: 15 } as const;
 
   return (
-    <>
-      <div className={"scrim" + (show ? " show" : "")} onClick={close} />
-      <div className={"sheet" + (show ? " show" : "")} role="dialog" aria-modal="true">
-        <div className="grab" />
+    <Sheet open={show} onClose={close}>
         <div className="nm" style={{ fontSize: 18, fontWeight: 900 }}>⚙️ 設定</div>
 
         <div className="h2">🏠 世帯</div>
@@ -127,7 +125,6 @@ export default function SettingsSheet({ session, household, members, onClose, on
             : <button className="act" style={{ background: "var(--red)", color: "#fff" }} onClick={leave}>本当に抜ける</button>}
         </div>
         <button className="del" style={{ color: "var(--sub)" }} onClick={close}>閉じる</button>
-      </div>
-    </>
+    </Sheet>
   );
 }

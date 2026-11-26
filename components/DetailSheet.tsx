@@ -1,5 +1,6 @@
 "use client";
 
+import Sheet from "./Sheet";
 import { catOf, emojiOf, longLabel, lookupFood, md, S, SI, status } from "@/lib/logic";
 import type { Category, Item } from "@/lib/types";
 
@@ -60,13 +61,5 @@ export default function DetailSheet({ item, cats, onClose, onQty, onOpen, onDone
     );
   }
 
-  return (
-    <>
-      <div className={"scrim" + (show ? " show" : "")} onClick={onClose} />
-      <div className={"sheet" + (show ? " show" : "")} role="dialog" aria-modal="true">
-        <div className="grab" />
-        {body}
-      </div>
-    </>
-  );
+  return <Sheet open={show} onClose={onClose}>{body}</Sheet>;
 }
