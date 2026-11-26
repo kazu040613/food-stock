@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import SwipeRow from "./SwipeRow";
 import { badge, byDeadline, emojiOf, isUrgent, S, SI, status, STORES } from "@/lib/logic";
 import type { Category, Item, Status } from "@/lib/types";
 
@@ -11,12 +12,18 @@ const GROUPS: [Status, string, string][] = [
   ["ok", "まだ大丈夫", "var(--accent-2)"],
 ];
 
-export default function StockTab({ cats, items, place, setPlace, onDetail, onEditCats }: {
+const HINT_KEY = "food-stock-swipe-hint-done";
+
+export default function StockTab({ cats, items, place, setPlace, onDetail, onEditCats, onUseOne, onFinish }: {
   cats: Category[]; items: Item[]; place: string; setPlace: (p: string) => void;
   onDetail: (i: Item) => void; onEditCats: () => void;
+  onUseOne: (i: Item) => void; onFinish: (i: Item) => void;
 }) {
   const [cat, setCat] = useState("all");
   const [q, setQ] = useState("");
+  const [showHint, setShowHint] = useState(false);
+  useEffect(() => { try { setShowHint(!localStorage.getItem(HINT_KEY)); } catch {} }, []);
+  const hintDone = () => { setShowHint(false); try { localStorage.setItem(HINT_KEY, "1"); } catch {} };
 
   const inPlace = items.filter((i) => place === "all" || i.store === place);
   const cnt = (id: string) => inPlace.filter((i) => id === "all" || i.cat === id).length;
@@ -50,6 +57,13 @@ export default function StockTab({ cats, items, place, setPlace, onDetail, onEdi
         ))}
       </div>
 
+      {showHint && list.length > 0 && (
+        <div className="swipe-hint">
+          <span>👉 右にスワイプで<b>1つ使った</b> / 👈 左で<b>使い切った</b></span>
+          <button onClick={hintDone} aria-label="閉じる">OK</button>
+        </div>
+      )}
+
       {!list.length ? (
         <div className="empty"><span className="e">🧺</span>{items.length ? "該当する食品はありません" : "まだ何もありません。登録タブから追加しましょう"}</div>
       ) : GROUPS.map(([k, label, color]) => {
@@ -62,7 +76,10 @@ export default function StockTab({ cats, items, place, setPlace, onDetail, onEdi
               {g.map((i) => {
                 const [b, s] = badge(i);
                 return (
-                  <button key={i.id} className="item" onClick={() => onDetail(i)}>
+                  <SwipeRow key={i.id}
+                    rightLabel={i.qty <= 1 ? "✓ 使い切った" : "−1 1つ使った"} leftLabel="✓ 使い切った"
+                    onRight={() => { hintDone(); onUseOne(i); }} onLeft={() => { hintDone(); onFinish(i); }}>
+                  <button className="item" onClick={() => onDetail(i)}>
                     <span className="e">{emojiOf(i, cats)}</span>
                     <span className="body">
                       <span className="nm"><span>{i.name}</span>{i.opened && <span className="tag opened">開封済</span>}</span>
@@ -72,6 +89,7 @@ export default function StockTab({ cats, items, place, setPlace, onDetail, onEdi
                     </span>
                     <span className={"badge " + status(i)}><b>{b}</b><small>{s}</small></span>
                   </button>
+                  </SwipeRow>
                 );
               })}
             </div>

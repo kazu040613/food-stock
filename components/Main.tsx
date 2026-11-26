@@ -166,6 +166,12 @@ export default function Main({ session, householdId, onLeft }: {
       moveTo ? `${SI[moveTo]} ${S[moveTo]}に移してね` : "開封済みにしました");
   };
 
+  const consumeOne = (it: Item) => {
+    if (it.qty <= 1) { removeItem(it, "使い切りました 🎉"); return; }
+    const n = it.qty - 1;
+    patchItem(it, { qty: n }, `${esc(emojiOf(it, household?.categories ?? []))} ${esc(it.name)} を1つ使いました(残り${n}${esc(it.unit)})`);
+  };
+
   const startEdit = (it: Item) => { setDetail(null); setEditing(it); setTab("add"); window.scrollTo({ top: 0 }); };
   const goTab = (t: Tab, place?: string) => { if (place) setStockPlace(place); setTab(t); window.scrollTo({ top: 0 }); };
 
@@ -204,7 +210,8 @@ export default function Main({ session, householdId, onLeft }: {
         )}
         {tab === "stock" && (
           <StockTab cats={cats} items={items} place={stockPlace} setPlace={setStockPlace}
-            onDetail={setDetail} onEditCats={() => setSettings(true)} />
+            onDetail={setDetail} onEditCats={() => setSettings(true)}
+            onUseOne={consumeOne} onFinish={(it) => removeItem(it, "使い切りました 🎉")} />
         )}
         {tab === "recipe" && <RecipeTab items={items} />}
       </div>
