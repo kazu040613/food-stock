@@ -257,7 +257,7 @@
   .swipe{position:relative;border-radius:16px;overflow:hidden}
   .swipe-fg{position:relative;z-index:1;touch-action:pan-y;user-select:none;-webkit-user-select:none}
   .swipe-fg .item{width:100%}
-  .swipe-bg{position:absolute;inset:0;display:flex;align-items:center;padding:0 20px;color:#fff;font-weight:700;font-size:14px;opacity:0;transition:opacity .1s}
+  .swipe-bg{position:absolute;inset:0;display:flex;align-items:center;padding:0 20px;color:#fff;font-weight:700;font-size:15px;opacity:0;transition:opacity .1s}
   .swipe-bg.right{background:var(--blue);justify-content:flex-start}
   .swipe-bg.left{background:var(--accent);justify-content:flex-end}
   .swipe.right .swipe-bg.right,.swipe.left .swipe-bg.left{opacity:.55}

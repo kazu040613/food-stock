@@ -59,7 +59,7 @@ export default function StockTab({ cats, items, place, setPlace, onDetail, onEdi
 
       {showHint && list.length > 0 && (
         <div className="swipe-hint">
-          <span>👉 右にスワイプで<b>1つ使った</b> / 👈 左で<b>使い切った</b></span>
+          <span>👉 右にスワイプで<b>−1</b>(2個以上のとき) / 👈 左で<b>使い切った</b></span>
           <button onClick={hintDone} aria-label="閉じる">OK</button>
         </div>
       )}
@@ -77,7 +77,7 @@ export default function StockTab({ cats, items, place, setPlace, onDetail, onEdi
                 const [b, s] = badge(i);
                 return (
                   <SwipeRow key={i.id}
-                    rightLabel={i.qty <= 1 ? "✓ 使い切った" : "−1 1つ使った"} leftLabel="✓ 使い切った"
+                    rightLabel="−1" leftLabel="✓ 使い切った" allowRight={i.qty > 1}
                     onRight={() => { hintDone(); onUseOne(i); }} onLeft={() => { hintDone(); onFinish(i); }}>
                   <button className="item" onClick={() => onDetail(i)}>
                     <span className="e">{emojiOf(i, cats)}</span>

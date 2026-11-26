@@ -8,10 +8,11 @@ import { useRef, useState } from "react";
  * - 左にスワイプ → onLeft(例:使い切った)
  * 縦スクロールはそのままブラウザに任せる(touch-action: pan-y)。
  */
-export default function SwipeRow({ children, onLeft, onRight, leftLabel, rightLabel }: {
+export default function SwipeRow({ children, onLeft, onRight, leftLabel, rightLabel, allowRight = true }: {
   children: React.ReactNode;
   onLeft: () => void; onRight: () => void;
   leftLabel: string; rightLabel: string;
+  allowRight?: boolean; // false のときは右に少し動くだけで何も起きない
 }) {
   const fgRef = useRef<HTMLDivElement>(null);
   const st = useRef({ x: 0, y: 0, dx: 0, id: -1, lock: "" as "" | "x" | "y", moved: false });
@@ -42,6 +43,13 @@ export default function SwipeRow({ children, onLeft, onRight, leftLabel, rightLa
       else return;
     }
     if (s.lock !== "x") return;
+    if (dx > 0 && !allowRight) {
+      // 右には使えない:少しだけ抵抗して動かす(帯は出さない)
+      s.dx = 0;
+      setX(Math.min(24, dx * 0.15), false);
+      setDir(""); setArmed(false);
+      return;
+    }
     s.dx = dx;
     setX(dx, false);
     setDir(dx < 0 ? "left" : dx > 0 ? "right" : "");
