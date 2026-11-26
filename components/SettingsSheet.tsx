@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
 import Sheet from "./Sheet";
-import type { Category, Household, Member } from "@/lib/types";
+import type { Category, Household, Member, Store } from "@/lib/types";
+import { intervalOf, PLACE_NAME, SI, STORES } from "@/lib/logic";
 
 export default function SettingsSheet({ session, household, members, onClose, onHousehold, onLeft, toast }: {
   session: Session; household: Household; members: Member[];
@@ -14,6 +15,8 @@ export default function SettingsSheet({ session, household, members, onClose, on
   const [name, setName] = useState(household.name);
   const [cats, setCats] = useState<Category[]>(household.categories.map((c) => ({ ...c })));
   const [confirmLeave, setConfirmLeave] = useState(false);
+  const [iv, setIv] = useState<Record<Store, number>>(() =>
+    Object.fromEntries(STORES.map((st) => [st, intervalOf(household, st)])) as Record<Store, number>);
   useEffect(() => { requestAnimationFrame(() => setShow(true)); }, []);
 
   const close = () => { setShow(false); setTimeout(onClose, 220); };
@@ -50,6 +53,13 @@ export default function SettingsSheet({ session, household, members, onClose, on
     if (removed.length) await supabase.from("items").update({ cat: "other" }).eq("household_id", household.id).in("cat", removed);
     onHousehold({ ...household, categories: next });
     toast("カテゴリを保存しました");
+  };
+  const saveIntervals = async () => {
+    const next = Object.fromEntries(STORES.map((st) => [st, Math.max(1, Math.round(Number(iv[st]) || 1))])) as Record<Store, number>;
+    const { error } = await supabase.from("households").update({ check_intervals: next }).eq("id", household.id);
+    if (error) { toast("保存できませんでした"); return; }
+    onHousehold({ ...household, check_intervals: next });
+    toast("確認の間隔を保存しました");
   };
   const leave = async () => {
     const { error } = await supabase.from("household_members").delete()
@@ -91,6 +101,18 @@ export default function SettingsSheet({ session, household, members, onClose, on
             </div>
           ))}
         </div>
+
+        <div className="h2">🧹 ストック確認の間隔 <span className="sub">この日数ごとにお知らせ</span></div>
+        <div className="iv-grid">
+          {STORES.map((st) => (
+            <label key={st} className="iv-row">
+              <span>{SI[st]} {PLACE_NAME[st]}</span>
+              <input type="number" min={1} value={iv[st]} onChange={(e) => setIv({ ...iv, [st]: Number(e.target.value) })} />
+              <small>日ごと</small>
+            </label>
+          ))}
+        </div>
+        <div className="actions"><button className="act primary full" onClick={saveIntervals}>間隔を保存</button></div>
 
         <div className="h2">🏷️ カテゴリ <span className="sub">削除した分の食品は「その他」へ</span></div>
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>

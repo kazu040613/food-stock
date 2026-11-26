@@ -9,6 +9,9 @@ export type Household = {
   name: string;
   invite_code: string;
   categories: Category[];
+  check_intervals: Record<Store, number>;      // 場所別の確認の間隔(日)
+  check_log: Partial<Record<Store, string>>;   // 場所別の最後に確認した日
+  created_at: string;
 };
 
 export type Member = { user_id: string; display_name: string; role: "owner" | "member" };
@@ -31,6 +34,7 @@ export type Item = {
   frozen_at: string | null;   // 冷凍した日
   frozen_days: number | null; // 冷凍の目安日数
   thawed_at: string | null;   // 解凍した日
+  checked_at?: string | null; // ストック確認で最後に確認した日
   created_at: string;
 };
 

@@ -1,0 +1,134 @@
+"use client";
+
+import { useState } from "react";
+import {
+  badge, canFreeze, checkTargets, daysSince, emojiOf, fmtQty, intervalOf, isUrgent, lastCheck, longLabel,
+  PLACE_NAME, S, SI, status, STORES,
+} from "@/lib/logic";
+import type { Category, Household, Item, Store } from "@/lib/types";
+
+export type CheckAction = "keep" | "gone" | "one" | "half" | "freeze";
+type Done = { before: Item; action: CheckAction };
+
+const LABEL: Record<CheckAction, string> = { keep: "まだある", gone: "もうない", one: "−1", half: "½使った", freeze: "冷凍した" };
+
+/** ストック確認モード:1枚ずつ「まだある / もうない」で片付ける */
+export default function CheckMode({ household, items, cats, initialPlace, onClose, onAction, onUndo, onFinish }: {
+  household: Household; items: Item[]; cats: Category[]; initialPlace: Store | "all" | null;
+  onClose: () => void;
+  onAction: (it: Item, a: CheckAction) => void;
+  onUndo: (before: Item, a: CheckAction) => void;
+  onFinish: (places: Store[]) => void;
+}) {
+  const [place, setPlace] = useState<Store | "all" | null>(initialPlace);
+  const [queue, setQueue] = useState<Item[]>(() => (initialPlace ? checkTargets(household, items, initialPlace) : []));
+  const [idx, setIdx] = useState(0);
+  const [history, setHistory] = useState<Done[]>([]);
+
+  const start = (p: Store | "all") => {
+    setPlace(p); setQueue(checkTargets(household, items, p)); setIdx(0); setHistory([]);
+  };
+  const act = (a: CheckAction) => {
+    const it = queue[idx];
+    onAction(it, a);
+    setHistory((h) => [...h, { before: it, action: a }]);
+    setIdx((n) => n + 1);
+  };
+  const back = () => {
+    const last = history[history.length - 1];
+    if (!last) return;
+    onUndo(last.before, last.action);
+    setHistory((h) => h.slice(0, -1));
+    setIdx((n) => Math.max(0, n - 1));
+  };
+  const finish = () => {
+    onFinish(place === "all" ? STORES : place ? [place] : []);
+    onClose();
+  };
+
+  /* ----- 場所を選ぶ ----- */
+  if (!place) {
+    return (
+      <div className="checkmode">
+        <div className="cm-top"><b>🧹 ストック確認</b><button onClick={onClose}>閉じる</button></div>
+        <p className="cm-lead">どこを確認しますか?期限が近いものと、しばらく確認していないものが出てきます。</p>
+        <div className="cm-places">
+          {STORES.map((s) => {
+            const n = checkTargets(household, items, s).length;
+            const ago = daysSince(lastCheck(household, s));
+            const due = items.some((i) => i.store === s) && ago >= intervalOf(household, s);
+            return (
+              <button key={s} className={"cm-place" + (due ? " due" : "")} onClick={() => start(s)} disabled={!n}>
+                <span className="e">{SI[s]}</span>
+                <span className="t"><b>{PLACE_NAME[s]}</b>
+                  <small>{household.check_log?.[s] ? `前回 ${ago === 0 ? "今日" : ago + "日前"}` : "まだ確認していません"}・{intervalOf(household, s)}日ごと</small></span>
+                <span className="n">{n ? `${n}品` : "なし"}</span>
+              </button>
+            );
+          })}
+          <button className="cm-place all" onClick={() => start("all")} disabled={!checkTargets(household, items, "all").length}>
+            <span className="e">🏠</span><span className="t"><b>ぜんぶ</b><small>すべての場所をまとめて</small></span>
+            <span className="n">{checkTargets(household, items, "all").length}品</span>
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const title = place === "all" ? "ぜんぶ" : PLACE_NAME[place];
+
+  /* ----- おわり ----- */
+  if (idx >= queue.length) {
+    const count = (a: CheckAction) => history.filter((h) => h.action === a).length;
+    const cleaned = count("gone");
+    return (
+      <div className="checkmode">
+        <div className="cm-top"><b>🧹 {title}の確認</b>{history.length > 0 && <button onClick={back}>↩ 1つ戻る</button>}</div>
+        <div className="cm-done">
+          <div className="big">✨</div>
+          <h2>{queue.length ? "確認おわり!" : "確認するものはありません"}</h2>
+          {queue.length > 0 && (
+            <p>{queue.length}品を確認しました{cleaned ? `(${cleaned}品を片付け)` : ""}
+              {count("freeze") ? `・${count("freeze")}品を冷凍` : ""}</p>
+          )}
+          <button className="save" onClick={finish}>完了</button>
+        </div>
+      </div>
+    );
+  }
+
+  /* ----- カード ----- */
+  const it = queue[idx];
+  const [b, sm] = badge(it);
+  return (
+    <div className="checkmode">
+      <div className="cm-top">
+        <b>🧹 {title}の確認</b>
+        <span className="cm-prog">{idx + 1} / {queue.length}</span>
+        <button onClick={onClose}>中断</button>
+      </div>
+      <div className="cm-bar"><i style={{ width: `${(idx / queue.length) * 100}%` }} /></div>
+
+      <div className={"cm-card " + status(it)}>
+        <div className="cm-emoji">{emojiOf(it, cats)}</div>
+        <div className="cm-name">{it.name}</div>
+        <div className="cm-meta">{SI[it.store]} {S[it.store]} ・ 残り {fmtQty(it.qty)}{it.unit}</div>
+        <div className={"cm-dl " + status(it)}><b>{b}</b><small>{sm}</small></div>
+        <div className="cm-label">{longLabel(it)}</div>
+        {isUrgent(it) && <div className="cm-why">⏰ 期限が近いので出てきました</div>}
+      </div>
+
+      <div className="cm-acts">
+        <button className="cm-keep" onClick={() => act("keep")}>👍 {LABEL.keep}</button>
+        <button className="cm-gone" onClick={() => act("gone")}>🗑 {LABEL.gone}</button>
+        {it.qty > 1 && <button onClick={() => act("one")}>{LABEL.one}</button>}
+        {it.qty > 0.5 && <button onClick={() => act("half")}>{LABEL.half}</button>}
+        {canFreeze(it) && <button className="cm-freeze" onClick={() => act("freeze")}>🧊 {LABEL.freeze}</button>}
+      </div>
+      <div className="cm-foot">
+        {history.length > 0 ? <button onClick={back}>↩ 1つ戻る</button> : <span />}
+        <button onClick={() => setIdx(queue.length)}>残りをとばして終わる</button>
+      </div>
+    </div>
+  );
+}

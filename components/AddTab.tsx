@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FOODS } from "@/lib/foods";
 import {
-  addDays, byDeadline, catOf, emojiOf, esc, freezeDays, freezeTip, isUrgent, longLabel, lookupFood, md, S, SI, scoreRecipes,
+  addDays, byDeadline, catOf, emojiOf, esc, freezeDays, PLACE_NAME, freezeTip, isUrgent, longLabel, lookupFood, md, S, SI, scoreRecipes,
   status, STORES,
 } from "@/lib/logic";
 import type { Barcode, Category, HouseRecipe, Item, ItemDraft, ItemType, Store } from "@/lib/types";
@@ -15,6 +15,7 @@ type Props = {
   editing: Item | null; setEditing: (i: Item | null) => void; scan: ScanResult | null;
   onScan: () => void; onSave: (d: ItemDraft[], editingId?: string) => void; onDelete: (i: Item) => void;
   onDetail: (i: Item) => void; onGo: (t: "stock" | "recipe", place?: string) => void; toast: (html: string) => void;
+  due: Store[]; onCheck: (place: Store) => void;
 };
 
 const TYPE_HINT: Record<ItemType, string> = {
@@ -344,6 +345,16 @@ export default function AddTab(p: Props) {
             ))}
           </div>
         </>
+      )}
+
+      {p.due.length > 0 && !picked && (
+        <div className="check-banners">
+          {p.due.map((st) => (
+            <button key={st} className="check-banner" onClick={() => p.onCheck(st)}>
+              <span>{SI[st]} {PLACE_NAME[st]}の確認の時期です</span><b>確認する ›</b>
+            </button>
+          ))}
+        </div>
       )}
 
       <div className="h2">いまのストック <span className="sub">{items.length}品</span>

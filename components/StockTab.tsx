@@ -14,10 +14,10 @@ const GROUPS: [Status, string, string][] = [
 
 const HINT_KEY = "food-stock-swipe-hint-done";
 
-export default function StockTab({ cats, items, place, setPlace, onDetail, onEditCats, onUseOne, onFinish }: {
+export default function StockTab({ cats, items, place, setPlace, onDetail, onEditCats, onUseOne, onFinish, onCheck }: {
   cats: Category[]; items: Item[]; place: string; setPlace: (p: string) => void;
   onDetail: (i: Item) => void; onEditCats: () => void;
-  onUseOne: (i: Item) => void; onFinish: (i: Item) => void;
+  onUseOne: (i: Item) => void; onFinish: (i: Item) => void; onCheck: () => void;
 }) {
   const [cat, setCat] = useState("all");
   const [q, setQ] = useState("");
@@ -36,7 +36,10 @@ export default function StockTab({ cats, items, place, setPlace, onDetail, onEdi
 
   return (
     <div className="tab on">
-      <input className="stock-search" placeholder="🔍 ストックを検索" value={q} onChange={(e) => setQ(e.target.value)} />
+      <div className="row">
+        <input className="stock-search" style={{ flex: 1 }} placeholder="🔍 ストックを検索" value={q} onChange={(e) => setQ(e.target.value)} />
+        <button className="check-btn" onClick={onCheck}>🧹 確認</button>
+      </div>
       <div className="places" style={{ marginTop: 10, gridTemplateColumns: "repeat(5,1fr)" }}>
         {places.map(([k, e, l]) => {
           const g = items.filter((i) => k === "all" || i.store === k);

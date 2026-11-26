@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
-import { addDays, emojiOf, esc, fmtQty, freezeDays, isUrgent, lookupFood, md, normItem, S, SI, type AnyRecipe } from "@/lib/logic";
-import type { Barcode, Household, HouseRecipe, Item, ItemDraft, Member } from "@/lib/types";
+import { addDays, dueStores, emojiOf, esc, fmtQty, freezeDays, isUrgent, lookupFood, md, normItem, S, SI, type AnyRecipe } from "@/lib/logic";
+import type { Barcode, Household, HouseRecipe, Item, ItemDraft, Member, Store } from "@/lib/types";
 import AddTab, { type ScanResult } from "./AddTab";
 import StockTab from "./StockTab";
 import RecipeTab from "./RecipeTab";
@@ -12,6 +12,7 @@ import DetailSheet from "./DetailSheet";
 import SettingsSheet from "./SettingsSheet";
 import Scanner from "./Scanner";
 import CookSheet, { type CookChange } from "./CookSheet";
+import CheckMode, { type CheckAction } from "./CheckMode";
 import RecipeEditSheet, { type RecipeDraft } from "./RecipeEditSheet";
 
 type Tab = "add" | "stock" | "recipe";
@@ -28,6 +29,7 @@ export default function Main({ session, householdId, onLeft }: {
   const [barcodes, setBarcodes] = useState<Barcode[]>([]);
   const [recipes, setRecipes] = useState<HouseRecipe[]>([]);
   const [cooking, setCooking] = useState<AnyRecipe | null>(null);
+  const [checking, setChecking] = useState<{ place: Store | "all" | null } | null>(null);
   const [recipeEdit, setRecipeEdit] = useState<{ open: boolean; r: HouseRecipe | null }>({ open: false, r: null });
   const [loading, setLoading] = useState(true);
   const [loadErr, setLoadErr] = useState("");
@@ -54,7 +56,7 @@ export default function Main({ session, householdId, onLeft }: {
   /* ---------- 読み込み ---------- */
   const loadAll = useCallback(async () => {
     const [h, m, it, bc, rc] = await Promise.all([
-      supabase.from("households").select("id,name,invite_code,categories").eq("id", householdId).single(),
+      supabase.from("households").select("id,name,invite_code,categories,check_intervals,check_log,created_at").eq("id", householdId).single(),
       supabase.from("household_members").select("user_id,display_name,role").eq("household_id", householdId),
       supabase.from("items").select("*").eq("household_id", householdId),
       supabase.from("barcodes").select("*").eq("household_id", householdId),
@@ -183,6 +185,42 @@ export default function Main({ session, householdId, onLeft }: {
   };
 
   /** 冷凍した(n個だけ冷凍するときは、元の食品から分ける) */
+  /* ---------- ストック確認 ---------- */
+  const checkAction = async (it: Item, a: CheckAction) => {
+    const today = addDays(0);
+    if (a === "gone") {
+      setItems((xs) => xs.filter((x) => x.id !== it.id));
+      fail((await supabase.from("items").delete().eq("id", it.id)).error);
+      return;
+    }
+    const patch: Partial<Item> = { checked_at: today };
+    if (a === "one") patch.qty = Math.round((it.qty - 1) * 100) / 100;
+    if (a === "half") patch.qty = Math.round((it.qty - 0.5) * 100) / 100;
+    if (a === "freeze") Object.assign(patch, { store: "freezer", frozen_at: today, frozen_days: freezeDays(it.name) || 30, thawed_at: null, opened: false, opened_at: null });
+    if (patch.qty !== undefined && patch.qty <= 0) { checkAction(it, "gone"); return; }
+    setItems((xs) => xs.map((x) => (x.id === it.id ? { ...x, ...patch } : x)));
+    fail((await supabase.from("items").update(patch).eq("id", it.id)).error);
+  };
+  const checkUndo = async (before: Item, a: CheckAction) => {
+    const gone = a === "gone" || (a !== "keep" && a !== "freeze" && before.qty - (a === "half" ? 0.5 : 1) <= 0);
+    if (gone) {
+      setItems((xs) => [...xs, before]);
+      fail((await supabase.from("items").insert(before)).error);
+    } else {
+      const { id, household_id, created_at, ...rest } = before; // eslint-disable-line @typescript-eslint/no-unused-vars
+      setItems((xs) => xs.map((x) => (x.id === id ? before : x)));
+      fail((await supabase.from("items").update({ ...rest, checked_at: before.checked_at ?? null }).eq("id", id)).error);
+    }
+  };
+  const checkFinish = async (places: Store[]) => {
+    if (!household || !places.length) return;
+    const today = addDays(0);
+    const log = { ...(household.check_log ?? {}) };
+    places.forEach((p) => { log[p] = today; });
+    setHousehold({ ...household, check_log: log });
+    fail((await supabase.from("households").update({ check_log: log }).eq("id", household.id)).error);
+  };
+
   const freezeItem = async (it: Item, n: number) => {
     const days = freezeDays(it.name) || 30;
     const frozen = { store: "freezer" as const, frozen_at: addDays(0), frozen_days: days, thawed_at: null, opened: false, opened_at: null };
@@ -300,10 +338,12 @@ export default function Main({ session, householdId, onLeft }: {
             onScan={() => setScanning(true)} onSave={saveItem}
             onDelete={(it) => removeItem(it, "削除しました")}
             onDetail={setDetail} onGo={goTab} toast={showToast}
+            due={dueStores(household, items)} onCheck={(p) => setChecking({ place: p })}
           />
         )}
         {tab === "stock" && (
           <StockTab cats={cats} items={items} place={stockPlace} setPlace={setStockPlace}
+            onCheck={() => setChecking({ place: null })}
             onDetail={setDetail} onEditCats={() => setSettings(true)}
             onUseOne={consumeOne} onFinish={(it) => removeItem(it, "使い切りました 🎉")} />
         )}
@@ -332,6 +372,11 @@ export default function Main({ session, householdId, onLeft }: {
       <CookSheet recipe={cooking} items={items} cats={cats} onClose={() => setCooking(null)} onApply={applyCook} />
       <RecipeEditSheet open={recipeEdit.open} editing={recipeEdit.r} items={items}
         onClose={() => setRecipeEdit({ open: false, r: null })} onSave={saveRecipe} onDelete={deleteRecipe} />
+
+      {checking && (
+        <CheckMode household={household} items={items} cats={cats} initialPlace={checking.place}
+          onClose={() => setChecking(null)} onAction={checkAction} onUndo={checkUndo} onFinish={checkFinish} />
+      )}
 
       {settings && (
         <SettingsSheet

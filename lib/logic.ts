@@ -1,5 +1,5 @@
 import { FOODS, FREEZE_DAYS, FREEZE_TIP, RECIPES, type Food, type Recipe } from "./foods";
-import type { Category, CookAction, HouseRecipe, Item, Status, Store } from "./types";
+import type { Category, CookAction, Household, HouseRecipe, Item, Status, Store } from "./types";
 
 export const S: Record<Store, string> = { fridge: "冷蔵", vege: "野菜室", freezer: "冷凍", room: "常温" };
 export const SI: Record<Store, string> = { fridge: "🧊", vege: "🥬", freezer: "❄️", room: "🧺" };
@@ -157,3 +157,24 @@ export function defaultCookAction(i: Item): CookAction {
 /** トーストなどHTMLに入れる文字列をエスケープ */
 export const esc = (s: string) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
+
+/* ---------- ストック確認 ---------- */
+export const DEFAULT_INTERVALS: Record<Store, number> = { fridge: 10, freezer: 10, vege: 7, room: 30 };
+export const PLACE_NAME: Record<Store, string> = { fridge: "冷蔵庫", vege: "野菜室", freezer: "冷凍庫", room: "常温" };
+const day = (iso: string) => iso.slice(0, 10);
+/** 何日前か(今日なら0) */
+export const daysSince = (date: string) => -diffDays(day(date));
+export const intervalOf = (h: Household, s: Store) => Number(h.check_intervals?.[s]) || DEFAULT_INTERVALS[s];
+/** その場所を最後に確認した日(まだなら世帯を作った日) */
+export const lastCheck = (h: Household, s: Store) => h.check_log?.[s] ?? day(h.created_at ?? new Date().toISOString());
+/** 確認の時期が来ている場所(食品が入っている場所だけ) */
+export const dueStores = (h: Household, items: Item[]) =>
+  STORES.filter((s) => items.some((i) => i.store === s) && daysSince(lastCheck(h, s)) >= intervalOf(h, s));
+
+/** 確認したほうがいい食品:期限が近いもの+しばらく確認していないもの */
+export function checkTargets(h: Household, items: Item[], place: Store | "all"): Item[] {
+  return items
+    .filter((i) => place === "all" || i.store === place)
+    .filter((i) => isUrgent(i) || daysSince(i.checked_at ?? day(i.created_at)) >= intervalOf(h, i.store))
+    .sort((a, b) => Number(isUrgent(b)) - Number(isUrgent(a)) || byDeadline(a, b));
+}
