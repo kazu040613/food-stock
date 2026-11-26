@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 /**
  * 下から出てくるシート。
  * - 下にスワイプ(引っぱる)と閉じる
- * - 背景のタップ、右上の✕、Escキーでも閉じる
+ * - 背景のタップ、Escキーでも閉じる
  */
 export default function Sheet({ open, onClose, children }: {
   open: boolean; onClose: () => void; children: React.ReactNode;
@@ -82,7 +82,6 @@ export default function Sheet({ open, onClose, children }: {
       <div ref={scrimRef} className={"scrim" + (open ? " show" : "")} onClick={onClose} />
       <div ref={sheetRef} className={"sheet" + (open ? " show" : "")} role="dialog" aria-modal="true">
         <div className="grab" />
-        <button className="sheet-x" onClick={onClose} aria-label="閉じる">✕</button>
         {children}
       </div>
     </>
