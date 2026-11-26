@@ -1,6 +1,6 @@
 -- =========================================================
 -- おうち食品ストック:データベースの初期設定
--- Supabase の「SQL Editor」に全部貼り付けて「Run」を押してください。
+-- GitHub の main に入ると Supabase が自動で適用します(手動なら SQL Editor で Run)。
 -- 何度実行しても壊れないように書いてあります。
 -- =========================================================
 
@@ -152,6 +152,7 @@ create policy "members all barcodes" on public.barcodes for all
   using (public.is_member(household_id)) with check (public.is_member(household_id));
 
 grant select, insert, update, delete on public.households, public.household_members, public.items, public.barcodes to authenticated;
+grant execute on function public.is_member(uuid)               to authenticated;
 grant execute on function public.create_household(text, text)  to authenticated;
 grant execute on function public.join_household(text, text)    to authenticated;
 grant execute on function public.regenerate_invite(uuid)       to authenticated;

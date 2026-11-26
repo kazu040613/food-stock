@@ -17,21 +17,23 @@ export default function SettingsSheet({ session, household, members, onClose, on
 
   const close = () => { setShow(false); setTimeout(onClose, 220); };
   const link = typeof window !== "undefined" ? `${window.location.origin}/?invite=${household.invite_code}` : "";
+  const code = household.invite_code.match(/.{1,4}/g)?.join("-") ?? household.invite_code;
 
-  const copy = async () => {
-    try { await navigator.clipboard.writeText(link); toast("招待リンクをコピーしました"); }
-    catch { toast("コピーできませんでした。リンクを長押ししてコピーしてください"); }
+  const copy = async (text: string, what: string) => {
+    try { await navigator.clipboard.writeText(text); toast(`${what}をコピーしました`); }
+    catch { toast("コピーできませんでした。長押ししてコピーしてください"); }
   };
+  const message = `「${household.name}」の食品ストックに参加してね\n招待コード:${code}\n${link}`;
   const share = async () => {
     if (navigator.share) {
-      try { await navigator.share({ title: "おうち食品ストックへの招待", text: `「${household.name}」のストックに参加してね`, url: link }); } catch {}
-    } else copy();
+      try { await navigator.share({ title: "おうち食品ストックへの招待", text: message }); } catch {}
+    } else copy(message, "招待メッセージ");
   };
   const regen = async () => {
     const { data, error } = await supabase.rpc("regenerate_invite", { p_household: household.id });
     if (error) { toast("作り直せませんでした"); return; }
     onHousehold({ ...household, invite_code: data as string });
-    toast("招待リンクを作り直しました。古いリンクは使えなくなります");
+    toast("招待コードを作り直しました。古いコードとリンクは使えなくなります");
   };
   const saveName = async () => {
     const n = name.trim() || "わが家";
@@ -70,12 +72,16 @@ export default function SettingsSheet({ session, household, members, onClose, on
           <button className="act" style={{ padding: "10px 14px" }} onClick={saveName}>保存</button>
         </div>
 
-        <div className="h2">👪 家族を招待 <span className="sub">リンクを開いて登録すると同じ世帯に入れます</span></div>
-        <div className="tip" style={{ marginTop: 0, wordBreak: "break-all", userSelect: "all" }}>{link}</div>
+        <div className="h2">👪 家族を招待 <span className="sub">コードかリンクで参加</span></div>
+        <div className="invite-code" onClick={() => copy(household.invite_code, "招待コード")}>
+          <small>招待コード(タップでコピー)</small>
+          <b>{code}</b>
+        </div>
+        <div className="tip" style={{ marginTop: 8, wordBreak: "break-all", userSelect: "all", fontSize: 12 }}>{link}</div>
         <div className="actions">
           <button className="act primary" onClick={share}>📤 送る</button>
-          <button className="act" onClick={copy}>📋 コピー</button>
-          <button className="act full" style={{ fontWeight: 500, fontSize: 13 }} onClick={regen}>🔄 招待リンクを作り直す(古いリンクを無効化)</button>
+          <button className="act" onClick={() => copy(link, "招待リンク")}>🔗 リンクをコピー</button>
+          <button className="act full" style={{ fontWeight: 500, fontSize: 13 }} onClick={regen}>🔄 招待コードを作り直す(古いコード・リンクは無効に)</button>
         </div>
 
         <div className="h2">メンバー <span className="sub">{members.length}人</span></div>

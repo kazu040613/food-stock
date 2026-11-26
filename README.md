@@ -24,8 +24,8 @@
 ### 2. Supabase の準備
 1. supabase.com で新しいプロジェクトを作る(Region:Northeast Asia (Tokyo))
 2. 「Authentication」→「Sign In / Providers」→「Email」で **Confirm email をオフ**にして保存
-3. 「SQL Editor」を開き、`supabase/schema.sql` の中身を全部貼り付けて「Run」
-   - 「Success. No rows returned」と出ればOK
+3. 「Project Settings」→「Integrations」→ GitHub でこのリポジトリをつなぎ、「Deploy to production」をオン
+   - `supabase/migrations/` の SQL が自動で適用されます(手動なら SQL Editor に貼って Run)
 4. 「Connect」ボタン(または Project Settings → API Keys)で次の2つを控える
    - Project URL(`https://xxxx.supabase.co`)
    - Publishable key(`sb_publishable_...`。古い画面では anon public)
@@ -59,7 +59,9 @@
 ---
 
 ## 更新するとき
-GitHub のファイルを更新(または「Upload files」で上書き)すると、Vercel が自動で公開し直します(1〜2分)。
+`main` に変更が入ると、自動で反映されます。
+- 画面(コード):Vercel が公開し直す(1〜2分)
+- データベース:Supabase が `supabase/migrations/` の新しい SQL を適用する
 
 ## 自分のパソコンで動かす場合(任意)
 ```bash
@@ -74,7 +76,7 @@ app/            画面の入り口・全体のスタイル
 components/     画面の部品(登録・ストック・レシピ・スキャナー・設定など)
 lib/            食品データ、期限の計算、Supabase の接続
 public/         アイコン、ホーム画面用の設定
-supabase/       データベースを作る SQL
+supabase/       データベースの変更(migrations/ に SQL を時系列で追加)
 ```
 
 保存方法・目安日数は一般的な目安です。実際の商品のラベル表示を優先してください。
