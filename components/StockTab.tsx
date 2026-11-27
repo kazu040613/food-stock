@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import SwipeRow from "./SwipeRow";
-import { badge, byDeadline, emojiOf, fmtQty, isFrozen, isUrgent, S, SI, status, STORES } from "@/lib/logic";
+import { badge, byDeadline, emojiOf, isFrozen, qtyText, isUrgent, S, SI, status, STORES } from "@/lib/logic";
 import type { Category, Item, Status } from "@/lib/types";
 
 const GROUPS: [Status, string, string][] = [
@@ -88,9 +88,10 @@ export default function StockTab({ cats, items, place, setPlace, onDetail, onEdi
                       <span className="nm"><span>{i.name}</span>
                         {isFrozen(i) ? <span className="tag frozen">❄️冷凍</span>
                           : i.thawed_at ? <span className="tag thawed">解凍済</span>
-                          : i.opened && <span className="tag opened">開封済</span>}</span>
+                          : i.opened && <span className="tag opened">開封済</span>}
+                        {i.low_at && <span className="tag low">🛒</span>}</span>
                       <span className="meta" style={{ display: "block" }}>
-                        {SI[i.store]} {S[i.store]} · {fmtQty(i.qty)}{i.unit}{i.memo ? " · " + i.memo : ""}
+                        {SI[i.store]} {S[i.store]} · {qtyText(i)}{i.memo ? " · " + i.memo : ""}
                       </span>
                     </span>
                     <span className={"badge " + (isFrozen(i) && status(i) === "ok" ? "frozen" : status(i))}><b>{b}</b><small>{s}</small></span>

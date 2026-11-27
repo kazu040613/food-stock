@@ -178,3 +178,20 @@ export function checkTargets(h: Household, items: Item[], place: Store | "all"):
     .filter((i) => isUrgent(i) || daysSince(i.checked_at ?? day(i.created_at)) >= intervalOf(h, i.store))
     .sort((a, b) => Number(isUrgent(b)) - Number(isUrgent(a)) || byDeadline(a, b));
 }
+
+/* ---------- 残りわずか・予備 ---------- */
+export const isLow = (i: Item) => Boolean(i.low_at);
+/** 予備として数えるもの(調味料・主食・缶詰など、本・袋・箱で持つもの) */
+const SPARE_CATS = ["season", "staple", "processed", "snack"];
+const SPARE_UNITS = ["本", "瓶", "箱", "袋", "缶", "kg"];
+export const hasSpareStyle = (i: Pick<Item, "cat" | "unit">) => SPARE_CATS.includes(i.cat) || SPARE_UNITS.includes(i.unit);
+/** 予備の数(使いかけ1つを除いた数。予備の考え方をしない食品は0) */
+export const spareCount = (i: Item) => (hasSpareStyle(i) && i.qty > 1 ? Math.floor(i.qty - 1) : 0);
+/** 数量の表示:「1本＋予備1」または「3個」 */
+export const qtyText = (i: Item) => {
+  const sp = spareCount(i);
+  return sp > 0 ? `${fmtQty(i.qty - sp)}${i.unit}＋予備${sp}` : `${fmtQty(i.qty)}${i.unit}`;
+};
+/** 登録しようとしている食品と同じもの(買いすぎ防止) */
+export const sameStock = (items: Item[], name: string, excludeId?: string) =>
+  name.trim() ? items.filter((i) => i.id !== excludeId && i.qty > 0 && (matchIngredient(i.name, name.trim()) || matchIngredient(name.trim(), i.name))) : [];

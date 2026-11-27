@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FOODS } from "@/lib/foods";
 import {
-  addDays, byDeadline, catOf, emojiOf, esc, freezeDays, PLACE_NAME, freezeTip, isUrgent, longLabel, lookupFood, md, S, SI, scoreRecipes,
+  addDays, byDeadline, catOf, emojiOf, esc, freezeDays, PLACE_NAME, qtyText, sameStock, spareCount, freezeTip, isUrgent, longLabel, lookupFood, md, S, SI, scoreRecipes,
   status, STORES,
 } from "@/lib/logic";
 import type { Barcode, Category, HouseRecipe, Item, ItemDraft, ItemType, Store } from "@/lib/types";
@@ -15,7 +15,7 @@ type Props = {
   editing: Item | null; setEditing: (i: Item | null) => void; scan: ScanResult | null;
   onScan: () => void; onSave: (d: ItemDraft[], editingId?: string) => void; onDelete: (i: Item) => void;
   onDetail: (i: Item) => void; onGo: (t: "stock" | "recipe", place?: string) => void; toast: (html: string) => void;
-  due: Store[]; onCheck: (place: Store) => void;
+  due: Store[]; onCheck: (place: Store) => void; onAddTo: (it: Item, n: number) => void;
 };
 
 const TYPE_HINT: Record<ItemType, string> = {
@@ -141,6 +141,7 @@ export default function AddTab(p: Props) {
   const showFreeze = f.freeze || (fzDays > 0 && f.store !== "freezer" && f.cat !== "frozen");
   const fzN = Math.min(f.qty, Math.max(1, Number(f.freezeQty) || f.qty));
   const split = f.freeze && fzN < f.qty;
+  const dups = picked ? sameStock(items, f.name, editing?.id) : [];
   const isBought = f.type === "bought";
   const dates = isBought ? BOUGHT_DATES : EXP_DATES;
 
@@ -221,6 +222,21 @@ export default function AddTab(p: Props) {
               </div>
             </div>
           </div>
+
+          {!editing && dups.length > 0 && (
+            <div className="dup-box">
+              <b>⚠ すでにストックにあります</b>
+              {dups.map((d) => (
+                <div key={d.id} className="dup-row">
+                  <span>{emojiOf(d, cats)} {d.name}<small>{SI[d.store]} {S[d.store]}・{qtyText(d)}{d.low_at ? "・🛒残りわずか" : ""}</small></span>
+                  <button onClick={() => { p.onAddTo(d, Math.max(1, Number(f.qty) || 1)); reset(); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
+                    これに＋{Math.max(1, Number(f.qty) || 1)}
+                  </button>
+                </div>
+              ))}
+              <small className="dup-note">別の物として登録するときは、そのまま下の「登録する」を押してください</small>
+            </div>
+          )}
 
           <div className="tip">
             <b>{SI[f.store]} {S[f.store]}で保存</b>
@@ -371,6 +387,20 @@ export default function AddTab(p: Props) {
           );
         })}
       </div>
+
+      {items.some((i) => i.low_at) && (
+        <>
+          <div className="h2">🛒 残りわずか <span className="sub">買い物のときにチェック</span></div>
+          <div className="low-list">
+            {items.filter((i) => i.low_at).map((i) => (
+              <button key={i.id} className="low-chip" onClick={() => p.onDetail(i)}>
+                <span>{emojiOf(i, cats)}</span>{i.name}
+                {spareCount(i) > 0 && <small>予備{spareCount(i)}</small>}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
 
       <div className="h2">⏰ 早めに使いたい</div>
       {hurry.length ? (

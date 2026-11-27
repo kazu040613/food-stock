@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
-import { addDays, dueStores, emojiOf, esc, fmtQty, freezeDays, isUrgent, lookupFood, md, normItem, S, SI, type AnyRecipe } from "@/lib/logic";
+import { addDays, dueStores, emojiOf, esc, fmtQty, freezeDays, isUrgent, lookupFood, md, normItem, qtyText, S, sameStock, SI, spareCount, type AnyRecipe } from "@/lib/logic";
 import type { Barcode, Household, HouseRecipe, Item, ItemDraft, Member, Store } from "@/lib/types";
 import AddTab, { type ScanResult } from "./AddTab";
 import StockTab from "./StockTab";
@@ -140,7 +140,14 @@ export default function Main({ session, householdId, onLeft }: {
       const msg = rows.length > 1
         ? `${emoji} ${esc(draft.name)} を登録しました<br>❄️ 冷凍${rows[0].qty}${esc(draft.unit)}・${SI[rows[1].store]} ${S[rows[1].store]}${rows[1].qty}${esc(draft.unit)}`
         : `${emoji} ${esc(draft.name)} を登録しました${draft.frozen_at ? "(冷凍)" : ""}`;
-      showToast(msg, ids.map((id) => ({ kind: "insert" as const, id })));
+      // 買い足したので、同じ食品の「そろそろなくなる」の印を外す
+      const lows = sameStock(items, draft.name).filter((x) => x.low_at);
+      if (lows.length) {
+        setItems((xs) => xs.map((x) => (lows.some((l) => l.id === x.id) ? { ...x, low_at: null } : x)));
+        await supabase.from("items").update({ low_at: null }).in("id", lows.map((l) => l.id));
+      }
+      showToast(msg + (lows.length ? "<br>🛒 残りわずかの印を外しました" : ""),
+        [...ids.map((id) => ({ kind: "insert" as const, id })), ...lows.map((l) => ({ kind: "update" as const, before: l }))]);
     }
     if (draft.code) {
       const base = drafts.find((d) => !d.frozen_at) ?? draft;
@@ -185,6 +192,22 @@ export default function Main({ session, householdId, onLeft }: {
   };
 
   /** 冷凍した(n個だけ冷凍するときは、元の食品から分ける) */
+  /* ---------- 残りわずか・買いすぎ防止 ---------- */
+  const toggleLow = (it: Item) => {
+    const e = esc(emojiOf(it, household?.categories ?? []));
+    if (it.low_at) { patchItem(it, { low_at: null }, `${e} ${esc(it.name)} の「残りわずか」を外しました`); return; }
+    const sp = spareCount(it);
+    patchItem(it, { low_at: addDays(0) }, sp > 0
+      ? `${e} ${esc(it.name)} を「残りわずか」にしました<br>📦 予備が${sp}${esc(it.unit)}あるので、まだ買わなくて大丈夫`
+      : `${e} ${esc(it.name)} を「残りわずか」にしました 🛒`);
+  };
+  /** 登録の代わりに、今あるものに足す */
+  const addToExisting = (it: Item, n: number) => {
+    const next = { ...it, qty: Math.round((it.qty + n) * 100) / 100, low_at: null };
+    patchItem(it, { qty: next.qty, low_at: null },
+      `${esc(emojiOf(it, household?.categories ?? []))} ${esc(it.name)} に＋${fmtQty(n)}しました(${esc(qtyText(next))})`);
+  };
+
   /* ---------- ストック確認 ---------- */
   const checkAction = async (it: Item, a: CheckAction) => {
     const today = addDays(0);
@@ -196,20 +219,21 @@ export default function Main({ session, householdId, onLeft }: {
     const patch: Partial<Item> = { checked_at: today };
     if (a === "one") patch.qty = Math.round((it.qty - 1) * 100) / 100;
     if (a === "half") patch.qty = Math.round((it.qty - 0.5) * 100) / 100;
+    if (a === "low") patch.low_at = today;
     if (a === "freeze") Object.assign(patch, { store: "freezer", frozen_at: today, frozen_days: freezeDays(it.name) || 30, thawed_at: null, opened: false, opened_at: null });
     if (patch.qty !== undefined && patch.qty <= 0) { checkAction(it, "gone"); return; }
     setItems((xs) => xs.map((x) => (x.id === it.id ? { ...x, ...patch } : x)));
     fail((await supabase.from("items").update(patch).eq("id", it.id)).error);
   };
   const checkUndo = async (before: Item, a: CheckAction) => {
-    const gone = a === "gone" || (a !== "keep" && a !== "freeze" && before.qty - (a === "half" ? 0.5 : 1) <= 0);
+    const gone = a === "gone" || (a !== "keep" && a !== "freeze" && a !== "low" && before.qty - (a === "half" ? 0.5 : 1) <= 0);
     if (gone) {
       setItems((xs) => [...xs, before]);
       fail((await supabase.from("items").insert(before)).error);
     } else {
       const { id, household_id, created_at, ...rest } = before; // eslint-disable-line @typescript-eslint/no-unused-vars
       setItems((xs) => xs.map((x) => (x.id === id ? before : x)));
-      fail((await supabase.from("items").update({ ...rest, checked_at: before.checked_at ?? null }).eq("id", id)).error);
+      fail((await supabase.from("items").update({ ...rest, checked_at: before.checked_at ?? null, low_at: before.low_at ?? null }).eq("id", id)).error);
     }
   };
   const checkFinish = async (places: Store[]) => {
@@ -338,7 +362,7 @@ export default function Main({ session, householdId, onLeft }: {
             onScan={() => setScanning(true)} onSave={saveItem}
             onDelete={(it) => removeItem(it, "削除しました")}
             onDetail={setDetail} onGo={goTab} toast={showToast}
-            due={dueStores(household, items)} onCheck={(p) => setChecking({ place: p })}
+            due={dueStores(household, items)} onCheck={(p) => setChecking({ place: p })} onAddTo={addToExisting}
           />
         )}
         {tab === "stock" && (
@@ -365,7 +389,7 @@ export default function Main({ session, householdId, onLeft }: {
         item={detail} cats={cats} onClose={() => setDetail(null)}
         onQty={(it, n) => (n <= 0 ? removeItem(it, "使い切りました 🎉") : patchItem(it, { qty: n }))}
         onOpen={openItem} onDone={(it) => removeItem(it, "使い切りました 🎉")}
-        onFreeze={freezeItem} onThaw={thawItem} onHalf={(it) => consume(it, 0.5)}
+        onFreeze={freezeItem} onThaw={thawItem} onHalf={(it) => consume(it, 0.5)} onLow={toggleLow}
         onEdit={startEdit} onDelete={(it) => removeItem(it, "削除しました")}
       />
 

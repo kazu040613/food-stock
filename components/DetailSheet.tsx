@@ -3,15 +3,15 @@
 import { useEffect, useState } from "react";
 import Sheet from "./Sheet";
 import {
-  addDays, canFreeze, catOf, emojiOf, fmtQty, freezeDays, freezeTip, isFrozen, longLabel, lookupFood, md, S, SI, status,
+  addDays, canFreeze, catOf, emojiOf, fmtQty, freezeDays, spareCount, freezeTip, isFrozen, longLabel, lookupFood, md, S, SI, status,
 } from "@/lib/logic";
 import type { Category, Item } from "@/lib/types";
 
-export default function DetailSheet({ item, cats, onClose, onQty, onOpen, onDone, onEdit, onDelete, onFreeze, onThaw, onHalf }: {
+export default function DetailSheet({ item, cats, onClose, onQty, onOpen, onDone, onEdit, onDelete, onFreeze, onThaw, onHalf, onLow }: {
   item: Item | null; cats: Category[]; onClose: () => void;
   onQty: (i: Item, n: number) => void; onOpen: (i: Item) => void; onDone: (i: Item) => void;
   onEdit: (i: Item) => void; onDelete: (i: Item) => void;
-  onFreeze: (i: Item, n: number) => void; onThaw: (i: Item) => void; onHalf: (i: Item) => void;
+  onFreeze: (i: Item, n: number) => void; onThaw: (i: Item) => void; onHalf: (i: Item) => void; onLow: (i: Item) => void;
 }) {
   const show = Boolean(item);
   const i = item;
@@ -64,7 +64,7 @@ export default function DetailSheet({ item, cats, onClose, onQty, onOpen, onDone
           {!frozen && !i.thawed_at && f && fzDays === 0 && i.cat !== "season" && <span className="ln" style={{ color: "var(--sub)" }}>❄️ 冷凍には向きません</span>}
         </div>
         <div className="block row">
-          <b style={{ fontSize: 14 }}>残り</b>
+          <b style={{ fontSize: 14 }}>残り{spareCount(i) > 0 && <small className="spare-note">(うち予備{spareCount(i)})</small>}</b>
           <button className="half-btn" onClick={() => onHalf(i)}>½使った</button>
           <div className="stepper" style={{ marginLeft: 8 }}>
             <button onClick={() => onQty(i, Math.round((i.qty - 1) * 100) / 100)}>−</button>
@@ -101,6 +101,10 @@ export default function DetailSheet({ item, cats, onClose, onQty, onOpen, onDone
           )}
           {frozen && <button className="act thaw full" onClick={() => onThaw(i)}>💧 解凍した(冷蔵へ・明日までに使う)</button>}
 
+          <button className={"act low full" + (i.low_at ? " on" : "")} onClick={() => onLow(i)}>
+            {i.low_at ? "🛒 残りわずか(タップで解除)" : "🛒 そろそろなくなる"}
+            {!i.low_at && spareCount(i) > 0 && <small>予備{spareCount(i)}{i.unit}あり</small>}
+          </button>
           <button className="act primary" onClick={() => onDone(i)}>✓ 使い切った</button>
           <button className="act" onClick={() => onEdit(i)}>✏️ 編集</button>
         </div>

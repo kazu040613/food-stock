@@ -35,6 +35,7 @@ export type Item = {
   frozen_days: number | null; // 冷凍の目安日数
   thawed_at: string | null;   // 解凍した日
   checked_at?: string | null; // ストック確認で最後に確認した日
+  low_at?: string | null;     // 「そろそろなくなる」の印を付けた日
   created_at: string;
 };
 

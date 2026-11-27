@@ -2,15 +2,15 @@
 
 import { useState } from "react";
 import {
-  badge, canFreeze, checkTargets, daysSince, emojiOf, fmtQty, intervalOf, isUrgent, lastCheck, longLabel,
+  badge, canFreeze, checkTargets, daysSince, emojiOf, intervalOf, isUrgent, lastCheck, longLabel, qtyText,
   PLACE_NAME, S, SI, status, STORES,
 } from "@/lib/logic";
 import type { Category, Household, Item, Store } from "@/lib/types";
 
-export type CheckAction = "keep" | "gone" | "one" | "half" | "freeze";
+export type CheckAction = "keep" | "gone" | "one" | "half" | "freeze" | "low";
 type Done = { before: Item; action: CheckAction };
 
-const LABEL: Record<CheckAction, string> = { keep: "まだある", gone: "もうない", one: "−1", half: "½使った", freeze: "冷凍した" };
+const LABEL: Record<CheckAction, string> = { keep: "まだある", gone: "もうない", one: "−1", half: "½使った", freeze: "冷凍した", low: "そろそろなくなる" };
 
 /** ストック確認モード:1枚ずつ「まだある / もうない」で片付ける */
 export default function CheckMode({ household, items, cats, initialPlace, onClose, onAction, onUndo, onFinish }: {
@@ -89,7 +89,8 @@ export default function CheckMode({ household, items, cats, initialPlace, onClos
           <h2>{queue.length ? "確認おわり!" : "確認するものはありません"}</h2>
           {queue.length > 0 && (
             <p>{queue.length}品を確認しました{cleaned ? `(${cleaned}品を片付け)` : ""}
-              {count("freeze") ? `・${count("freeze")}品を冷凍` : ""}</p>
+              {count("freeze") ? `・${count("freeze")}品を冷凍` : ""}
+              {count("low") ? `・${count("low")}品を残りわずかに` : ""}</p>
           )}
           <button className="save" onClick={finish}>完了</button>
         </div>
@@ -112,7 +113,7 @@ export default function CheckMode({ household, items, cats, initialPlace, onClos
       <div className={"cm-card " + status(it)}>
         <div className="cm-emoji">{emojiOf(it, cats)}</div>
         <div className="cm-name">{it.name}</div>
-        <div className="cm-meta">{SI[it.store]} {S[it.store]} ・ 残り {fmtQty(it.qty)}{it.unit}</div>
+        <div className="cm-meta">{SI[it.store]} {S[it.store]} ・ 残り {qtyText(it)}{it.low_at ? " ・ 🛒残りわずか" : ""}</div>
         <div className={"cm-dl " + status(it)}><b>{b}</b><small>{sm}</small></div>
         <div className="cm-label">{longLabel(it)}</div>
         {isUrgent(it) && <div className="cm-why">⏰ 期限が近いので出てきました</div>}
@@ -124,6 +125,7 @@ export default function CheckMode({ household, items, cats, initialPlace, onClos
         {it.qty > 1 && <button onClick={() => act("one")}>{LABEL.one}</button>}
         {it.qty > 0.5 && <button onClick={() => act("half")}>{LABEL.half}</button>}
         {canFreeze(it) && <button className="cm-freeze" onClick={() => act("freeze")}>🧊 {LABEL.freeze}</button>}
+        {!it.low_at && <button className="cm-low" onClick={() => act("low")}>🛒 {LABEL.low}</button>}
       </div>
       <div className="cm-foot">
         {history.length > 0 ? <button onClick={back}>↩ 1つ戻る</button> : <span />}
