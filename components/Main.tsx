@@ -3,11 +3,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
-import { addDays, dueStores, emojiOf, esc, fmtQty, freezeDays, isUrgent, lookupFood, md, normItem, qtyText, S, sameStock, SI, spareCount, type AnyRecipe } from "@/lib/logic";
-import type { Barcode, Household, HouseRecipe, Item, ItemDraft, Member, Store } from "@/lib/types";
+import { addDays, dueStores, emojiOf, esc, fmtQty, sameThing, shopCat, freezeDays, isUrgent, lookupFood, md, normItem, qtyText, S, sameStock, SI, spareCount, type AnyRecipe } from "@/lib/logic";
+import type { Barcode, Household, HouseRecipe, Item, ItemDraft, Member, ShoppingItem, Store } from "@/lib/types";
 import AddTab, { type ScanResult } from "./AddTab";
 import StockTab from "./StockTab";
 import RecipeTab from "./RecipeTab";
+import ShopTab from "./ShopTab";
 import DetailSheet from "./DetailSheet";
 import SettingsSheet from "./SettingsSheet";
 import Scanner from "./Scanner";
@@ -15,10 +16,11 @@ import CookSheet, { type CookChange } from "./CookSheet";
 import CheckMode, { type CheckAction } from "./CheckMode";
 import RecipeEditSheet, { type RecipeDraft } from "./RecipeEditSheet";
 
-type Tab = "add" | "stock" | "recipe";
+type Tab = "add" | "stock" | "shop" | "recipe";
 type Step = { kind: "insert"; id: string } | { kind: "delete"; item: Item } | { kind: "update"; before: Item };
 type Undo = Step | Step[];
-type Toast = { html: string; undo?: Undo; key: number };
+type Extra = { label: string; run: () => void };
+type Toast = { html: string; undo?: Undo; extra?: Extra; key: number };
 
 export default function Main({ session, householdId, onLeft }: {
   session: Session; householdId: string; onLeft: () => void;
@@ -28,6 +30,7 @@ export default function Main({ session, householdId, onLeft }: {
   const [items, setItems] = useState<Item[]>([]);
   const [barcodes, setBarcodes] = useState<Barcode[]>([]);
   const [recipes, setRecipes] = useState<HouseRecipe[]>([]);
+  const [shopping, setShopping] = useState<ShoppingItem[]>([]);
   const [cooking, setCooking] = useState<AnyRecipe | null>(null);
   const [checking, setChecking] = useState<{ place: Store | "all" | null } | null>(null);
   const [recipeEdit, setRecipeEdit] = useState<{ open: boolean; r: HouseRecipe | null }>({ open: false, r: null });
@@ -44,10 +47,10 @@ export default function Main({ session, householdId, onLeft }: {
   const [toast, setToast] = useState<Toast | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const showToast = useCallback((html: string, undo?: Undo) => {
-    setToast({ html, undo, key: Date.now() });
+  const showToast = useCallback((html: string, undo?: Undo, extra?: Extra) => {
+    setToast({ html, undo, extra, key: Date.now() });
     if (toastTimer.current) clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(null), undo ? 5000 : 3200);
+    toastTimer.current = setTimeout(() => setToast(null), undo || extra ? 5500 : 3200);
   }, []);
   const fail = useCallback((e: { message: string } | null) => {
     if (e) showToast("⚠️ 保存できませんでした。通信状況を確認してください<br><small>" + esc(e.message) + "</small>");
@@ -55,19 +58,21 @@ export default function Main({ session, householdId, onLeft }: {
 
   /* ---------- 読み込み ---------- */
   const loadAll = useCallback(async () => {
-    const [h, m, it, bc, rc] = await Promise.all([
+    const [h, m, it, bc, rc, sh] = await Promise.all([
       supabase.from("households").select("id,name,invite_code,categories,check_intervals,check_log,created_at").eq("id", householdId).single(),
       supabase.from("household_members").select("user_id,display_name,role").eq("household_id", householdId),
       supabase.from("items").select("*").eq("household_id", householdId),
       supabase.from("barcodes").select("*").eq("household_id", householdId),
       supabase.from("household_recipes").select("*").eq("household_id", householdId).order("created_at"),
+      supabase.from("shopping_items").select("*").eq("household_id", householdId).order("created_at"),
     ]);
-    const e = h.error || m.error || it.error || bc.error || rc.error;
+    const e = h.error || m.error || it.error || bc.error || rc.error || sh.error;
     if (e) { setLoadErr(e.message); setLoading(false); return; }
     setHousehold(h.data as Household);
     setMembers((m.data ?? []) as Member[]);
     setItems(((it.data ?? []) as Item[]).map(normItem));
     setRecipes((rc.data ?? []) as HouseRecipe[]);
+    setShopping((sh.data ?? []) as ShoppingItem[]);
     setBarcodes((bc.data ?? []) as Barcode[]);
     setLoading(false);
   }, [householdId]);
@@ -99,6 +104,11 @@ export default function Main({ session, householdId, onLeft }: {
         if (p.eventType === "DELETE") return;
         const row = p.new as Barcode;
         setBarcodes((xs) => [...xs.filter((x) => x.code !== row.code), row]);
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "shopping_items", filter }, (p) => {
+        if (p.eventType === "DELETE") { const id = (p.old as ShoppingItem).id; setShopping((xs) => xs.filter((x) => x.id !== id)); return; }
+        const row = p.new as ShoppingItem;
+        setShopping((xs) => (xs.some((x) => x.id === row.id) ? xs.map((x) => (x.id === row.id ? row : x)) : [...xs, row]));
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "household_recipes", filter }, (p) => {
         if (p.eventType === "DELETE") { const id = (p.old as HouseRecipe).id; setRecipes((xs) => xs.filter((x) => x.id !== id)); return; }
@@ -145,6 +155,7 @@ export default function Main({ session, householdId, onLeft }: {
       if (lows.length) {
         setItems((xs) => xs.map((x) => (lows.some((l) => l.id === x.id) ? { ...x, low_at: null } : x)));
         await supabase.from("items").update({ low_at: null }).in("id", lows.map((l) => l.id));
+        removeLowRows(lows.map((l) => l.id));
       }
       showToast(msg + (lows.length ? "<br>🛒 残りわずかの印を外しました" : ""),
         [...ids.map((id) => ({ kind: "insert" as const, id })), ...lows.map((l) => ({ kind: "update" as const, before: l }))]);
@@ -163,7 +174,46 @@ export default function Main({ session, householdId, onLeft }: {
     setDetail(null);
     const { error } = await supabase.from("items").delete().eq("id", it.id);
     if (error) { setItems((xs) => [...xs, it]); fail(error); return; }
-    showToast(`${esc(emojiOf(it, household?.categories ?? []))} ${esc(it.name)} を${msg}`, { kind: "delete", item: it });
+    const inList = shopping.some((r) => !r.checked && sameThing(r.name, it.name));
+    showToast(`${esc(emojiOf(it, household?.categories ?? []))} ${esc(it.name)} を${msg}`, { kind: "delete", item: it },
+      msg.startsWith("使い切り") && !inList ? { label: "🛒 買い物リストへ", run: () => addShopping(it.name, { source: "used", cat: it.cat }) } : undefined);
+  };
+
+  /* ---------- 買い物リスト ---------- */
+  const addShopping = async (name: string, o: { note?: string; source?: ShoppingItem["source"]; source_note?: string; item_id?: string | null; cat?: string; silent?: boolean } = {}) => {
+    const v = name.trim();
+    if (!v) return;
+    if (shopping.some((r) => !r.checked && sameThing(r.name, v))) { if (!o.silent) showToast(`「${esc(v)}」はもう買い物リストにあります`); return; }
+    const row: ShoppingItem = {
+      id: crypto.randomUUID(), household_id: householdId, name: v, cat: shopCat(v, o.cat ?? "other"), note: o.note ?? "",
+      checked: false, source: o.source ?? "manual", source_note: o.source_note ?? "", item_id: o.item_id ?? null, created_at: new Date().toISOString(),
+    };
+    setShopping((xs) => [...xs, row]);
+    const { error } = await supabase.from("shopping_items").insert(row);
+    if (error) { setShopping((xs) => xs.filter((x) => x.id !== row.id)); fail(error); return; }
+    if (!o.silent) showToast(`🛒 ${esc(v)} を買い物リストに入れました`);
+  };
+  const toggleShop = async (r: ShoppingItem) => {
+    setShopping((xs) => xs.map((x) => (x.id === r.id ? { ...x, checked: !r.checked } : x)));
+    fail((await supabase.from("shopping_items").update({ checked: !r.checked }).eq("id", r.id)).error);
+  };
+  const deleteShop = async (r: ShoppingItem) => {
+    setShopping((xs) => xs.filter((x) => x.id !== r.id));
+    fail((await supabase.from("shopping_items").delete().eq("id", r.id)).error);
+  };
+  const clearChecked = async () => {
+    const ids = shopping.filter((r) => r.checked).map((r) => r.id);
+    if (!ids.length) return;
+    setShopping((xs) => xs.filter((x) => !ids.includes(x.id)));
+    fail((await supabase.from("shopping_items").delete().in("id", ids)).error);
+    showToast(`カゴに入れた${ids.length}品を片付けました`);
+  };
+  /** 「残りわずか」が外れた食品の行を消す(まだカゴに入れていないもの) */
+  const removeLowRows = async (itemIds: string[]) => {
+    const ids = shopping.filter((r) => r.source === "low" && r.item_id && itemIds.includes(r.item_id) && !r.checked).map((r) => r.id);
+    if (!ids.length) return;
+    setShopping((xs) => xs.filter((x) => !ids.includes(x.id)));
+    await supabase.from("shopping_items").delete().in("id", ids);
   };
 
   const patchItem = async (it: Item, patch: Partial<Item>, msg?: string) => {
@@ -195,15 +245,21 @@ export default function Main({ session, householdId, onLeft }: {
   /* ---------- 残りわずか・買いすぎ防止 ---------- */
   const toggleLow = (it: Item) => {
     const e = esc(emojiOf(it, household?.categories ?? []));
-    if (it.low_at) { patchItem(it, { low_at: null }, `${e} ${esc(it.name)} の「残りわずか」を外しました`); return; }
+    if (it.low_at) {
+      patchItem(it, { low_at: null }, `${e} ${esc(it.name)} の「残りわずか」を外しました`);
+      removeLowRows([it.id]);
+      return;
+    }
     const sp = spareCount(it);
     patchItem(it, { low_at: addDays(0) }, sp > 0
       ? `${e} ${esc(it.name)} を「残りわずか」にしました<br>📦 予備が${sp}${esc(it.unit)}あるので、まだ買わなくて大丈夫`
-      : `${e} ${esc(it.name)} を「残りわずか」にしました 🛒`);
+      : `${e} ${esc(it.name)} を「残りわずか」にして、買い物リストに入れました 🛒`);
+    addShopping(it.name, { source: "low", item_id: it.id, cat: it.cat, silent: true });
   };
   /** 登録の代わりに、今あるものに足す */
   const addToExisting = (it: Item, n: number) => {
     const next = { ...it, qty: Math.round((it.qty + n) * 100) / 100, low_at: null };
+    if (it.low_at) removeLowRows([it.id]);
     patchItem(it, { qty: next.qty, low_at: null },
       `${esc(emojiOf(it, household?.categories ?? []))} ${esc(it.name)} に＋${fmtQty(n)}しました(${esc(qtyText(next))})`);
   };
@@ -219,7 +275,7 @@ export default function Main({ session, householdId, onLeft }: {
     const patch: Partial<Item> = { checked_at: today };
     if (a === "one") patch.qty = Math.round((it.qty - 1) * 100) / 100;
     if (a === "half") patch.qty = Math.round((it.qty - 0.5) * 100) / 100;
-    if (a === "low") patch.low_at = today;
+    if (a === "low") { patch.low_at = today; addShopping(it.name, { source: "low", item_id: it.id, cat: it.cat, silent: true }); }
     if (a === "freeze") Object.assign(patch, { store: "freezer", frozen_at: today, frozen_days: freezeDays(it.name) || 30, thawed_at: null, opened: false, opened_at: null });
     if (patch.qty !== undefined && patch.qty <= 0) { checkAction(it, "gone"); return; }
     setItems((xs) => xs.map((x) => (x.id === it.id ? { ...x, ...patch } : x)));
@@ -332,7 +388,7 @@ export default function Main({ session, householdId, onLeft }: {
   const goTab = (t: Tab, place?: string) => { if (place) setStockPlace(place); setTab(t); window.scrollTo({ top: 0 }); };
 
   /* ---------- 画面 ---------- */
-  if (loading) return <div className="center"><div className="logo" style={{ fontSize: 40 }}>🥫</div></div>;
+  if (loading) return <div className="center"><div className="can-spin">🥫</div></div>;
   if (loadErr || !household) {
     return (
       <div className="center"><div className="card auth">
@@ -349,7 +405,7 @@ export default function Main({ session, householdId, onLeft }: {
     <>
       <div className="app">
         <header>
-          <span style={{ fontSize: 22 }}>🥫</span>
+          <button className="head-can" onClick={(e) => { const el = e.currentTarget; el.classList.remove("spin1"); void el.offsetWidth; el.classList.add("spin1"); }} aria-label="くるっ">🥫</button>
           <h1>{household.name}のストック</h1>
           <span className="date">{md(addDays(0))}</span>
           <button className="head-btn" onClick={() => setSettings(true)} aria-label="設定">⚙️</button>
@@ -371,8 +427,13 @@ export default function Main({ session, householdId, onLeft }: {
             onDetail={setDetail} onEditCats={() => setSettings(true)}
             onUseOne={consumeOne} onFinish={(it) => removeItem(it, "使い切りました 🎉")} />
         )}
+        {tab === "shop" && (
+          <ShopTab list={shopping} items={items} cats={cats}
+            onAdd={(n, note) => addShopping(n, { note })} onToggle={toggleShop} onDelete={deleteShop} onClearChecked={clearChecked} />
+        )}
         {tab === "recipe" && (
           <RecipeTab items={items} recipes={recipes} onCook={setCooking}
+            onShop={(name, recipe) => addShopping(name, { source: "recipe", source_note: recipe })}
             onAdd={() => setRecipeEdit({ open: true, r: null })} onEdit={(r) => setRecipeEdit({ open: true, r })} />
         )}
       </div>
@@ -381,6 +442,9 @@ export default function Main({ session, householdId, onLeft }: {
         <button className={tab === "add" ? "on" : ""} onClick={() => goTab("add")}><span className="i">➕</span>登録</button>
         <button className={tab === "stock" ? "on" : ""} onClick={() => goTab("stock")}>
           <span className="i">🧺</span>ストック{urgent.length > 0 && <span className="b">{urgent.length}</span>}
+        </button>
+        <button className={tab === "shop" ? "on" : ""} onClick={() => goTab("shop")}>
+          <span className="i">🛒</span>買い物{shopping.filter((r) => !r.checked).length > 0 && <span className="b">{shopping.filter((r) => !r.checked).length}</span>}
         </button>
         <button className={tab === "recipe" ? "on" : ""} onClick={() => goTab("recipe")}><span className="i">🍳</span>レシピ</button>
       </nav>
@@ -419,6 +483,7 @@ export default function Main({ session, householdId, onLeft }: {
 
       <div className={"toast" + (toast ? " show" : "")} key={toast?.key}>
         <span dangerouslySetInnerHTML={{ __html: toast?.html ?? "" }} />
+        {toast?.extra && <button className="toast-extra" onClick={() => { const x = toast.extra!; setToast(null); x.run(); }}>{toast.extra.label}</button>}
         {toast?.undo && <button onClick={() => undo(toast.undo!)}>元に戻す</button>}
       </div>
     </>

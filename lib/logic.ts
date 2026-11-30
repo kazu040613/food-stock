@@ -195,3 +195,10 @@ export const qtyText = (i: Item) => {
 /** 登録しようとしている食品と同じもの(買いすぎ防止) */
 export const sameStock = (items: Item[], name: string, excludeId?: string) =>
   name.trim() ? items.filter((i) => i.id !== excludeId && i.qty > 0 && (matchIngredient(i.name, name.trim()) || matchIngredient(name.trim(), i.name))) : [];
+
+/* ---------- 買い物リスト ---------- */
+/** スーパーの売り場の順 */
+export const SHOP_ORDER = ["veg", "meat", "dairy", "processed", "staple", "frozen", "season", "snack", "other"];
+export const shopCat = (name: string, fallback = "other") => lookupFood(name)?.cat ?? fallback;
+/** 同じ物か(買い物リストの重複チェック用) */
+export const sameThing = (a: string, b: string) => matchIngredient(a, b) || matchIngredient(b, a) || a.trim() === b.trim();

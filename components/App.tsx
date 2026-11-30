@@ -61,7 +61,7 @@ export default function App() {
     );
   }
   if (session === undefined || (session && householdId === undefined)) {
-    return <div className="center"><div className="logo" style={{ fontSize: 40 }}>🥫</div></div>;
+    return <div className="center"><div className="can-spin">🥫</div></div>;
   }
   if (!session) return <Auth hasInvite={Boolean(invite)} />;
   if (!householdId) {

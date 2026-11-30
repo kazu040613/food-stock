@@ -5,7 +5,9 @@ import type { HouseRecipe, Item } from "@/lib/types";
 
 const isUrl = (s: string) => /^https?:\/\/\S+$/.test(s.trim());
 
-function Card({ x, onCook, onEdit }: { x: ScoredRecipe; onCook: (r: AnyRecipe) => void; onEdit?: () => void }) {
+function Card({ x, onCook, onEdit, onShop }: {
+  x: ScoredRecipe; onCook: (r: AnyRecipe) => void; onEdit?: () => void; onShop: (name: string, recipe: string) => void;
+}) {
   const memo = x.r.memo?.trim();
   return (
     <div className="recipe">
@@ -18,6 +20,11 @@ function Card({ x, onCook, onEdit }: { x: ScoredRecipe; onCook: (r: AnyRecipe) =
           {x.miss.map((m) => <span key={m} className="ing miss">＋{m}</span>)}
         </div>
         {memo && !isUrl(memo) && <div className="recipe-memo">{memo}</div>}
+        {x.miss.length > 0 && x.miss.length <= 2 && (
+          <div className="recipe-shop">
+            {x.miss.map((m) => <button key={m} onClick={() => onShop(m, x.r.n)}>🛒 {m}を買い物リストへ</button>)}
+          </div>
+        )}
         <div className="recipe-acts">
           <button className="cook-btn" onClick={() => onCook(x.r)}>🍳 作った!</button>
           {onEdit && <button className="link-btn" onClick={onEdit}>✏️ 編集</button>}
@@ -30,9 +37,10 @@ function Card({ x, onCook, onEdit }: { x: ScoredRecipe; onCook: (r: AnyRecipe) =
   );
 }
 
-export default function RecipeTab({ items, recipes, onCook, onAdd, onEdit }: {
+export default function RecipeTab({ items, recipes, onCook, onAdd, onEdit, onShop }: {
   items: Item[]; recipes: HouseRecipe[];
   onCook: (r: AnyRecipe) => void; onAdd: () => void; onEdit: (r: HouseRecipe) => void;
+  onShop: (name: string, recipe: string) => void;
 }) {
   const mine = scoreCustom(items, recipes);
   const list = scoreRecipes(items).filter((x) => !x.r.custom);
@@ -45,7 +53,7 @@ export default function RecipeTab({ items, recipes, onCook, onAdd, onEdit }: {
       <div className="h2" style={{ marginTop: 4 }}>🏠 わが家のレシピ <span className="sub">{recipes.length}品</span>
         <button className="link" onClick={onAdd}>＋ 追加</button></div>
       {mine.length ? (
-        <div className="rlist">{mine.map((x) => <Card key={x.r.id} x={x} onCook={onCook} onEdit={edit(x.r.id)} />)}</div>
+        <div className="rlist">{mine.map((x) => <Card key={x.r.id} x={x} onCook={onCook} onEdit={edit(x.r.id)} onShop={onShop} />)}</div>
       ) : (
         <button className="calm" style={{ width: "100%" }} onClick={onAdd}>＋ 家の定番料理を登録しておくと、作れるかどうか自動で判定します</button>
       )}
@@ -55,9 +63,9 @@ export default function RecipeTab({ items, recipes, onCook, onAdd, onEdit }: {
         <div className="empty"><span className="e">🍳</span>食材を登録するとおすすめが出ます</div>
       ) : (
         <div className="rlist">
-          {ready.length ? ready.map((x) => <Card key={x.r.n} x={x} onCook={onCook} />) : <div className="calm">今すぐ作れるものはまだありません</div>}
+          {ready.length ? ready.map((x) => <Card key={x.r.n} x={x} onCook={onCook} onShop={onShop} />) : <div className="calm">今すぐ作れるものはまだありません</div>}
           {one.length > 0 && <div className="h2">あと1品で作れる</div>}
-          {one.slice(0, 6).map((x) => <Card key={x.r.n} x={x} onCook={onCook} />)}
+          {one.slice(0, 6).map((x) => <Card key={x.r.n} x={x} onCook={onCook} onShop={onShop} />)}
         </div>
       )}
     </div>

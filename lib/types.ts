@@ -66,3 +66,17 @@ export type HouseRecipe = {
 
 /** 「作った!」での減らし方 */
 export type CookAction = "one" | "half" | "all" | "keep";
+
+/** 買い物リストの1行 */
+export type ShoppingItem = {
+  id: string;
+  household_id: string;
+  name: string;
+  cat: string;
+  note: string;          // 数やメモ
+  checked: boolean;      // カゴに入れた
+  source: "manual" | "low" | "used" | "recipe";
+  source_note: string;   // 「親子丼」など
+  item_id: string | null;
+  created_at: string;
+};
