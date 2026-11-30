@@ -62,6 +62,7 @@ export default function DetailSheet({ item, cats, onClose, onQty, onOpen, onDone
           {frozen && freezeTip(i.name) && <span className="ln">💡 {freezeTip(i.name)}</span>}
           {!frozen && f?.tip && <span className="ln">💡 {f.tip}</span>}
           {!frozen && !i.thawed_at && f && fzDays === 0 && i.cat !== "season" && <span className="ln" style={{ color: "var(--sub)" }}>❄️ 冷凍には向きません</span>}
+          {f && <span className="ln note-src">※日数は目安です。商品の表示を優先してください</span>}
         </div>
         <div className="block row">
           <b style={{ fontSize: 14 }}>残り{spareCount(i) > 0 && <small className="spare-note">(うち予備{spareCount(i)})</small>}</b>

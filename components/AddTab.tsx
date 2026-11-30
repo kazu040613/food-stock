@@ -246,6 +246,7 @@ export default function AddTab(p: Props) {
             {food?.tip && <span className="ln">💡 {food.tip}</span>}
             {food && fzDays === 0 && f.cat !== "season" && <span className="ln" style={{ color: "var(--sub)" }}>❄️ 冷凍には向きません</span>}
             {!food && <span className="ln" style={{ color: "var(--sub)" }}>保存方法データがない食品です。カテゴリと保存場所をタップして選べます。</span>}
+            {food && <span className="ln note-src">※日数は目安です。商品の表示を優先してください</span>}
           </div>
 
           <div className="block">
