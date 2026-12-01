@@ -40,7 +40,7 @@ async function send(sub: Sub, payload: Record<string, unknown>, keys: { privateK
   const r = await generateRequestDetails(
     { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
     JSON.stringify(payload),
-    { vapidDetails: { subject: "mailto:food-stock@example.com", ...keys }, TTL: 6 * 3600, urgency: "normal", topic: "daily" },
+    { vapidDetails: { subject: "mailto:food-stock@example.com", ...keys }, TTL: 6 * 3600, urgency: "normal" },
   );
   const res = await fetch(r.endpoint, { method: r.method, headers: r.headers, body: r.body });
   const text = res.status >= 300 ? (await res.text().catch(() => "")).slice(0, 200) : "";
