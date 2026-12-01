@@ -19,6 +19,7 @@ import RecipeEditSheet, { type RecipeDraft } from "./RecipeEditSheet";
 import DailyAddTab from "./DailyAddTab";
 import DailyStockTab from "./DailyStockTab";
 import DailySheet from "./DailySheet";
+import PlacesSheet from "./PlacesSheet";
 import type { Kind } from "@/lib/types";
 import Ico from "./Ico";
 import Tx from "./Tx";
@@ -56,6 +57,7 @@ export default function Main({ session, householdId, onLeft }: {
   const [detail, setDetail] = useState<Item | null>(null);
   const [editing, setEditing] = useState<Item | null>(null);
   const [settings, setSettings] = useState(false);
+  const [placesOpen, setPlacesOpen] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [scan, setScan] = useState<ScanResult | null>(null);
   const [recent, setRecent] = useState<string[]>([]);
@@ -406,6 +408,26 @@ export default function Main({ session, householdId, onLeft }: {
     setHousehold({ ...household, places });
     fail((await supabase.from("households").update({ places }).eq("id", household.id)).error);
   };
+  /** 置き場所の編集を保存(名前を変えた・消した場所の日用品も合わせる) */
+  const savePlaces = async (next: string[], renames: [string, string][], removed: string[]) => {
+    if (!household) return;
+    setPlacesOpen(false);
+    setHousehold({ ...household, places: next });
+    setItems((xs) => xs.map((x) => {
+      if (!x.place) return x;
+      const r = renames.find(([o]) => o === x.place);
+      if (r) return { ...x, place: r[1] };
+      return removed.includes(x.place) ? { ...x, place: null } : x;
+    }));
+    const res = await Promise.all([
+      supabase.from("households").update({ places: next }).eq("id", household.id),
+      ...renames.map(([o, n]) => supabase.from("items").update({ place: n }).eq("household_id", household.id).eq("place", o)),
+      ...(removed.length ? [supabase.from("items").update({ place: null }).eq("household_id", household.id).in("place", removed)] : []),
+    ]);
+    const err = res.find((x) => x.error)?.error ?? null;
+    if (err) { loadAll(); fail(err); return; }
+    showToast("📍 置き場所を保存しました");
+  };
   const placeItem = (it: Item, place: string) =>
     patchItem(it, { place: place || null }, place ? `${esc(it.name)} を 📍${esc(place)} にしました` : undefined);
 
@@ -452,7 +474,7 @@ export default function Main({ session, householdId, onLeft }: {
         )}
         {mode === "daily" && tab === "stock" && (
           <DailyStockTab items={daily} places={places} onDetail={setDetail}
-            onUseOne={consumeOne} onFinish={(it) => removeItem(it, "使い切りました 🎉")} onEditPlaces={() => setSettings(true)} />
+            onUseOne={consumeOne} onFinish={(it) => removeItem(it, "使い切りました 🎉")} onEditPlaces={() => setPlacesOpen(true)} />
         )}
         {mode === "food" && tab === "add" && (
           <AddTab
@@ -504,6 +526,8 @@ export default function Main({ session, householdId, onLeft }: {
         onFreeze={freezeItem} onThaw={thawItem} onHalf={(it) => consume(it, 0.5)} onLow={toggleLow}
         onEdit={startEdit} onDelete={(it) => removeItem(it, "削除しました")}
       />
+
+      <PlacesSheet open={placesOpen} places={places} items={daily} onClose={() => setPlacesOpen(false)} onSave={savePlaces} />
 
       <CookSheet recipe={cooking} items={foods} cats={cats} onClose={() => setCooking(null)} onApply={applyCook} />
       <RecipeEditSheet open={recipeEdit.open} editing={recipeEdit.r} items={foods}

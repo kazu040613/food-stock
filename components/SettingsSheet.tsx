@@ -19,7 +19,6 @@ export default function SettingsSheet({ session, household, members, onClose, on
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [iv, setIv] = useState<Record<Store, number>>(() =>
     Object.fromEntries(STORES.map((st) => [st, intervalOf(household, st)])) as Record<Store, number>);
-  const [pls, setPls] = useState<{ old: string | null; name: string }[]>((household.places ?? []).map((n) => ({ old: n, name: n })));
   useEffect(() => { requestAnimationFrame(() => setShow(true)); }, []);
 
   const close = () => { setShow(false); setTimeout(onClose, 220); };
@@ -63,19 +62,6 @@ export default function SettingsSheet({ session, household, members, onClose, on
     if (error) { toast("保存できませんでした"); return; }
     onHousehold({ ...household, check_intervals: next });
     toast("確認の間隔を保存しました");
-  };
-  const savePlaces = async () => {
-    const rows = pls.map((x) => ({ ...x, name: x.name.trim() })).filter((x) => x.name);
-    const next = [...new Set(rows.map((x) => x.name))];
-    const { error } = await supabase.from("households").update({ places: next }).eq("id", household.id);
-    if (error) { toast("保存できませんでした"); return; }
-    // 名前を変えた場所・消した場所の日用品を合わせる
-    for (const r of rows) if (r.old && r.old !== r.name)
-      await supabase.from("items").update({ place: r.name }).eq("household_id", household.id).eq("place", r.old);
-    const removed = (household.places ?? []).filter((o) => !rows.some((r) => r.old === o));
-    if (removed.length) await supabase.from("items").update({ place: null }).eq("household_id", household.id).in("place", removed);
-    onHousehold({ ...household, places: next });
-    toast("置き場所を保存しました");
   };
   const leave = async () => {
     const { error } = await supabase.from("household_members").delete()
@@ -152,23 +138,6 @@ export default function SettingsSheet({ session, household, members, onClose, on
             setCats(i < 0 ? [...cats, add] : [...cats.slice(0, i), add, ...cats.slice(i)]);
           }}>＋ 追加</button>
           <button className="act primary" onClick={saveCats}>保存</button>
-        </div>
-
-        <div className="h2"><Ico h={withIcons("📍", 18)} /> 日用品の置き場所 <span className="sub">削除した場所の物は「場所未設定」へ</span></div>
-        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-          {!pls.length && <div className="note" style={{ marginTop: 0 }}>まだありません</div>}
-          {pls.map((x, n) => (
-            <div key={n} className="row">
-              <input style={{ ...inputStyle, flex: 1 }} value={x.name} placeholder="例:洗面所"
-                onChange={(e) => setPls(pls.map((y, j) => (j === n ? { ...y, name: e.target.value } : y)))} />
-              <button style={{ width: 36, height: 36, borderRadius: 10, background: "var(--soft)" }}
-                onClick={() => setPls(pls.filter((_, j) => j !== n))}>✕</button>
-            </div>
-          ))}
-        </div>
-        <div className="actions">
-          <button className="act" onClick={() => setPls([...pls, { old: null, name: "" }])}>＋ 追加</button>
-          <button className="act primary" onClick={savePlaces}>保存</button>
         </div>
 
         <div className="h2">👤 アカウント</div>

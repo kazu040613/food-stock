@@ -430,3 +430,13 @@ html,body{overflow-x:hidden;max-width:100%}
 .sheet{overflow-x:hidden;overflow-y:auto;touch-action:pan-y}
 .sheet .row > input{min-width:0}
 .sheet input,.sheet select,.sheet textarea{max-width:100%}
+
+/* 置き場所の編集 */
+.place-edit{display:flex;flex-direction:column;gap:6px;margin-top:12px}
+.place-row{display:flex;align-items:center;gap:8px;background:var(--soft);border-radius:12px;padding:6px 8px}
+.place-row input{flex:1;min-width:0;padding:9px 10px;border:1px solid var(--line);border-radius:10px;font-size:16px;background:#fff}
+.place-row small{font-size:11px;color:var(--sub);white-space:nowrap}
+.place-move{display:flex;flex-direction:column;gap:2px}
+.place-move button{font-size:10px;line-height:1;padding:3px 5px;border-radius:6px;background:#fff;color:var(--sub)}
+.place-move button:disabled{opacity:.3}
+.place-del{width:32px;height:32px;border-radius:10px;background:#fff;flex:none}
