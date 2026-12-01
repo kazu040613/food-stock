@@ -66,5 +66,5 @@ export async function disablePush() {
 export async function testPush() {
   const { data, error } = await supabase.functions.invoke("notify", { body: { action: "test" } });
   if (error) throw error;
-  return data as { sent: number; results: number[] };
+  return data as { sent: number; results: { status: number; host: string; text: string }[] };
 }

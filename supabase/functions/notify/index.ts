@@ -43,8 +43,10 @@ async function send(sub: Sub, payload: Record<string, unknown>, keys: { privateK
     { vapidDetails: { subject: "mailto:food-stock@example.com", ...keys }, TTL: 6 * 3600, urgency: "normal", topic: "daily" },
   );
   const res = await fetch(r.endpoint, { method: r.method, headers: r.headers, body: r.body });
+  const text = res.status >= 300 ? (await res.text().catch(() => "")).slice(0, 200) : "";
+  if (res.status >= 300) console.error("push failed", res.status, new URL(sub.endpoint).host, text);
   if (res.status === 404 || res.status === 410) await admin.from("push_subscriptions").delete().eq("id", sub.id);
-  return res.status;
+  return { status: res.status, host: new URL(sub.endpoint).host, text };
 }
 
 async function digestFor(householdId: string, today: string, tomorrow: string) {
@@ -71,7 +73,7 @@ Deno.serve(async (req) => {
       const k = await getKeys(cfg);
       const { data: subs } = await admin.from("push_subscriptions").select("*").eq("user_id", u.user.id).eq("enabled", true);
       const { today, tomorrow } = jstNow();
-      const results: number[] = [];
+      const results: { status: number; host: string; text: string }[] = [];
       for (const s of (subs ?? []) as Sub[]) {
         const d = await digestFor(s.household_id, today, tomorrow);
         results.push(await send(s, d ?? { title: "お知らせのテスト", body: "届きました!いま急ぐものはありません" }, k));

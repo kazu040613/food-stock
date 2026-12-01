@@ -49,7 +49,10 @@ export default function NotifySection({ householdId, toast }: { householdId: str
     setBusy(true);
     try {
       const r = await testPush();
-      toast(r.sent ? "テストを送りました。数秒で届きます" : "このスマホの登録が見つかりませんでした");
+      const bad = r.results.filter((x) => x.status >= 300);
+      if (!r.sent) toast("このスマホの登録が見つかりませんでした。一度オフにしてから、もう一度オンにしてください");
+      else if (!bad.length) toast(`テストを送りました(${r.sent}台)。数秒で届きます`);
+      else toast("⚠️ 通知サーバーに断られました<br><small>" + bad.map((x) => `${x.host} ${x.status} ${x.text}`).join("<br>") + "</small>");
     } catch (e) { toast("⚠️ 送れませんでした<br><small>" + String((e as Error).message ?? e) + "</small>"); }
     finally { setBusy(false); }
   };
