@@ -473,3 +473,5 @@ html,body{overflow-x:hidden;max-width:100%}
 .notify-steps{margin-top:10px;font-size:13px;line-height:1.7;background:#fff;border-radius:12px;padding:10px 12px}
 .notify-steps ol{margin:6px 0 0;padding-left:20px}
 .notify-box .act.full{width:100%}
+.notify-box .act:not(.primary){background:#fff;border:1.5px solid var(--line)}
+.notify-box .actions{margin-top:4px}
