@@ -557,3 +557,51 @@ html,body{overflow-x:hidden;max-width:100%}
 .dict-faq dt{font-weight:700;margin-top:6px}
 .dict-faq dd{margin:0 0 4px;color:var(--sub)}
 .dict-close{display:block;width:100%;margin-top:10px;padding:10px;border-radius:12px;border:1px solid var(--accent);background:#fff;color:var(--accent);font-weight:700}
+
+/* 辞書づくり:件数・名前待ち・招待 */
+.dict-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.dict-stats div{background:#fff;border:1px solid var(--line);border-radius:14px;padding:8px;text-align:center}
+.dict-stats b{display:block;font-size:22px;color:var(--accent)}
+.dict-stats small{font-size:11px;color:var(--sub);line-height:1.3;display:block}
+.dict-queue{margin:4px 0 14px}
+.dict-queue h3,.dict-list h3{font-size:15px;margin:6px 0 6px}
+.dict-tip{font-size:12px;background:#fff7e6;border-radius:10px;padding:6px 10px;margin:0 0 8px}
+.qcard{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px;margin-bottom:10px;display:flex;flex-direction:column;gap:8px}
+.qphotos{display:flex;gap:6px;overflow-x:auto}
+.qphotos img{height:84px;border-radius:8px;flex:none}
+.qnophoto{height:50px;display:flex;align-items:center;padding:0 12px;background:#f3efe8;border-radius:8px;font-size:12px;color:var(--sub)}
+.qbig{width:100%;border-radius:10px}
+.qmeta{font-size:11px;color:var(--sub)}
+.qname{padding:10px;border:1px solid var(--line);border-radius:10px;font-size:16px;width:100%;box-sizing:border-box}
+.qbtns{display:flex;gap:8px;justify-content:flex-end}
+.qsave{padding:8px 22px;border-radius:10px;background:var(--accent);color:#fff;font-weight:700}
+.qsave:disabled{opacity:.4}
+.seg.mini button{padding:4px 10px;font-size:12px}
+.dict-one{margin:4px 0 12px}
+.dict-one>summary{font-weight:700;font-size:14px;padding:10px 4px;cursor:pointer}
+.dict-one-scan{display:inline-flex;align-items:center;gap:6px;margin:0 0 8px;padding:8px 14px;border:1px solid var(--line);border-radius:12px;background:#fff;font-weight:700}
+.dict-invite{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin-top:14px;font-size:13px;line-height:1.6}
+.dict-invite summary{font-weight:700;cursor:pointer}
+.dict-link{word-break:break-all;background:#f7f3ec;border-radius:8px;padding:8px;font-size:12px;margin:6px 0}
+.dict-person{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line);padding:8px 0}
+.dict-person>div{flex:1;min-width:0}
+.dict-person small{display:block;color:var(--sub);font-size:11px}
+.dict-person.off{opacity:.55}
+.dict-person button{padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:11px;margin-left:4px}
+.dict-person-btns{display:flex;white-space:nowrap}
+.link{background:none;color:var(--sub);text-decoration:underline;margin-top:12px;font-size:13px}
+/* まとめて読み取り */
+.scanner.bulk .bulk-bottom{padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+.bulk-flash{position:absolute;inset:0;background:#fff;opacity:.45;pointer-events:none}
+.bulk-count{background:var(--accent);color:#fff;border-radius:999px;padding:1px 9px;margin-left:4px}
+.bulk-last{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.95);color:var(--ink);border-radius:14px;padding:8px;text-align:left}
+.bulk-last img{height:56px;border-radius:8px}
+.bulk-last.known{border:2px solid #9aa8b6}
+.bulk-last.new{border:2px solid var(--accent)}
+.bulk-last.dict{border:2px solid #f0a020}
+.bulk-last.dup{border:2px dashed #9aa8b6}
+.bulk-info{flex:1;min-width:0}
+.bulk-info b{display:block;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bulk-info small{font-size:11px;color:var(--sub)}
+.bulk-extra{padding:8px 10px;border-radius:10px;background:var(--accent);color:#fff;font-weight:700;font-size:12px;white-space:nowrap}
+.bulk-extra:disabled{background:#9aa8b6}

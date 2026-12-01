@@ -5,11 +5,13 @@ import { isConfigured, supabase } from "@/lib/supabase";
 import { iconSvg } from "@/lib/icons";
 import { lookupShared } from "@/lib/dict";
 import { CAT_STORE, FOOD_UNITS, S, guessFoodCat, lookupFood, pickCat } from "@/lib/logic";
-import { DAILY_CATS, DAILY_UNITS, guessDailyCat } from "@/lib/daily";
+import { DAILY_CATS, DAILY_UNITS, dailyUnitOf, guessDailyCat } from "@/lib/daily";
 import type { Barcode, Category, Kind, Store } from "@/lib/types";
 import Auth from "./Auth";
 import Ico from "./Ico";
 import Scanner from "./Scanner";
+import BulkScanner, { type ScanFeedback } from "./BulkScanner";
+import { loadQueue, saveQueue, type QItem } from "@/lib/dictQueue";
 import Spinner from "./Spinner";
 
 /** バーコード辞書づくり専用の簡易画面(/touroku)。在庫は作らず、バーコードと商品名だけ登録する */
@@ -18,6 +20,21 @@ type Form = { code: string; name: string; kind: Kind; cat: string; unit: string;
 const empty = (kind: Kind = "food"): Form => ({ code: "", name: "", kind, cat: kind === "daily" ? "d_other" : "other", unit: "個", store: "room" });
 const validCode = (c: string) => /^[0-9]{8,14}$/.test(c);
 const STORES: Store[] = ["room", "fridge", "freezer", "vege"];
+const INVITE_KEY = "food-stock-dict-invite";
+type Status = { role: "admin" | "contributor" | "stopped" | "none"; code: string | null; listed: number; mine: number };
+type Contributor = { user_id: string; name: string; invited_by_name: string; active: boolean; is_admin: boolean; votes: number };
+
+/** 名前から、カテゴリ・単位・保存場所のおすすめ */
+function guessAll(name: string, kind: Kind, cats: Category[]) {
+  if (kind === "daily") return { cat: guessDailyCat(name) ?? "d_other", unit: dailyUnitOf(name) ?? "個", store: "room" as Store };
+  const g = guessFoodCat(name), food = lookupFood(name);
+  return { cat: pickCat(g, cats), unit: food?.unit ?? (g === "drink" ? "本" : "個"), store: (food?.st ?? (g ? CAT_STORE[g] : "room")) as Store };
+}
+function makeBarcode(hid: string, code: string, name: string, kind: Kind, cat: string, unit: string, store: Store): Barcode {
+  const food = kind === "food" ? lookupFood(name) : null;
+  return { household_id: hid, code, name, kind, cat, unit: unit.trim() || "個", place: null,
+    store: kind === "daily" ? "room" : store, type: kind === "daily" ? "none" : (food?.type ?? "shomi"), est: null };
+}
 
 export default function DictApp() {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
@@ -34,6 +51,54 @@ export default function DictApp() {
   const [guideOpen, setGuideOpen] = useState(true);
   const guideInit = useRef(false);
   const nameRef = useRef<HTMLInputElement>(null);
+  const [status, setStatus] = useState<Status | null>(null);
+  const [joinCode, setJoinCode] = useState("");
+  const [joinErr, setJoinErr] = useState("");
+  const [queue, setQueueState] = useState<QItem[]>([]);
+  const queueRef = useRef<QItem[]>([]);
+  const [bulk, setBulk] = useState(false);
+  const [people, setPeople] = useState<Contributor[] | null>(null);
+  const [oneOpen, setOneOpen] = useState(false);
+  const uid = session?.user.id ?? "";
+
+  // 招待リンク(?c=XXXX)を覚えておく
+  useEffect(() => {
+    const c = new URLSearchParams(window.location.search).get("c");
+    if (c) {
+      try { localStorage.setItem(INVITE_KEY, c); } catch {}
+      setJoinCode(c.toUpperCase());
+      window.history.replaceState(null, "", window.location.pathname);
+    } else {
+      try { setJoinCode(localStorage.getItem(INVITE_KEY) ?? ""); } catch {}
+    }
+  }, []);
+
+  const setQueue = (q: QItem[]) => { const saved = uid ? saveQueue(uid, q) : q; queueRef.current = saved; setQueueState(saved); };
+  useEffect(() => { if (uid) { const q = loadQueue(uid); queueRef.current = q; setQueueState(q); } }, [uid]);
+
+  const refreshStatus = async () => {
+    const { data } = await supabase.rpc("dict_status");
+    if (data) setStatus(data as Status);
+    return data as Status | null;
+  };
+  const join = async (code: string) => {
+    setJoinErr("");
+    const c = code.trim().replace(/.*[?&]c=/, "").replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+    if (!c) return;
+    const { error } = await supabase.rpc("dict_join", { p_code: c });
+    if (error) { setJoinErr("招待コードが見つかりません。もう一度確かめてください"); return; }
+    try { localStorage.removeItem(INVITE_KEY); } catch {}
+    await refreshStatus();
+  };
+  // 家庭が決まったら状態を取得。招待リンクで来た人は自動で参加
+  useEffect(() => {
+    if (!hid) return;
+    (async () => {
+      const st = await refreshStatus();
+      let saved = ""; try { saved = localStorage.getItem(INVITE_KEY) ?? ""; } catch {}
+      if (st?.role === "none" && saved) await join(saved);
+    })();
+  }, [hid]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!isConfigured) return;
@@ -115,17 +180,60 @@ export default function DictApp() {
     if (!validCode(code)) { flash("バーコードの番号は8〜14桁の数字です"); return; }
     if (!name) { nameRef.current?.focus(); return; }
     setBusy(true);
-    const food = f.kind === "food" ? lookupFood(name) : null;
-    const bc: Barcode = {
-      household_id: hid, code, name, kind: f.kind, cat: f.cat, unit: f.unit.trim() || "個", place: null,
-      store: f.kind === "daily" ? "room" : f.store, type: f.kind === "daily" ? "none" : (food?.type ?? "shomi"), est: null,
-    };
+    const bc = makeBarcode(hid, code, name, f.kind, f.cat, f.unit, f.store);
     const { error } = await supabase.from("barcodes").upsert(bc);
     setBusy(false);
     if (error) { flash("保存できませんでした:" + error.message); return; }
     setMine((xs) => [bc, ...xs.filter((x) => x.code !== code)]);
     flash(`「${name}」を登録しました` + (f.cat === "d_med" ? "(薬はみんなの辞書には載りません)" : ""));
     setF(empty(f.kind)); setNote(""); setCatTouched(false);
+    setQueue(queueRef.current.filter((q) => q.code !== code));
+    refreshStatus();
+  };
+
+  /* ---------- まとめて読み取り ---------- */
+  const onBulkScan = async (code: string, photo: string): Promise<ScanFeedback> => {
+    const own = mine.find((b) => b.code === code);
+    if (own) return { label: `登録済み:${own.name}`, tone: "known" };
+    if (queueRef.current.some((q) => q.code === code)) return { label: "読み取り済み(名前待ち)", tone: "dup" };
+    const hit = await lookupShared(code);
+    const item: QItem = { code, photos: photo ? [photo] : [], name: hit?.name ?? "", kind: (hit?.kind as Kind) ?? "food", fromDict: Boolean(hit), at: Date.now() };
+    setQueue([item, ...queueRef.current]);
+    return hit ? { label: `辞書にありました:${hit.name}`, tone: "dict" } : { label: "新しい商品(名前はあとで)", tone: "new" };
+  };
+  const onExtraPhoto = (code: string, p: string) =>
+    setQueue(queueRef.current.map((q) => (q.code === code ? { ...q, photos: [...q.photos, p].slice(-3) } : q)));
+  const registerQ = async (q: QItem, name: string, kind: Kind, cat: string, unit: string, store: Store) => {
+    if (!hid) return false;
+    const n = name.trim().replace(/\s+/g, " ");
+    if (!n) return false;
+    const bc = makeBarcode(hid, q.code, n, kind, cat, unit, store);
+    const { error } = await supabase.from("barcodes").upsert(bc);
+    if (error) { flash("保存できませんでした:" + error.message); return false; }
+    setMine((xs) => [bc, ...xs.filter((x) => x.code !== q.code)]);
+    setQueue(queueRef.current.filter((x) => x.code !== q.code));
+    flash(`「${n}」を登録しました`);
+    refreshStatus();
+    return true;
+  };
+  const dropQ = (code: string) => setQueue(queueRef.current.filter((x) => x.code !== code));
+
+  /* ---------- 管理者:協力者 ---------- */
+  const loadPeople = async () => {
+    const { data } = await supabase.rpc("dict_contributors");
+    setPeople((data ?? []) as Contributor[]);
+  };
+  const setActive = async (p: Contributor, active: boolean, withInvited = false) => {
+    await supabase.rpc("dict_set_active", { p_user: p.user_id, p_active: active, p_with_invited: withInvited });
+    await loadPeople(); refreshStatus();
+  };
+  const inviteUrl = status?.code ? `${typeof window !== "undefined" ? window.location.origin : ""}/touroku?c=${status.code}` : "";
+  const shareInvite = async () => {
+    const text = `バーコード辞書づくりを手伝ってくれたらうれしいです!\nこのリンクから参加できます:\n${inviteUrl}`;
+    try {
+      if (navigator.share) { await navigator.share({ text }); return; }
+    } catch { return; }
+    try { await navigator.clipboard.writeText(inviteUrl); flash("招待リンクをコピーしました"); } catch { flash(inviteUrl); }
   };
 
   const remove = async (code: string) => {
@@ -137,8 +245,29 @@ export default function DictApp() {
 
   if (!isConfigured) return <div className="center"><div className="card auth"><h1>設定がまだです</h1></div></div>;
   if (session === undefined || (session && hid === undefined)) return <Spinner />;
-  if (!session) return <Auth hasInvite={false} title="バーコード辞書づくり" lead={"商品のバーコードと名前を登録して、\nみんなの辞書を育てるお手伝いをする画面です。"} />;
+  if (!session) return <Auth hasInvite={Boolean(joinCode)} title="バーコード辞書づくり" lead={(joinCode ? "招待されています。アカウントを作ると参加できます。\n" : "") + "商品のバーコードと名前を登録して、\nみんなの辞書を育てるお手伝いをする画面です。"} />;
   if (!hid) return <div className="center"><div className="card auth"><h1>準備できませんでした</h1><p className="lead">時間をおいて開き直してください</p></div></div>;
+  if (!status) return <Spinner />;
+  if (status.role === "none" || status.role === "stopped") {
+    return (
+      <div className="center"><div className="card auth">
+        <div className="logo"><Ico h={iconSvg("can", 56)} /></div>
+        <h1>バーコード辞書づくり</h1>
+        {status.role === "stopped" ? (
+          <p className="lead">この登録は今止められています。<br />くわしくは招待してくれた人に聞いてください。</p>
+        ) : (
+          <>
+            <p className="lead">参加には<b>招待コード</b>が必要です。<br />招待してくれた人から届いたリンクを開くか、コードを入れてください。</p>
+            {joinErr && <div className="err">{joinErr}</div>}
+            <div className="f"><label>招待コード(10文字)</label>
+              <input value={joinCode} onChange={(e) => setJoinCode(e.target.value.toUpperCase())} placeholder="例:A1B2C3D4E5" autoCapitalize="characters" /></div>
+            <button className="save" onClick={() => join(joinCode)}>参加する</button>
+          </>
+        )}
+        <button className="link" onClick={() => supabase.auth.signOut()}>ログアウト</button>
+      </div></div>
+    );
+  }
 
   const catList = f.kind === "daily" ? DAILY_CATS : (cats.length ? cats : [{ id: "other", name: "その他", icon: "📦" }]);
   const units = f.kind === "daily" ? DAILY_UNITS : FOOD_UNITS;
@@ -147,9 +276,15 @@ export default function DictApp() {
     <div className="dict">
       <header className="dict-head">
         <Ico h={iconSvg("can", 30)} />
-        <div><b>バーコード辞書づくり</b><small>登録 {mine.length}件</small></div>
+        <div><b>バーコード辞書づくり</b><small>あなたの登録 {mine.length}件{status.role === "admin" ? "・管理者" : ""}</small></div>
         <button className="dict-out" onClick={() => supabase.auth.signOut()}>ログアウト</button>
       </header>
+
+      <div className="dict-stats">
+        <div><b>{status.listed}</b><small>みんなの辞書に<br />載った商品</small></div>
+        <div><b>{mine.length}</b><small>あなたが<br />登録した商品</small></div>
+        <div><b>{queue.length}</b><small>名前待ち</small></div>
+      </div>
 
       <details className="dict-guide" open={guideOpen} onToggle={(e) => setGuideOpen((e.target as HTMLDetailsElement).open)}>
         <summary>使い方と名前の書き方(はじめに読んでね)</summary>
@@ -157,15 +292,23 @@ export default function DictApp() {
         <h4>このページでやること</h4>
         <p>家にある食品や日用品のバーコードを読み取って、<b>正しい商品名</b>を登録するだけです。集まった名前は「みんなの辞書」になり、アプリでバーコードを読んだときに名前が自動で入るようになります。</p>
 
-        <h4>登録の手順</h4>
+        <h4>いちばんラクなやり方(おすすめ)</h4>
         <ol>
-          <li><b>「バーコードを読み取る」</b>を押して、カメラを商品のバーコードに向けます。
-            <span className="dict-sub">読めないときは、明るい場所で少し離してみてください。写真から読むこともできます。それでもだめなら、バーコードの下の数字(13桁など)を「バーコードの番号」に手で入れます。</span></li>
-          <li><b>「食品」か「日用品」</b>を選びます(洗剤・ティッシュ・電池などは日用品)。</li>
-          <li><b>商品名</b>を入れます(書き方は下を見てね)。</li>
-          <li><b>カテゴリ・単位・保存</b>を確かめます。名前から自動で選ばれるので、違うときだけ直してください。</li>
-          <li><b>「登録する」</b>を押したら完了。続けて次の商品を読み取ります。</li>
+          <li><b>「まとめて読み取る」</b>を押して、商品のバーコードを次々にカメラへ。読めたら「ピッ」と鳴り、写真も自動で残ります。
+            <span className="dict-sub">バーコードの近くに商品名が写らないものは、「表も撮る」でパッケージの表も撮っておくと、あとで分かりやすいです。</span></li>
+          <li>読み終わったら<b>「終わる」</b>。袋詰めの台や家で、<b>「名前を入れる」</b>の一覧に写真つきで並びます。</li>
+          <li>写真を見ながら名前を入れて<b>「登録」</b>。みんなの辞書で名前が分かった商品は、最初から名前が入っているので「登録」を押すだけです。</li>
         </ol>
+        <p className="dict-small">写真はこのスマホの中だけに保存され、登録すると消えます。サーバーには送りません。</p>
+
+        <h4>名前の入力をラクにするコツ</h4>
+        <ul>
+          <li><b>iPhone</b>:名前の入力欄をタップ → もう一度タップして出るメニューの<b>「テキストをスキャン」</b>(またはキーボードのスキャンのマーク) → パッケージの商品名にカメラを向けて、文字を選ぶとそのまま入ります。</li>
+          <li><b>Android</b>:Googleレンズでパッケージの文字をコピーして、貼り付けます。</li>
+        </ul>
+
+        <h4>1つずつ登録する/番号を手で入れる</h4>
+        <p>下の「1つずつ登録する」を開くと、1商品ずつ読み取って、その場で名前まで入れられます。バーコードが読めないときは、バーコードの下の数字(13桁など)を手で入れられます。</p>
 
         <h4>名前の書き方(いちばん大事)</h4>
         <p>ほかの人と<b>同じ書き方</b>になるほど、辞書に早く載ります。</p>
@@ -207,10 +350,21 @@ export default function DictApp() {
         <button className="dict-close" onClick={() => setGuideOpen(false)}>わかった、はじめる</button>
       </details>
 
-      <button className="scan-btn dict-scan" onClick={() => setScanning(true)}>
-        <span className="ic"><Ico h={iconSvg("camera", 30)} /></span><span><b>バーコードを読み取る</b><small>カメラをかざすだけ</small></span>
+      <button className="scan-btn dict-scan" onClick={() => setBulk(true)}>
+        <span className="ic"><Ico h={iconSvg("camera", 30)} /></span><span><b>まとめて読み取る</b><small>次々にかざすだけ。名前はあとで</small></span>
       </button>
 
+      {queue.length > 0 && (
+        <div className="dict-queue">
+          <h3>名前を入れる({queue.length}件)</h3>
+          <p className="dict-tip">💡 iPhoneは名前の欄をもう一度タップ →「テキストをスキャン」で、パッケージの文字をそのまま入れられます</p>
+          {queue.map((q) => <QCard key={q.code} q={q} cats={catList0} onSave={registerQ} onDrop={dropQ} />)}
+        </div>
+      )}
+
+      <details className="dict-one" open={oneOpen} onToggle={(e) => setOneOpen((e.target as HTMLDetailsElement).open)}>
+        <summary>1つずつ登録する/番号を手で入れる</summary>
+        <button className="dict-one-scan" onClick={() => setScanning(true)}><Ico h={iconSvg("camera", 20)} /> 1つ読み取る</button>
       <div className="card dict-form">
         {note && <div className="dict-note">{note}</div>}
         <div className="seg">
@@ -242,13 +396,14 @@ export default function DictApp() {
         </div>
         <button className="save" disabled={busy} onClick={save}>{busy ? "…" : "登録する"}</button>
       </div>
+      </details>
 
       {mine.length > 0 && (
         <div className="dict-list">
           <h3>登録した商品</h3>
           {mine.slice(0, 50).map((b) => (
             <div key={b.code} className="dict-item">
-              <button className="dict-edit" onClick={() => { load(b.code); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
+              <button className="dict-edit" onClick={() => { setOneOpen(true); load(b.code); setTimeout(() => document.querySelector(".dict-one")?.scrollIntoView({ behavior: "smooth" }), 50); }}>
                 <b>{b.name}</b><small>{b.code}・{b.kind === "daily" ? "日用品" : "食品"}</small>
               </button>
               <button className={"dict-del" + (delCode === b.code ? " on" : "")} onClick={() => remove(b.code)}>
@@ -259,11 +414,93 @@ export default function DictApp() {
         </div>
       )}
 
+      {status.code && (
+        <details className="dict-invite">
+          <summary>友達を招待する</summary>
+          <p>このリンクを送ると、友達も辞書づくりに参加できます。あなたが招待したことが記録されるので、信頼できる人にだけ送ってください。</p>
+          <div className="dict-link">{inviteUrl}</div>
+          <p className="dict-small">招待コード:<b>{status.code}</b></p>
+          <button className="save" onClick={shareInvite}>リンクを送る/コピー</button>
+        </details>
+      )}
+
+      {status.role === "admin" && (
+        <details className="dict-invite" onToggle={(e) => { if ((e.target as HTMLDetailsElement).open) loadPeople(); }}>
+          <summary>協力者の管理(管理者だけ)</summary>
+          <p className="dict-small">変な登録をする人がいたら「止める」。止めた人の登録は辞書の票に数えられなくなります。「招待した人も」はその人が招待した人もまとめて止めます。</p>
+          {people === null ? <p>読み込み中…</p> : people.map((p) => (
+            <div key={p.user_id} className={"dict-person" + (p.active ? "" : " off")}>
+              <div><b>{p.name || "(名前なし)"}{p.is_admin ? "(管理者)" : ""}</b>
+                <small>{p.invited_by_name ? `${p.invited_by_name}さんの招待・` : ""}登録 {p.votes}件{p.active ? "" : "・停止中"}</small></div>
+              {!p.is_admin && (p.active ? (
+                <span className="dict-person-btns">
+                  <button onClick={() => setActive(p, false)}>止める</button>
+                  <button onClick={() => setActive(p, false, true)}>招待した人も</button>
+                </span>
+              ) : <button onClick={() => setActive(p, true)}>戻す</button>)}
+            </div>
+          ))}
+        </details>
+      )}
+
       <div className={"toast" + (msg ? " show" : "")}>{msg}</div>
+
+      {bulk && <BulkScanner onScan={onBulkScan} onExtraPhoto={onExtraPhoto} onClose={() => setBulk(false)} />}
 
       {scanning && (
         <Scanner onClose={() => setScanning(false)} onResult={(code) => { setScanning(false); load(code); }} />
       )}
+    </div>
+  );
+}
+
+/** 名前待ちの1件:写真を見ながら名前を入れて登録 */
+function QCard({ q, cats, onSave, onDrop }: {
+  q: QItem; cats: Category[];
+  onSave: (q: QItem, name: string, kind: Kind, cat: string, unit: string, store: Store) => Promise<boolean>;
+  onDrop: (code: string) => void;
+}) {
+  const [name, setName] = useState(q.name);
+  const [kind, setKind] = useState<Kind>(q.kind);
+  const [touched, setTouched] = useState(false);
+  const [g, setG] = useState(() => guessAll(q.name, q.kind, cats));
+  const [big, setBig] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [del, setDel] = useState(false);
+  const upd = (n: string, k: Kind) => { setName(n); setKind(k); if (!touched) setG(guessAll(n, k, cats)); };
+  const catList = kind === "daily" ? DAILY_CATS : cats;
+  const units = kind === "daily" ? DAILY_UNITS : FOOD_UNITS;
+  return (
+    <div className="qcard">
+      <div className="qphotos">
+        {q.photos.length ? q.photos.map((p, i) => <img key={i} src={p} alt="" onClick={() => setBig(big === p ? null : p)} />)
+          : <div className="qnophoto">写真なし</div>}
+      </div>
+      {big && <img className="qbig" src={big} alt="" onClick={() => setBig(null)} />}
+      <div className="qmeta">{q.code}{q.fromDict ? "・辞書の名前" : ""}</div>
+      <input className="qname" value={name} placeholder="メーカー 商品名 容量" onChange={(e) => upd(e.target.value, kind)} />
+      <div className="dict-row">
+        <span className="seg mini">
+          <button className={kind === "food" ? "on" : ""} onClick={() => upd(name, "food")}>食品</button>
+          <button className={kind === "daily" ? "on" : ""} onClick={() => upd(name, "daily")}>日用品</button>
+        </span>
+        <label className="pill-select"><span>{catList.find((c) => c.id === g.cat)?.name ?? "その他"}</span>
+          <select value={g.cat} onChange={(e) => { setTouched(true); setG({ ...g, cat: e.target.value }); }}>
+            {catList.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select></label>
+        <label className="pill-select"><span>単位:{g.unit}</span>
+          <select value={units.includes(g.unit) ? g.unit : ""} onChange={(e) => { setTouched(true); setG({ ...g, unit: e.target.value }); }}>
+            {!units.includes(g.unit) && <option value="">{g.unit}</option>}
+            {units.map((u) => <option key={u} value={u}>{u}</option>)}
+          </select></label>
+      </div>
+      <div className="qbtns">
+        <button className={"dict-del" + (del ? " on" : "")} onClick={() => (del ? onDrop(q.code) : setDel(true))}>{del ? "もう一度で消す" : "消す"}</button>
+        <button className="qsave" disabled={!name.trim() || busy}
+          onClick={async () => { setBusy(true); const ok = await onSave(q, name, kind, g.cat, g.unit, g.store); if (!ok) setBusy(false); }}>
+          {busy ? "…" : "登録"}
+        </button>
+      </div>
     </div>
   );
 }
