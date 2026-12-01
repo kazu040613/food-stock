@@ -1,8 +1,12 @@
 "use client";
+import { withIcons } from "@/lib/icons";
+import Tx from "./Tx";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DAILY_CATS, DAILY_SUGGEST, DAILY_UNITS, dailyCat, dailyUnitOf, guessDailyCat } from "@/lib/daily";
-import { addDays, esc, md, qtyText, sameStock } from "@/lib/logic";
+import { addDays, catIcon, emojiOf, esc, md, qtyText, sameStock } from "@/lib/logic";
+import { dailyIcon, iconSvg } from "@/lib/icons";
+import Ico from "./Ico";
 import type { Barcode, Item, ItemDraft } from "@/lib/types";
 import type { ScanResult } from "./AddTab";
 import PlacePicker from "./PlacePicker";
@@ -21,6 +25,8 @@ const empty = () => ({
   name: "", cat: "d_other", place: "" as string, qty: 1, unit: "個", memo: "", code: "",
   hasExp: false, date: addDays(365),
 });
+
+const catIconId = (id: string) => ({ d_clean: "spray", d_paper: "toiletpaper", d_bath: "shampoo", d_med: "medicine", d_supply: "battery" } as Record<string, string>)[id] ?? "box";
 
 export default function DailyAddTab(p: Props) {
   const { items, barcodes } = p;
@@ -66,7 +72,7 @@ export default function DailyAddTab(p: Props) {
     setF(empty());
     if (known) {
       pick(known.name, known);
-      p.toast(`${esc(dailyCat(known.cat).icon)} ${esc(known.name)}<br>数を確認して登録してね`);
+      p.toast(`${emojiOf({ ...known, kind: "daily" }, [], 22)} ${esc(known.name)}<br>数を確認して登録してね`);
     } else {
       setPicked(false);
       p.toast("初めての商品です<br>名前を入れると次から自動で出ます");
@@ -102,7 +108,7 @@ export default function DailyAddTab(p: Props) {
     items.forEach((i) => { freq[i.name] = (freq[i.name] || 0) + 1; });
     return [...new Set([...Object.keys(freq).sort((a, b) => freq[b] - freq[a]), ...DAILY_SUGGEST.map(([n]) => n)])].slice(0, 12);
   }, [items]);
-  const iconOf = (n: string) => dailyCat(items.find((i) => i.name === n)?.cat ?? guessDailyCat(n) ?? "d_other").icon;
+  const iconOf = (n: string, size = 20) => iconSvg(dailyIcon(n) ?? catIconId(items.find((i) => i.name === n)?.cat ?? guessDailyCat(n) ?? "d_other"), size);
 
   const cat = dailyCat(f.cat);
   const dups = picked ? sameStock(items, f.name, editing?.id) : [];
@@ -113,10 +119,10 @@ export default function DailyAddTab(p: Props) {
     <div className="tab on">
       <div className="scan">
         <button className="scan-btn" onClick={p.onScan}>
-          <span className="ic">📷</span>
+          <span className="ic"><Ico h={withIcons("📷", 30)} /></span>
           <span><b>バーコードで登録</b><small>カメラをかざすだけ</small></span>
         </button>
-        <button className="key-btn" onClick={() => setShowCode((s) => !s)}><span>⌨️</span>番号</button>
+        <button className="key-btn" onClick={() => setShowCode((s) => !s)}><span><Ico h={withIcons("⌨️", 18)} /></span>番号</button>
       </div>
       {showCode && (
         <div className="code-row show">
@@ -130,7 +136,7 @@ export default function DailyAddTab(p: Props) {
       )}
 
       <div className={"search-box" + (q ? " has" : "")}>
-        <span className="lead">🔍</span>
+        <span className="lead"><Ico h={withIcons("🔍", 22)} /></span>
         <input ref={nameRef} placeholder="日用品の名前(例:トイレットペーパー)" autoComplete="off" value={f.name}
           onChange={(e) => { set({ name: e.target.value }); if (!editing) setPicked(false); }}
           onKeyDown={(e) => { if (e.key === "Enter" && q) pick(q); }} />
@@ -140,7 +146,7 @@ export default function DailyAddTab(p: Props) {
       {cands.length > 0 || (!picked && q) ? (
         <div className="candidates show">
           {cands.map((n) => (
-            <button key={n} className="cand" onClick={() => pick(n)}><span className="e">{iconOf(n)}</span>{n}</button>
+            <button key={n} className="cand" onClick={() => pick(n)}><span className="e"><Ico h={iconOf(n, 24)} /></span>{n}</button>
           ))}
           {!cands.includes(q) && <button className="cand" onClick={() => pick(q)}><span className="e">➕</span>「{q}」で登録</button>}
         </div>
@@ -148,16 +154,16 @@ export default function DailyAddTab(p: Props) {
       {!q && !picked && (
         <div className="chips">
           {suggest.map((n) => (
-            <button key={n} className="chip" onClick={() => pick(n)}><span className="e">{iconOf(n)}</span>{n}</button>
+            <button key={n} className="chip" onClick={() => pick(n)}><span className="e"><Ico h={iconOf(n)} /></span>{n}</button>
           ))}
         </div>
       )}
 
       {picked && (
         <div ref={draftRef} className={"draft card show" + (editing ? " editing" : "")}>
-          {editing && <div className="edit-bar">✏️ 編集中 <button onClick={reset}>やめる</button></div>}
+          {editing && <div className="edit-bar"><Ico h={withIcons("✏️", 18)} /> 編集中 <button onClick={reset}>やめる</button></div>}
           <div className="draft-head">
-            <div className="big-emoji">{cat.icon}</div>
+            <div className="big-emoji"><Ico h={dailyIcon(f.name) ? iconOf(f.name, 44) : catIcon(cat, 44)} /></div>
             <div><div className="nm">{f.name}</div></div>
           </div>
 
@@ -166,7 +172,7 @@ export default function DailyAddTab(p: Props) {
               <b>⚠ すでにストックにあります</b>
               {dups.map((d) => (
                 <div key={d.id} className="dup-row">
-                  <span>{dailyCat(d.cat).icon} {d.name}<small>{d.place ? `📍${d.place}・` : ""}{qtyText(d)}{d.low_at ? "・🛒残りわずか" : ""}</small></span>
+                  <span><Ico h={emojiOf(d, [], 18)} /> {d.name}<small><Tx s={d.place ? `📍${d.place}・` : ""} size={14} />{qtyText(d)}<Tx s={d.low_at ? "・🛒残りわずか" : ""} /></small></span>
                   <button onClick={() => { p.onAddTo(d, Math.max(1, Number(f.qty) || 1)); reset(); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
                     これに＋{Math.max(1, Number(f.qty) || 1)}
                   </button>
@@ -181,14 +187,14 @@ export default function DailyAddTab(p: Props) {
             <div className="chips" style={{ marginTop: 6 }}>
               {DAILY_CATS.map((c) => (
                 <button key={c.id} className={"chip" + (f.cat === c.id ? " on" : "")} onClick={() => set({ cat: c.id })}>
-                  <span className="e">{c.icon}</span>{c.name}
+                  <span className="e"><Ico h={catIcon(c, 18)} /></span>{c.name}
                 </button>
               ))}
             </div>
           </div>
 
           <div className="block">
-            <div className="block-h"><b>📍 置き場所</b></div>
+            <div className="block-h"><b><Ico h={withIcons("📍", 18)} /> 置き場所</b></div>
             <PlacePicker places={p.places} value={f.place} onChange={(v) => set({ place: v })} onAdd={p.onAddPlace} />
           </div>
 
@@ -246,13 +252,13 @@ export default function DailyAddTab(p: Props) {
         <div className="card" style={{ marginTop: 14 }}>
           {lows.length > 0 && (
             <>
-              <div className="h2" style={{ marginTop: 0 }}>🛒 そろそろなくなる</div>
+              <div className="h2" style={{ marginTop: 0 }}><Ico h={withIcons("🛒", 18)} /> そろそろなくなる</div>
               <div className="list">
                 {lows.map((i) => (
                   <button key={i.id} className="item" onClick={() => p.onDetail(i)}>
-                    <span className="e">{dailyCat(i.cat).icon}</span>
+                    <span className="e"><Ico h={emojiOf(i, [], 28)} /></span>
                     <span className="body"><span className="nm"><span>{i.name}</span></span>
-                      <span className="meta" style={{ display: "block" }}>{i.place ? `📍${i.place} · ` : ""}{qtyText(i)}</span></span>
+                      <span className="meta" style={{ display: "block" }}><Tx s={i.place ? `📍${i.place} · ` : ""} size={14} />{qtyText(i)}</span></span>
                   </button>
                 ))}
               </div>
@@ -260,13 +266,13 @@ export default function DailyAddTab(p: Props) {
           )}
           {soon.length > 0 && (
             <>
-              <div className="h2">⏰ 期限が1ヶ月以内</div>
+              <div className="h2"><Ico h={withIcons("⏰", 18)} /> 期限が1ヶ月以内</div>
               <div className="list">
                 {soon.map((i) => (
                   <button key={i.id} className="item" onClick={() => p.onDetail(i)}>
-                    <span className="e">{dailyCat(i.cat).icon}</span>
+                    <span className="e"><Ico h={emojiOf(i, [], 28)} /></span>
                     <span className="body"><span className="nm"><span>{i.name}</span></span>
-                      <span className="meta" style={{ display: "block" }}>期限 {md(i.date)}{i.place ? ` · 📍${i.place}` : ""}</span></span>
+                      <span className="meta" style={{ display: "block" }}>期限 {md(i.date)}<Tx s={i.place ? ` · 📍${i.place}` : ""} size={14} /></span></span>
                   </button>
                 ))}
               </div>

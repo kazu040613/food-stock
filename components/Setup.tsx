@@ -1,4 +1,6 @@
 "use client";
+import Ico from "./Ico";
+import { withIcons } from "@/lib/icons";
 
 import { useState } from "react";
 import type { Session } from "@supabase/supabase-js";
@@ -35,7 +37,7 @@ export default function Setup({ session, invite, onDone }: {
   return (
     <div className="center">
       <div className="card auth">
-        <div className="logo">🏠</div>
+        <div className="logo"><Ico h={withIcons("🏠", 56)} /></div>
         <h1>{invite ? "家族の世帯に参加" : "はじめに世帯を作りましょう"}</h1>
         <p className="lead">同じ世帯のメンバーは、同じストックを見たり編集したりできます。</p>
         {err && <div className="err">{err}</div>}

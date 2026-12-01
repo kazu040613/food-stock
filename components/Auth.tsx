@@ -1,4 +1,6 @@
 "use client";
+import Ico from "./Ico";
+import { iconSvg } from "@/lib/icons";
 
 import { useState } from "react";
 import { supabase } from "@/lib/supabase";
@@ -36,7 +38,7 @@ export default function Auth({ hasInvite }: { hasInvite: boolean }) {
   return (
     <div className="center">
       <form className="card auth" onSubmit={submit}>
-        <div className="logo">🥫</div>
+        <div className="logo"><Ico h={iconSvg("can", 56)} /></div>
         <h1>おうち食品ストック</h1>
         <p className="lead">{hasInvite ? "家族から招待されています。\nアカウントを作ると同じストックを使えます。" : "家族みんなで、食品の期限とストックを管理"}</p>
         <div className="seg">

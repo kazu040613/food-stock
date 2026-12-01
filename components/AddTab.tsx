@@ -1,9 +1,12 @@
 "use client";
+import { withIcons } from "@/lib/icons";
+import Tx from "./Tx";
+import Ico from "./Ico";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FOODS } from "@/lib/foods";
 import {
-  addDays, byDeadline, catOf, emojiOf, esc, freezeDays, PLACE_NAME, qtyText, sameStock, spareCount, freezeTip, isUrgent, longLabel, lookupFood, md, S, SI, scoreRecipes,
+  addDays, byDeadline, catIcon, catOf, emojiOf, nameIcon, recipeIcon, storeIcon, esc, freezeDays, PLACE_NAME, qtyText, sameStock, spareCount, freezeTip, isUrgent, longLabel, lookupFood, md, S, SI, scoreRecipes,
   status, STORES,
 } from "@/lib/logic";
 import type { Barcode, Category, HouseRecipe, Item, ItemDraft, ItemType, Store } from "@/lib/types";
@@ -81,7 +84,7 @@ export default function AddTab(p: Props) {
     if (known) {
       setF(empty());
       pick(known.name, known);
-      p.toast(`${esc(lookupFood(known.name)?.e ?? "📦")} ${esc(known.name)}<br>期限を選んで登録してね`);
+      p.toast(`${nameIcon(known.name, 22, known.cat)} ${esc(known.name)}<br>期限を選んで登録してね`);
     } else {
       setF({ ...empty(), name: "" }); setPicked(false);
       p.toast("初めての商品です<br>名前を入れると次から自動で出ます");
@@ -155,10 +158,10 @@ export default function AddTab(p: Props) {
     <div className="tab on">
       <div className="scan">
         <button className="scan-btn" onClick={p.onScan}>
-          <span className="ic">📷</span>
+          <span className="ic"><Ico h={withIcons("📷", 30)} /></span>
           <span><b>バーコードで登録</b><small>カメラをかざすだけ</small></span>
         </button>
-        <button className="key-btn" onClick={() => setShowCode((s) => !s)}><span>⌨️</span>番号</button>
+        <button className="key-btn" onClick={() => setShowCode((s) => !s)}><span><Ico h={withIcons("⌨️", 18)} /></span>番号</button>
       </div>
       {showCode && (
         <div className="code-row show">
@@ -172,7 +175,7 @@ export default function AddTab(p: Props) {
       )}
 
       <div className={"search-box" + (q ? " has" : "")}>
-        <span className="lead">🔍</span>
+        <span className="lead"><Ico h={withIcons("🔍", 22)} /></span>
         <input ref={nameRef} placeholder="食品名で登録(例:キャベツ)" autoComplete="off" value={f.name}
           onChange={(e) => { set({ name: e.target.value }); if (!editing) setPicked(false); }}
           onKeyDown={(e) => { if (e.key === "Enter" && q) pick(q); }} />
@@ -185,7 +188,7 @@ export default function AddTab(p: Props) {
             const x = lookupFood(n);
             return (
               <button key={n} className="cand" onClick={() => pick(n)}>
-                <span className="e">{x?.e ?? "📦"}</span>{n}<small>{x ? `${SI[x.st]} ${S[x.st]}` : ""}</small>
+                <span className="e"><Ico h={nameIcon(n, 24)} /></span>{n}<small>{x ? <><Ico h={storeIcon(x.st, 13)} /> {S[x.st]}</> : ""}</small>
               </button>
             );
           })}
@@ -195,29 +198,29 @@ export default function AddTab(p: Props) {
       {!q && !picked && (
         <div className="chips">
           {suggest.map((n) => (
-            <button key={n} className="chip" onClick={() => pick(n)}><span className="e">{lookupFood(n)?.e ?? "📦"}</span>{n}</button>
+            <button key={n} className="chip" onClick={() => pick(n)}><span className="e"><Ico h={nameIcon(n, 20)} /></span>{n}</button>
           ))}
         </div>
       )}
 
       {picked && (
         <div ref={draftRef} className={"draft card show" + (editing ? " editing" : "")}>
-          {editing && <div className="edit-bar">✏️ 編集中 <button onClick={reset}>やめる</button></div>}
+          {editing && <div className="edit-bar"><Ico h={withIcons("✏️", 18)} /> 編集中 <button onClick={reset}>やめる</button></div>}
           <div className="draft-head">
-            <div className="big-emoji">{food?.e ?? cat.icon}</div>
+            <div className="big-emoji"><Ico h={food ? nameIcon(f.name, 44) : catIcon(cat, 44)} /></div>
             <div>
               <div className="nm">{f.name}</div>
               <div className="pills">
                 <label className="pill-select">
-                  <span>{cat.icon} {cat.name}</span>
+                  <span><Ico h={catIcon(cat, 15)} /> {cat.name}</span>
                   <select value={f.cat} onChange={(e) => set({ cat: e.target.value })}>
-                    {cats.map((c) => <option key={c.id} value={c.id}>{c.icon} {c.name}</option>)}
+                    {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                   </select>
                 </label>
                 <label className="pill-select">
-                  <span>{SI[f.store]} {S[f.store]}</span>
+                  <span><Ico h={storeIcon(f.store, 15)} /> {S[f.store]}</span>
                   <select value={f.store} onChange={(e) => set({ store: e.target.value as Store })}>
-                    {STORES.map((k) => <option key={k} value={k}>{SI[k]} {S[k]}</option>)}
+                    {STORES.map((k) => <option key={k} value={k}>{S[k]}</option>)}
                   </select>
                 </label>
               </div>
@@ -229,7 +232,7 @@ export default function AddTab(p: Props) {
               <b>⚠ すでにストックにあります</b>
               {dups.map((d) => (
                 <div key={d.id} className="dup-row">
-                  <span>{emojiOf(d, cats)} {d.name}<small>{SI[d.store]} {S[d.store]}・{qtyText(d)}{d.low_at ? "・🛒残りわずか" : ""}</small></span>
+                  <span><Ico h={emojiOf(d, cats, 18)} /> {d.name}<small>{S[d.store]}・{qtyText(d)}<Tx s={d.low_at ? "・🛒残りわずか" : ""} /></small></span>
                   <button onClick={() => { p.onAddTo(d, Math.max(1, Number(f.qty) || 1)); reset(); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
                     これに＋{Math.max(1, Number(f.qty) || 1)}
                   </button>
@@ -240,12 +243,12 @@ export default function AddTab(p: Props) {
           )}
 
           <div className="tip">
-            <b>{SI[f.store]} {S[f.store]}で保存</b>
+            <b><Ico h={storeIcon(f.store, 18)} /> {S[f.store]}で保存</b>
             {food?.ost && food.ost !== f.store
-              ? <span className="warn">⚠ 開封したら {SI[food.ost]} {S[food.ost]} へ(目安{food.od}日)</span>
+              ? <span className="warn">⚠ 開封したら <Ico h={storeIcon(food.ost, 16)} /> {S[food.ost]} へ(目安{food.od}日)</span>
               : food?.od ? <>・開封後は{food.od}日くらいで</> : null}
-            {food?.tip && <span className="ln">💡 {food.tip}</span>}
-            {food && fzDays === 0 && f.cat !== "season" && <span className="ln" style={{ color: "var(--sub)" }}>❄️ 冷凍には向きません</span>}
+            {food?.tip && <span className="ln"><Ico h={withIcons("💡", 18)} /> {food.tip}</span>}
+            {food && fzDays === 0 && f.cat !== "season" && <span className="ln" style={{ color: "var(--sub)" }}><Ico h={withIcons("❄️", 18)} /> 冷凍には向きません</span>}
             {!food && <span className="ln" style={{ color: "var(--sub)" }}>保存方法データがない食品です。カテゴリと保存場所をタップして選べます。</span>}
             {food && <span className="ln note-src">※日数は目安です。商品の表示を優先してください</span>}
           </div>
@@ -298,7 +301,7 @@ export default function AddTab(p: Props) {
               <label className="toggle" style={{ marginLeft: 0 }}>
                 <input type="checkbox" checked={f.freeze}
                   onChange={(e) => set({ freeze: e.target.checked, freezeQty: f.qty, ...(e.target.checked ? { opened: false } : {}) })} />
-                <span className="sw" />🧊 {editing ? "冷凍中" : "すぐ冷凍する"}
+                <span className="sw" /><Ico h={withIcons("🧊", 18)} /> {editing ? "冷凍中" : "すぐ冷凍する"}
               </label>
               {f.freeze && (
                 <>
@@ -314,9 +317,9 @@ export default function AddTab(p: Props) {
                     </div>
                   )}
                   <div className="hint">
-                    ❄️ 冷凍の目安 {f.frozenDays}日 → {md(addDays(Number(f.frozenDays) || 30))}ごろまで
-                    {split && <><br />残り{f.qty - fzN}{f.unit || "個"}は{SI[f.store]} {S[f.store]}で登録します</>}
-                    {freezeTip(f.name) && <><br />💡 {freezeTip(f.name)}</>}
+                    <Ico h={withIcons("❄️", 18)} /> 冷凍の目安 {f.frozenDays}日 → {md(addDays(Number(f.frozenDays) || 30))}ごろまで
+                    {split && <><br />残り{f.qty - fzN}{f.unit || "個"}は{S[f.store]}で登録します</>}
+                    {freezeTip(f.name) && <><br /><Ico h={withIcons("💡", 18)} /> {freezeTip(f.name)}</>}
                   </div>
                 </>
               )}
@@ -340,9 +343,9 @@ export default function AddTab(p: Props) {
             </div>
           </details>
 
-          <button className="save" onClick={save}>{editing ? "更新する"
-            : !f.freeze ? `${SI[f.store]} ${S[f.store]}に登録する`
-            : split ? `❄️ 冷凍${fzN}・${S[f.store]}${f.qty - fzN}で登録する` : "❄️ 冷凍で登録する"}</button>
+          <button className="save" onClick={save}><Tx s={editing ? "更新する"
+            : !f.freeze ? `${S[f.store]}に登録する`
+            : split ? `❄️ 冷凍${fzN}・${S[f.store]}${f.qty - fzN}で登録する` : "❄️ 冷凍で登録する"} /></button>
           {editing && (
             <button className="save" style={{ background: "none", color: "var(--red)", marginTop: 4, padding: 8 }}
               onClick={() => { p.onDelete(editing); reset(); }}>この食品を削除</button>
@@ -352,12 +355,12 @@ export default function AddTab(p: Props) {
 
       {recentItems.length > 0 && (
         <>
-          <div className="h2">✅ さっき登録したもの</div>
+          <div className="h2"><Ico h={withIcons("✅", 18)} /> さっき登録したもの</div>
           <div className="recent">
             {recentItems.map((i) => (
               <div key={i.id} className="recent-item">
-                <span className="e">{emojiOf(i, cats)}</span>
-                <div>{i.name}<br /><small>{SI[i.store]} {S[i.store]}・{longLabel(i)}</small></div>
+                <span className="e"><Ico h={emojiOf(i, cats, 26)} /></span>
+                <div>{i.name}<br /><small>{S[i.store]}・{longLabel(i)}</small></div>
                 <button onClick={() => p.setEditing(i)}>編集</button>
               </div>
             ))}
@@ -369,7 +372,7 @@ export default function AddTab(p: Props) {
         <div className="check-banners">
           {p.due.map((st) => (
             <button key={st} className="check-banner" onClick={() => p.onCheck(st)}>
-              <span>{SI[st]} {PLACE_NAME[st]}の確認の時期です</span><b>確認する ›</b>
+              <span><Ico h={storeIcon(st, 18)} /> {PLACE_NAME[st]}の確認の時期です</span><b>確認する ›</b>
             </button>
           ))}
         </div>
@@ -384,7 +387,7 @@ export default function AddTab(p: Props) {
           return (
             <button key={k} className="place" onClick={() => p.onGo("stock", k)}>
               {u > 0 && <span className="dot">{u}</span>}
-              <div className="e">{SI[k]}</div><div className="n">{g.length}</div><div className="l">{S[k]}</div>
+              <div className="e"><Ico h={storeIcon(k, 26)} /></div><div className="n">{g.length}</div><div className="l">{S[k]}</div>
             </button>
           );
         })}
@@ -392,11 +395,11 @@ export default function AddTab(p: Props) {
 
       {items.some((i) => i.low_at) && (
         <>
-          <div className="h2">🛒 残りわずか <span className="sub">買い物のときにチェック</span></div>
+          <div className="h2"><Ico h={withIcons("🛒", 18)} /> 残りわずか <span className="sub">買い物のときにチェック</span></div>
           <div className="low-list">
             {items.filter((i) => i.low_at).map((i) => (
               <button key={i.id} className="low-chip" onClick={() => p.onDetail(i)}>
-                <span>{emojiOf(i, cats)}</span>{i.name}
+                <Ico h={emojiOf(i, cats, 18)} />{i.name}
                 {spareCount(i) > 0 && <small>予備{spareCount(i)}</small>}
               </button>
             ))}
@@ -404,22 +407,22 @@ export default function AddTab(p: Props) {
         </>
       )}
 
-      <div className="h2">⏰ 早めに使いたい</div>
+      <div className="h2"><Ico h={withIcons("⏰", 18)} /> 早めに使いたい</div>
       {hurry.length ? (
         <div className="hurry">
           {hurry.map((i) => (
             <button key={i.id} className={"hcard " + status(i)} onClick={() => p.onDetail(i)}>
-              <div className="e">{emojiOf(i, cats)}</div><div className="n">{i.name}</div><div className="d">{longLabel(i)}</div>
+              <div className="e"><Ico h={emojiOf(i, cats, 30)} /></div><div className="n">{i.name}</div><div className="d">{longLabel(i)}</div>
             </button>
           ))}
         </div>
-      ) : <div className="calm">✨ 急いで使うものはありません</div>}
+      ) : <div className="calm"><Ico h={withIcons("✨", 18)} /> 急いで使うものはありません</div>}
 
       {top && (
         <>
-          <div className="h2">🍳 今日のおすすめ</div>
+          <div className="h2"><Ico h={withIcons("🍳", 18)} /> 今日のおすすめ</div>
           <button className="rmini" onClick={() => p.onGo("recipe")}>
-            <span className="e">{top.r.e}</span>
+            <span className="e"><Ico h={recipeIcon(top.r, 30)} /></span>
             <div><b>{top.r.n}</b><small>{top.hot.length ? top.hot.map((x) => x.name).join("・") + " を使い切れる" : "今ある食材で作れます"}</small></div>
             <span className="go">›</span>
           </button>

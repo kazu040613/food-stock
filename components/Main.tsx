@@ -1,9 +1,10 @@
 "use client";
+import { withIcons } from "@/lib/icons";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
-import { addDays, dueStores, emojiOf, esc, fmtQty, sameThing, shopCat, freezeDays, isUrgent, lookupFood, md, normItem, qtyText, S, sameStock, SI, spareCount, type AnyRecipe } from "@/lib/logic";
+import { addDays, dueStores, emojiOf, recipeIcon, storeIcon, esc, fmtQty, sameThing, shopCat, freezeDays, isUrgent, lookupFood, md, normItem, qtyText, S, sameStock, SI, spareCount, type AnyRecipe } from "@/lib/logic";
 import type { Barcode, Household, HouseRecipe, Item, ItemDraft, Member, ShoppingItem, Store } from "@/lib/types";
 import AddTab, { type ScanResult } from "./AddTab";
 import StockTab from "./StockTab";
@@ -19,6 +20,9 @@ import DailyAddTab from "./DailyAddTab";
 import DailyStockTab from "./DailyStockTab";
 import DailySheet from "./DailySheet";
 import type { Kind } from "@/lib/types";
+import Ico from "./Ico";
+import Tx from "./Tx";
+import { iconSvg } from "@/lib/icons";
 
 type Tab = "add" | "stock" | "shop" | "recipe";
 type Step = { kind: "insert"; id: string } | { kind: "delete"; item: Item } | { kind: "update"; before: Item };
@@ -59,7 +63,7 @@ export default function Main({ session, householdId, onLeft }: {
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const showToast = useCallback((html: string, undo?: Undo, extra?: Extra) => {
-    setToast({ html, undo, extra, key: Date.now() });
+    setToast({ html: withIcons(html, 20), undo, extra, key: Date.now() });
     if (toastTimer.current) clearTimeout(toastTimer.current);
     toastTimer.current = setTimeout(() => setToast(null), undo || extra ? 5500 : 3200);
   }, []);
@@ -157,9 +161,9 @@ export default function Main({ session, householdId, onLeft }: {
       setRecent((r) => [...ids, ...r].slice(0, 3));
       const { error } = await supabase.from("items").insert(rows.map(({ created_at, ...r }) => r)); // eslint-disable-line @typescript-eslint/no-unused-vars
       if (error) { setItems((xs) => xs.filter((x) => !ids.includes(x.id))); fail(error); return; }
-      const emoji = esc(emojiOf(rows[0], household?.categories ?? []));
+      const emoji = emojiOf(rows[0], household?.categories ?? []);
       const msg = rows.length > 1
-        ? `${emoji} ${esc(draft.name)} を登録しました<br>❄️ 冷凍${rows[0].qty}${esc(draft.unit)}・${SI[rows[1].store]} ${S[rows[1].store]}${rows[1].qty}${esc(draft.unit)}`
+        ? `${emoji} ${esc(draft.name)} を登録しました<br>❄️ 冷凍${rows[0].qty}${esc(draft.unit)}・${storeIcon(rows[1].store)} ${S[rows[1].store]}${rows[1].qty}${esc(draft.unit)}`
         : `${emoji} ${esc(draft.name)} を登録しました${draft.frozen_at ? "(冷凍)" : ""}`;
       // 買い足したので、同じ食品の「そろそろなくなる」の印を外す
       const lows = sameStock(items.filter((x) => (x.kind ?? "food") === (draft.kind ?? "food")), draft.name).filter((x) => x.low_at);
@@ -186,7 +190,7 @@ export default function Main({ session, householdId, onLeft }: {
     const { error } = await supabase.from("items").delete().eq("id", it.id);
     if (error) { setItems((xs) => [...xs, it]); fail(error); return; }
     const inList = shopping.some((r) => !r.checked && sameThing(r.name, it.name));
-    showToast(`${esc(emojiOf(it, household?.categories ?? []))} ${esc(it.name)} を${msg}`, { kind: "delete", item: it },
+    showToast(`${emojiOf(it, household?.categories ?? [])} ${esc(it.name)} を${msg}`, { kind: "delete", item: it },
       msg.startsWith("使い切り") && !inList ? { label: "🛒 買い物リストへ", run: () => addShopping(it.name, { source: "used", cat: it.cat }) } : undefined);
   };
 
@@ -255,7 +259,7 @@ export default function Main({ session, householdId, onLeft }: {
   /** 冷凍した(n個だけ冷凍するときは、元の食品から分ける) */
   /* ---------- 残りわずか・買いすぎ防止 ---------- */
   const toggleLow = (it: Item) => {
-    const e = esc(emojiOf(it, household?.categories ?? []));
+    const e = emojiOf(it, household?.categories ?? []);
     if (it.low_at) {
       patchItem(it, { low_at: null }, `${e} ${esc(it.name)} の「残りわずか」を外しました`);
       removeLowRows([it.id]);
@@ -272,7 +276,7 @@ export default function Main({ session, householdId, onLeft }: {
     const next = { ...it, qty: Math.round((it.qty + n) * 100) / 100, low_at: null };
     if (it.low_at) removeLowRows([it.id]);
     patchItem(it, { qty: next.qty, low_at: null },
-      `${esc(emojiOf(it, household?.categories ?? []))} ${esc(it.name)} に＋${fmtQty(n)}しました(${esc(qtyText(next))})`);
+      `${emojiOf(it, household?.categories ?? [])} ${esc(it.name)} に＋${fmtQty(n)}しました(${esc(qtyText(next))})`);
   };
 
   /* ---------- ストック確認 ---------- */
@@ -315,7 +319,7 @@ export default function Main({ session, householdId, onLeft }: {
   const freezeItem = async (it: Item, n: number) => {
     const days = freezeDays(it.name) || 30;
     const frozen = { store: "freezer" as const, frozen_at: addDays(0), frozen_days: days, thawed_at: null, opened: false, opened_at: null };
-    const emoji = esc(emojiOf(it, household?.categories ?? []));
+    const emoji = emojiOf(it, household?.categories ?? []);
     if (n >= it.qty) {
       patchItem(it, frozen, `${emoji} ${esc(it.name)} を冷凍しました<br>❄️ ${md(addDays(days))}ごろまでが目安`);
       return;
@@ -335,20 +339,20 @@ export default function Main({ session, householdId, onLeft }: {
 
   const thawItem = (it: Item) =>
     patchItem(it, { thawed_at: addDays(0), store: "fridge" },
-      `${esc(emojiOf(it, household?.categories ?? []))} ${esc(it.name)} を解凍しました<br>🧊 冷蔵で、明日までに使い切ってね`);
+      `${emojiOf(it, household?.categories ?? [])} ${esc(it.name)} を解凍しました<br>🧊 冷蔵で、明日までに使い切ってね`);
 
   const openItem = (it: Item) => {
     const f = lookupFood(it.name);
     const moveTo = f?.ost && f.ost !== it.store ? f.ost : null;
     patchItem(it, { opened: true, opened_at: addDays(0), ...(moveTo ? { store: moveTo } : {}) },
-      moveTo ? `${SI[moveTo]} ${S[moveTo]}に移してね` : "開封済みにしました");
+      moveTo ? `${storeIcon(moveTo)} ${S[moveTo]}に移してね` : "開封済みにしました");
   };
 
   const consume = (it: Item, amount: number) => {
     const n = Math.round((it.qty - amount) * 100) / 100;
     if (n <= 0) { removeItem(it, "使い切りました 🎉"); return; }
     patchItem(it, { qty: n },
-      `${esc(emojiOf(it, household?.categories ?? []))} ${esc(it.name)} を${amount === 0.5 ? "半分" : "1つ"}使いました(残り${fmtQty(n)}${esc(it.unit)})`);
+      `${emojiOf(it, household?.categories ?? [])} ${esc(it.name)} を${amount === 0.5 ? "半分" : "1つ"}使いました(残り${fmtQty(n)}${esc(it.unit)})`);
   };
   const consumeOne = (it: Item) => consume(it, 1);
 
@@ -370,7 +374,7 @@ export default function Main({ session, householdId, onLeft }: {
     ]);
     const err = res.find((x) => x.error)?.error ?? null;
     if (err) { loadAll(); fail(err); return; }
-    showToast(`${esc(r.e)} ${esc(r.n)}を作りました!` + (changes.length ? `<br>${changes.length}品のストックを更新` : ""), steps.length ? steps : undefined);
+    showToast(`${recipeIcon(r, 22)} ${esc(r.n)}を作りました!` + (changes.length ? `<br>${changes.length}品のストックを更新` : ""), steps.length ? steps : undefined);
   };
 
   const saveRecipe = async (d: RecipeDraft, id?: string) => {
@@ -409,11 +413,11 @@ export default function Main({ session, householdId, onLeft }: {
   const goTab = (t: Tab, place?: string) => { if (place) setStockPlace(place); setTab(t); window.scrollTo({ top: 0 }); };
 
   /* ---------- 画面 ---------- */
-  if (loading) return <div className="center"><div className="can-spin">🥫</div></div>;
+  if (loading) return <div className="center"><div className="can-spin"><Ico h={iconSvg("can", 64)} /></div></div>;
   if (loadErr || !household) {
     return (
       <div className="center"><div className="card auth">
-        <div className="logo">⚠️</div><h1>読み込めませんでした</h1>
+        <div className="logo"><Ico h={withIcons("⚠️", 18)} /></div><h1>読み込めませんでした</h1>
         <p className="lead">{loadErr || "世帯が見つかりません"}<br />SQL の実行が済んでいるか確認してください。</p>
         <button className="save" onClick={() => location.reload()}>再読み込み</button>
       </div></div>
@@ -430,14 +434,14 @@ export default function Main({ session, householdId, onLeft }: {
     <>
       <div className="app">
         <header>
-          <button className="head-can" onClick={(e) => { const el = e.currentTarget; el.classList.remove("spin1"); void el.offsetWidth; el.classList.add("spin1"); }} aria-label="くるっ">🥫</button>
+          <button className="head-can" onClick={(e) => { const el = e.currentTarget; el.classList.remove("spin1"); void el.offsetWidth; el.classList.add("spin1"); }} aria-label="くるっ"><Ico h={iconSvg("can", 34)} /></button>
           <h1>{household.name}のストック</h1>
           <span className="date">{md(addDays(0))}</span>
-          <button className="head-btn" onClick={() => setSettings(true)} aria-label="設定">⚙️</button>
+          <button className="head-btn" onClick={() => setSettings(true)} aria-label="設定"><Ico h={withIcons("⚙️", 24)} /></button>
         </header>
         <div className="mode-switch">
-          <button className={mode === "food" ? "on" : ""} onClick={() => setMode("food")}>🍳 食品</button>
-          <button className={mode === "daily" ? "on" : ""} onClick={() => setMode("daily")}>🧻 日用品</button>
+          <button className={mode === "food" ? "on" : ""} onClick={() => setMode("food")}><Ico h={iconSvg("mode_food", 22)} /> 食品</button>
+          <button className={mode === "daily" ? "on" : ""} onClick={() => setMode("daily")}><Ico h={iconSvg("mode_daily", 22)} /> 日用品</button>
         </div>
 
         {mode === "daily" && tab === "add" && (
@@ -478,14 +482,14 @@ export default function Main({ session, householdId, onLeft }: {
       </div>
 
       <nav className="tabbar">
-        <button className={tab === "add" ? "on" : ""} onClick={() => goTab("add")}><span className="i">➕</span>登録</button>
+        <button className={tab === "add" ? "on" : ""} onClick={() => goTab("add")}><span className="i"><Ico h={iconSvg("tab_add", 26, "#f5f1ea")} /></span>登録</button>
         <button className={tab === "stock" ? "on" : ""} onClick={() => goTab("stock")}>
-          <span className="i">🧺</span>ストック{urgent.length > 0 && <span className="b">{urgent.length}</span>}
+          <span className="i"><Ico h={iconSvg("tab_stock", 26, "#f5f1ea")} /></span>ストック{urgent.length > 0 && <span className="b">{urgent.length}</span>}
         </button>
         <button className={tab === "shop" ? "on" : ""} onClick={() => goTab("shop")}>
-          <span className="i">🛒</span>買い物{shopping.filter((r) => !r.checked).length > 0 && <span className="b">{shopping.filter((r) => !r.checked).length}</span>}
+          <span className="i"><Ico h={iconSvg("tab_shop", 26, "#f5f1ea")} /></span>買い物{shopping.filter((r) => !r.checked).length > 0 && <span className="b">{shopping.filter((r) => !r.checked).length}</span>}
         </button>
-        {mode === "food" && <button className={tab === "recipe" ? "on" : ""} onClick={() => goTab("recipe")}><span className="i">🍳</span>レシピ</button>}
+        {mode === "food" && <button className={tab === "recipe" ? "on" : ""} onClick={() => goTab("recipe")}><span className="i"><Ico h={iconSvg("tab_recipe", 26, "#f5f1ea")} /></span>レシピ</button>}
       </nav>
 
       <DailySheet item={isDailyDetail ? detail : null} places={places} onClose={() => setDetail(null)}
@@ -532,7 +536,7 @@ export default function Main({ session, householdId, onLeft }: {
 
       <div className={"toast" + (toast ? " show" : "")} key={toast?.key}>
         <span dangerouslySetInnerHTML={{ __html: toast?.html ?? "" }} />
-        {toast?.extra && <button className="toast-extra" onClick={() => { const x = toast.extra!; setToast(null); x.run(); }}>{toast.extra.label}</button>}
+        {toast?.extra && <button className="toast-extra" onClick={() => { const x = toast.extra!; setToast(null); x.run(); }}><Tx s={toast.extra.label} /></button>}
         {toast?.undo && <button onClick={() => undo(toast.undo!)}>元に戻す</button>}
       </div>
     </>

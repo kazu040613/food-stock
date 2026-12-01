@@ -1,8 +1,11 @@
 "use client";
+import { withIcons } from "@/lib/icons";
+import Ico from "./Ico";
+import { iconSvg } from "@/lib/icons";
 
 import { useEffect, useState } from "react";
 import SwipeRow from "./SwipeRow";
-import { badge, byDeadline, emojiOf, isFrozen, qtyText, isUrgent, S, SI, status, STORES } from "@/lib/logic";
+import { badge, byDeadline, catIcon, emojiOf, storeIcon, isFrozen, qtyText, isUrgent, S, SI, status, STORES } from "@/lib/logic";
 import type { Category, Item, Status } from "@/lib/types";
 
 const GROUPS: [Status, string, string][] = [
@@ -32,13 +35,13 @@ export default function StockTab({ cats, items, place, setPlace, onDetail, onEdi
   if (q) { const s = q.toLowerCase(); list = list.filter((i) => (i.name + i.memo).toLowerCase().includes(s)); }
   list = [...list].sort(byDeadline);
 
-  const places: [string, string, string][] = [["all", "🏠", "すべて"], ...STORES.map((k) => [k, SI[k], S[k]] as [string, string, string])];
+  const places: [string, string, string][] = [["all", iconSvg("tab_stock", 26), "すべて"], ...STORES.map((k) => [k, storeIcon(k, 26), S[k]] as [string, string, string])];
 
   return (
     <div className="tab on">
       <div className="row">
-        <input className="stock-search" style={{ flex: 1 }} placeholder="🔍 ストックを検索" value={q} onChange={(e) => setQ(e.target.value)} />
-        <button className="check-btn" onClick={onCheck}>🧹 確認</button>
+        <input className="stock-search" style={{ flex: 1 }} placeholder="ストックを検索" value={q} onChange={(e) => setQ(e.target.value)} />
+        <button className="check-btn" onClick={onCheck}><Ico h={withIcons("🧹", 18)} /> 確認</button>
       </div>
       <div className="places" style={{ marginTop: 10, gridTemplateColumns: "repeat(5,1fr)" }}>
         {places.map(([k, e, l]) => {
@@ -47,7 +50,7 @@ export default function StockTab({ cats, items, place, setPlace, onDetail, onEdi
           return (
             <button key={k} className={"place" + (place === k ? " on" : "")} onClick={() => setPlace(k)}>
               {u > 0 && <span className="dot">{u}</span>}
-              <div className="e">{e}</div><div className="n">{g.length}</div><div className="l">{l}</div>
+              <div className="e"><Ico h={e} /></div><div className="n">{g.length}</div><div className="l">{l}</div>
             </button>
           );
         })}
@@ -55,7 +58,7 @@ export default function StockTab({ cats, items, place, setPlace, onDetail, onEdi
       <div className="catbar">
         {[{ id: "all", name: "すべて", icon: "" }, ...cats].filter((c) => c.id === "all" || cnt(c.id)).map((c) => (
           <button key={c.id} className={"cat" + (curCat === c.id ? " on" : "")} onClick={() => setCat(c.id)}>
-            {c.icon} {c.name}<small>{cnt(c.id)}</small>
+            {c.id !== "all" && <Ico h={catIcon(c, 16)} />} {c.name}<small>{cnt(c.id)}</small>
           </button>
         ))}
       </div>
@@ -83,15 +86,15 @@ export default function StockTab({ cats, items, place, setPlace, onDetail, onEdi
                     rightLabel="−1" leftLabel="✓ 使い切った" allowRight={i.qty > 1}
                     onRight={() => { hintDone(); onUseOne(i); }} onLeft={() => { hintDone(); onFinish(i); }}>
                   <button className="item" onClick={() => onDetail(i)}>
-                    <span className="e">{emojiOf(i, cats)}</span>
+                    <span className="e"><Ico h={emojiOf(i, cats, 30)} /></span>
                     <span className="body">
                       <span className="nm"><span>{i.name}</span>
-                        {isFrozen(i) ? <span className="tag frozen">❄️冷凍</span>
+                        {isFrozen(i) ? <span className="tag frozen"><Ico h={withIcons("❄️", 18)} />冷凍</span>
                           : i.thawed_at ? <span className="tag thawed">解凍済</span>
                           : i.opened && <span className="tag opened">開封済</span>}
-                        {i.low_at && <span className="tag low">🛒</span>}</span>
+                        {i.low_at && <span className="tag low"><Ico h={withIcons("🛒", 18)} /></span>}</span>
                       <span className="meta" style={{ display: "block" }}>
-                        {SI[i.store]} {S[i.store]} · {qtyText(i)}{i.memo ? " · " + i.memo : ""}
+                        <Ico h={storeIcon(i.store, 14)} /> {S[i.store]} · {qtyText(i)}{i.memo ? " · " + i.memo : ""}
                       </span>
                     </span>
                     <span className={"badge " + (isFrozen(i) && status(i) === "ok" ? "frozen" : status(i))}><b>{b}</b><small>{s}</small></span>
@@ -104,7 +107,7 @@ export default function StockTab({ cats, items, place, setPlace, onDetail, onEdi
         );
       })}
       <div style={{ textAlign: "center", marginTop: 24 }}>
-        <button className="chip" onClick={onEditCats}>🏷️ カテゴリを編集</button>
+        <button className="chip" onClick={onEditCats}><Ico h={withIcons("🏷️", 18)} /> カテゴリを編集</button>
       </div>
     </div>
   );

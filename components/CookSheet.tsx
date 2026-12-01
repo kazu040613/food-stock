@@ -1,8 +1,10 @@
 "use client";
+import Ico from "./Ico";
+import { iconSvg } from "@/lib/icons";
 
 import { useEffect, useState } from "react";
 import Sheet from "./Sheet";
-import { defaultCookAction, emojiOf, findStock, fmtQty, type AnyRecipe } from "@/lib/logic";
+import { defaultCookAction, emojiOf, recipeIcon, findStock, fmtQty, type AnyRecipe } from "@/lib/logic";
 import type { Category, CookAction, Item } from "@/lib/types";
 
 export type CookChange = { item: Item; action: CookAction };
@@ -44,7 +46,7 @@ export default function CookSheet({ recipe, items, cats, onClose, onApply }: {
       {recipe && (
         <>
           <div className="sheet-head">
-            <div className="big-emoji">{recipe.e}</div>
+            <div className="big-emoji"><Ico h={recipeIcon(recipe, 44)} /></div>
             <div>
               <div className="nm">{recipe.n}を作った!</div>
               <div className="meta">使った食材の減らし方を選んでください</div>
@@ -54,7 +56,7 @@ export default function CookSheet({ recipe, items, cats, onClose, onApply }: {
             {rows.map((r, idx) => (
               <div key={r.ing + idx} className={"cook-row" + (r.item ? "" : " none")}>
                 <div className="cook-name">
-                  <span className="e">{r.item ? emojiOf(r.item, cats) : "・"}</span>
+                  <span className="e">{r.item ? <Ico h={emojiOf(r.item, cats, 24)} /> : "・"}</span>
                   <div>
                     <b>{r.item ? r.item.name : r.ing}</b>
                     <small>{r.item ? `残り ${fmtQty(r.item.qty)}${r.item.unit}` : "ストックになし"}{r.required ? "" : "・あれば"}</small>

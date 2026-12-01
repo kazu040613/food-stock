@@ -1,9 +1,12 @@
 "use client";
+import { withIcons } from "@/lib/icons";
+import Tx from "./Tx";
 
 import Sheet from "./Sheet";
 import PlacePicker from "./PlacePicker";
 import { dailyCat } from "@/lib/daily";
-import { diffDays, fmtQty, md, spareCount, status } from "@/lib/logic";
+import { catIcon, diffDays, emojiOf, fmtQty, md, spareCount, status } from "@/lib/logic";
+import Ico from "./Ico";
 import type { Item } from "@/lib/types";
 
 /** 日用品の詳細(数・置き場所・残りわずか) */
@@ -23,10 +26,10 @@ export default function DailySheet({ item, places, onClose, onQty, onDone, onLow
     body = (
       <>
         <div className="sheet-head">
-          <div className="big-emoji">{c.icon}</div>
+          <div className="big-emoji"><Ico h={emojiOf(i, [], 44)} /></div>
           <div>
             <div className="nm">{i.name}</div>
-            <div className="meta">{c.icon} {c.name}{i.memo ? " · " + i.memo : ""}</div>
+            <div className="meta"><Ico h={catIcon(c, 14)} /> {c.name}{i.memo ? " · " + i.memo : ""}</div>
           </div>
         </div>
         {exp && (
@@ -45,16 +48,16 @@ export default function DailySheet({ item, places, onClose, onQty, onDone, onLow
           </div>
         </div>
         <div className="block">
-          <b style={{ fontSize: 14 }}>📍 置き場所</b>
+          <b style={{ fontSize: 14 }}><Ico h={withIcons("📍", 18)} /> 置き場所</b>
           <PlacePicker places={places} value={i.place ?? ""} onChange={(v) => onPlace(i, v)} onAdd={onAddPlace} />
         </div>
         <div className="actions">
           <button className={"act low full" + (i.low_at ? " on" : "")} onClick={() => onLow(i)}>
-            {i.low_at ? "🛒 残りわずか(タップで解除)" : "🛒 そろそろなくなる"}
+            <Tx s={i.low_at ? "🛒 残りわずか(タップで解除)" : "🛒 そろそろなくなる"} />
             {!i.low_at && sp > 0 && <small>予備{sp}{i.unit}あり</small>}
           </button>
           <button className="act primary" onClick={() => onDone(i)}>✓ 使い切った</button>
-          <button className="act" onClick={() => onEdit(i)}>✏️ 編集</button>
+          <button className="act" onClick={() => onEdit(i)}><Ico h={withIcons("✏️", 18)} /> 編集</button>
         </div>
         <button className="del" onClick={() => onDelete(i)}>削除する</button>
       </>

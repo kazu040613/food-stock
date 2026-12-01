@@ -1,11 +1,13 @@
 "use client";
+import { withIcons } from "@/lib/icons";
 
 import { useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
 import Sheet from "./Sheet";
 import type { Category, Household, Member, Store } from "@/lib/types";
-import { intervalOf, PLACE_NAME, SI, STORES } from "@/lib/logic";
+import { intervalOf, PLACE_NAME, storeIcon, STORES } from "@/lib/logic";
+import Ico from "./Ico";
 
 export default function SettingsSheet({ session, household, members, onClose, onHousehold, onLeft, toast }: {
   session: Session; household: Household; members: Member[];
@@ -86,9 +88,9 @@ export default function SettingsSheet({ session, household, members, onClose, on
 
   return (
     <Sheet open={show} onClose={close}>
-        <div className="nm" style={{ fontSize: 18, fontWeight: 900 }}>⚙️ 設定</div>
+        <div className="nm" style={{ fontSize: 18, fontWeight: 900 }}><Ico h={withIcons("⚙️", 18)} /> 設定</div>
 
-        <div className="h2">🏠 世帯</div>
+        <div className="h2"><Ico h={withIcons("🏠", 18)} /> 世帯</div>
         <div className="row">
           <input style={{ ...inputStyle, flex: 1 }} value={name} onChange={(e) => setName(e.target.value)} />
           <button className="act" style={{ padding: "10px 14px" }} onClick={saveName}>保存</button>
@@ -116,11 +118,11 @@ export default function SettingsSheet({ session, household, members, onClose, on
           ))}
         </div>
 
-        <div className="h2">🧹 ストック確認の間隔 <span className="sub">この日数ごとにお知らせ</span></div>
+        <div className="h2"><Ico h={withIcons("🧹", 18)} /> ストック確認の間隔 <span className="sub">この日数ごとにお知らせ</span></div>
         <div className="iv-grid">
           {STORES.map((st) => (
             <label key={st} className="iv-row">
-              <span>{SI[st]} {PLACE_NAME[st]}</span>
+              <span><Ico h={storeIcon(st, 18)} /> {PLACE_NAME[st]}</span>
               <input type="number" min={1} value={iv[st]} onChange={(e) => setIv({ ...iv, [st]: Number(e.target.value) })} />
               <small>日ごと</small>
             </label>
@@ -128,7 +130,7 @@ export default function SettingsSheet({ session, household, members, onClose, on
         </div>
         <div className="actions"><button className="act primary full" onClick={saveIntervals}>間隔を保存</button></div>
 
-        <div className="h2">🏷️ カテゴリ <span className="sub">削除した分の食品は「その他」へ</span></div>
+        <div className="h2"><Ico h={withIcons("🏷️", 18)} /> カテゴリ <span className="sub">削除した分の食品は「その他」へ</span></div>
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           {cats.map((c, n) => (
             <div key={c.id} className="row">
@@ -152,7 +154,7 @@ export default function SettingsSheet({ session, household, members, onClose, on
           <button className="act primary" onClick={saveCats}>保存</button>
         </div>
 
-        <div className="h2">📍 日用品の置き場所 <span className="sub">削除した場所の物は「場所未設定」へ</span></div>
+        <div className="h2"><Ico h={withIcons("📍", 18)} /> 日用品の置き場所 <span className="sub">削除した場所の物は「場所未設定」へ</span></div>
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           {!pls.length && <div className="note" style={{ marginTop: 0 }}>まだありません</div>}
           {pls.map((x, n) => (

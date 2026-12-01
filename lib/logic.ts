@@ -1,5 +1,6 @@
 import { FOODS, FREEZE_DAYS, FREEZE_TIP, RECIPES, type Food, type Recipe } from "./foods";
 import { dailyCat, DAILY_CATS, guessDailyCat, isDailyCat } from "./daily";
+import { CAT_ICON, dailyIcon, FOOD_ICON, iconSvg, RECIPE_ICON, STORE_ICON } from "./icons";
 import type { Category, CookAction, Household, HouseRecipe, Item, Status, Store } from "./types";
 
 export const S: Record<Store, string> = { fridge: "冷蔵", vege: "野菜室", freezer: "冷凍", room: "常温" };
@@ -31,8 +32,28 @@ export const canon = (name: string) => lookupFood(name)?.k[0] ?? name;
 export const catOf = (cats: Category[], id: string): Category =>
   isDailyCat(id) ? dailyCat(id) : cats.find((c) => c.id === id) ?? { id: "other", name: "その他", icon: "📦" };
 export const isDaily = (i: Pick<Item, "kind">) => i.kind === "daily";
-export const emojiOf = (i: Pick<Item, "name" | "cat" | "kind">, cats: Category[]) =>
-  isDaily(i) || isDailyCat(i.cat) ? dailyCat(i.cat).icon : lookupFood(i.name)?.e ?? catOf(cats, i.cat).icon;
+/** アイコンのID(食品・日用品・分類から) */
+export function iconIdOf(name: string, cat = "", kind?: string): string | undefined {
+  if (kind === "daily" || isDailyCat(cat)) return dailyIcon(name) ?? CAT_ICON[cat] ?? "box";
+  const f = lookupFood(name);
+  if (f) return FOOD_ICON[f.k[0]];
+  return dailyIcon(name) ?? CAT_ICON[cat];
+}
+const escH = (s: string) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
+/** 食品・日用品のアイコン(HTML)。アイコンがない自分のカテゴリは、その絵文字 */
+export const emojiOf = (i: Pick<Item, "name" | "cat" | "kind">, cats: Category[], size = 22) => {
+  const id = iconIdOf(i.name, i.cat, i.kind);
+  return id ? iconSvg(id, size) : escH(catOf(cats, i.cat).icon);
+};
+/** 名前だけからアイコン(HTML) */
+export const nameIcon = (name: string, size = 22, cat = "other") => iconSvg(iconIdOf(name, cat) ?? "box", size);
+/** 分類のアイコン(HTML) */
+export const catIcon = (c: Category, size = 18) => (CAT_ICON[c.id] ? iconSvg(CAT_ICON[c.id], size) : escH(c.icon));
+/** 保存場所のアイコン(HTML) */
+export const storeIcon = (s: Store, size = 16) => iconSvg(STORE_ICON[s], size);
+/** 料理のアイコン(HTML)。自分のレシピは選んだ絵文字 */
+export const recipeIcon = (r: { n: string; e: string; custom?: boolean }, size = 30) =>
+  !r.custom && RECIPE_ICON[r.n] ? iconSvg(RECIPE_ICON[r.n], size) : escH(r.e);
 /** 期限を管理するか(日用品の「期限なし」は管理しない) */
 export const hasDeadline = (i: Pick<Item, "type">) => i.type !== "none";
 

@@ -1,16 +1,19 @@
 "use client";
+import Tx from "./Tx";
+import { withIcons } from "@/lib/icons";
+import Ico from "./Ico";
 
 import { useMemo, useState } from "react";
 import SwipeRow from "./SwipeRow";
 import { FOODS } from "@/lib/foods";
-import { catOf, lookupFood, sameThing, SHOP_ORDER, spareCount } from "@/lib/logic";
+import { catIcon, catOf, emojiOf, lookupFood, sameThing, SHOP_ORDER, spareCount } from "@/lib/logic";
 import { DAILY_SUGGEST, dailyCat, guessDailyCat, isDailyCat } from "@/lib/daily";
 import type { Category, Item, Kind, ShoppingItem } from "@/lib/types";
 
 /** 買い物の行のアイコン */
-const iconOf = (name: string, cat: string, cats: Category[]) => {
+const iconOf = (name: string, cat: string, cats: Category[], size = 26) => {
   const d = isDailyCat(cat) ? cat : guessDailyCat(name);
-  return d ? dailyCat(d).icon : lookupFood(name)?.e ?? catOf(cats, cat).icon;
+  return emojiOf({ name, cat: d ?? cat, kind: d ? "daily" : "food" }, cats, size);
 };
 
 const SOURCE_TAG: Record<ShoppingItem["source"], string> = { manual: "", low: "🛒 残りわずか", used: "使い切った", recipe: "🍳" };
@@ -54,12 +57,12 @@ export default function ShopTab({ list, items, cats, mode, onAdd, onToggle, onDe
       <SwipeRow key={r.id} leftLabel="削除" rightLabel="" allowRight={false} onLeft={() => onDelete(r)} onRight={() => {}}>
         <button className={"shop-row" + (r.checked ? " checked" : "")} onClick={() => onToggle(r)}>
           <span className="shop-check">{r.checked ? "✓" : ""}</span>
-          <span className="e">{e}</span>
+          <span className="e"><Ico h={e} /></span>
           <span className="body">
             <span className="nm">{r.name}{r.note && <small className="shop-note">{r.note}</small>}</span>
             {(r.source !== "manual" || sp > 0) && (
               <span className="shop-tags">
-                {SOURCE_TAG[r.source] && <span className={"tag src-" + r.source}>{SOURCE_TAG[r.source]}{r.source === "recipe" && r.source_note ? " " + r.source_note : ""}</span>}
+                {SOURCE_TAG[r.source] && <span className={"tag src-" + r.source}><Tx s={SOURCE_TAG[r.source]} />{r.source === "recipe" && r.source_note ? " " + r.source_note : ""}</span>}
                 {sp > 0 && <span className="tag spare">予備{sp}あり</span>}
               </span>
             )}
@@ -87,14 +90,14 @@ export default function ShopTab({ list, items, cats, mode, onAdd, onToggle, onDe
         {!q && (
           <div className="chips">
             {suggest.map((n) => (
-              <button key={n} className="chip" onClick={() => add(n)}><span className="e">{iconOf(n, items.find((i) => i.name === n)?.cat ?? "other", cats)}</span>{n}</button>
+              <button key={n} className="chip" onClick={() => add(n)}><span className="e"><Ico h={iconOf(n, items.find((i) => i.name === n)?.cat ?? "other", cats, 20)} /></span>{n}</button>
             ))}
           </div>
         )}
       </div>
 
       {!list.length ? (
-        <div className="empty"><span className="e">🛒</span>買うものはまだありません。<br />「そろそろなくなる」を付けた物や、使い切った物も入れられます</div>
+        <div className="empty"><span className="e"><Ico h={withIcons("🛒", 48)} /></span>買うものはまだありません。<br />「そろそろなくなる」を付けた物や、使い切った物も入れられます</div>
       ) : (
         <>
           {SHOP_ORDER.map((c) => {
@@ -103,12 +106,12 @@ export default function ShopTab({ list, items, cats, mode, onAdd, onToggle, onDe
             const cat = catOf(cats, c);
             return (
               <div key={c}>
-                <div className="group-h">{cat.icon} {cat.name}<small>{g.length}</small></div>
+                <div className="group-h"><Ico h={catIcon(cat, 18)} /> {cat.name}<small>{g.length}</small></div>
                 <div className="list">{g.map(row)}</div>
               </div>
             );
           })}
-          {!open.length && <div className="calm" style={{ marginTop: 16 }}>✨ 全部カゴに入れました</div>}
+          {!open.length && <div className="calm" style={{ marginTop: 16 }}><Ico h={withIcons("✨", 18)} /> 全部カゴに入れました</div>}
           {done.length > 0 && (
             <>
               <div className="group-h">✓ カゴに入れた<small>{done.length}</small>

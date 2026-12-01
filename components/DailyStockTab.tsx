@@ -1,9 +1,12 @@
 "use client";
+import Tx from "./Tx";
+import { withIcons } from "@/lib/icons";
 
 import { useState } from "react";
 import SwipeRow from "./SwipeRow";
 import { DAILY_CATS, dailyCat } from "@/lib/daily";
-import { badge, qtyText, status } from "@/lib/logic";
+import { badge, catIcon, emojiOf, qtyText, status } from "@/lib/logic";
+import Ico from "./Ico";
 import type { Item } from "@/lib/types";
 
 const NO_PLACE = "場所未設定";
@@ -21,14 +24,14 @@ export default function DailyStockTab({ items, places, onDetail, onUseOne, onFin
   if (onlyLow) list = list.filter((i) => i.low_at);
   const lowCount = items.filter((i) => i.low_at).length;
 
-  const groups: { key: string; label: string; rows: Item[] }[] = by === "place"
+  const groups: { key: string; label: React.ReactNode; rows: Item[] }[] = by === "place"
     ? [...places, NO_PLACE, ...[...new Set(items.map((i) => i.place).filter((x): x is string => Boolean(x) && !places.includes(x!)))]]
-        .map((pl) => ({ key: pl, label: "📍 " + pl, rows: list.filter((i) => (i.place || NO_PLACE) === pl) }))
-    : DAILY_CATS.map((c) => ({ key: c.id, label: `${c.icon} ${c.name}`, rows: list.filter((i) => (DAILY_CATS.some((x) => x.id === i.cat) ? i.cat : "d_other") === c.id) }));
+        .map((pl) => ({ key: pl, label: <><Ico h={withIcons("📍", 18)} /> {pl}</>, rows: list.filter((i) => (i.place || NO_PLACE) === pl) }))
+    : DAILY_CATS.map((c) => ({ key: c.id, label: <><Ico h={catIcon(c, 18)} /> {c.name}</>, rows: list.filter((i) => (DAILY_CATS.some((x) => x.id === i.cat) ? i.cat : "d_other") === c.id) }));
 
   return (
     <div className="tab on">
-      <input className="stock-search" style={{ width: "100%" }} placeholder="🔍 日用品を検索" value={q} onChange={(e) => setQ(e.target.value)} />
+      <input className="stock-search" style={{ width: "100%" }} placeholder="日用品を検索" value={q} onChange={(e) => setQ(e.target.value)} />
       <div className="row" style={{ marginTop: 10, gap: 8 }}>
         <div className="seg" style={{ marginLeft: 0 }}>
           <button className={by === "place" ? "on" : ""} onClick={() => setBy("place")}>場所ごと</button>
@@ -36,7 +39,7 @@ export default function DailyStockTab({ items, places, onDetail, onUseOne, onFin
         </div>
         {lowCount > 0 && (
           <button className={"chip" + (onlyLow ? " on" : "")} style={{ marginLeft: "auto" }} onClick={() => setOnlyLow(!onlyLow)}>
-            🛒 残りわずか {lowCount}
+            <Ico h={withIcons("🛒", 18)} /> 残りわずか {lowCount}
           </button>
         )}
       </div>
@@ -56,11 +59,11 @@ export default function DailyStockTab({ items, places, onDetail, onUseOne, onFin
                   <SwipeRow key={i.id} rightLabel="−1" leftLabel="✓ 使い切った" allowRight={i.qty > 1}
                     onRight={() => onUseOne(i)} onLeft={() => onFinish(i)}>
                     <button className="item" onClick={() => onDetail(i)}>
-                      <span className="e">{dailyCat(i.cat).icon}</span>
+                      <span className="e"><Ico h={emojiOf(i, [], 30)} /></span>
                       <span className="body">
-                        <span className="nm"><span>{i.name}</span>{i.low_at && <span className="tag low">🛒</span>}</span>
+                        <span className="nm"><span>{i.name}</span>{i.low_at && <span className="tag low"><Ico h={withIcons("🛒", 18)} /></span>}</span>
                         <span className="meta" style={{ display: "block" }}>
-                          {by === "cat" && i.place ? `📍${i.place} · ` : ""}{qtyText(i)}{i.memo ? " · " + i.memo : ""}
+                          <Tx s={by === "cat" && i.place ? `📍${i.place} · ` : ""} size={14} />{qtyText(i)}{i.memo ? " · " + i.memo : ""}
                         </span>
                       </span>
                       {exp && <span className={"badge " + status(i)}><b>{b}</b><small>{s}</small></span>}
@@ -73,7 +76,7 @@ export default function DailyStockTab({ items, places, onDetail, onUseOne, onFin
         );
       })}
       <div style={{ textAlign: "center", marginTop: 24 }}>
-        <button className="chip" onClick={onEditPlaces}>📍 置き場所を編集</button>
+        <button className="chip" onClick={onEditPlaces}><Ico h={withIcons("📍", 18)} /> 置き場所を編集</button>
       </div>
     </div>
   );

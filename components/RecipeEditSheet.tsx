@@ -1,4 +1,5 @@
 "use client";
+import Tx from "./Tx";
 
 import { useEffect, useState } from "react";
 import Sheet from "./Sheet";
@@ -53,7 +54,7 @@ export default function RecipeEditSheet({ open, editing, items, onClose, onSave,
 
   return (
     <Sheet open={open} onClose={onClose}>
-      <div className="nm" style={{ fontSize: 18, fontWeight: 900 }}>{editing ? "✏️ レシピを編集" : "🏠 わが家のレシピを追加"}</div>
+      <div className="nm" style={{ fontSize: 18, fontWeight: 900 }}><Tx s={editing ? "✏️ レシピを編集" : "🏠 わが家のレシピを追加"} /></div>
       {err && <div className="err" style={{ marginTop: 10 }}>{err}</div>}
 
       <div className="h2">料理名</div>

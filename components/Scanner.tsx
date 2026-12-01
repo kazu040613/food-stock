@@ -1,4 +1,6 @@
 "use client";
+import Ico from "./Ico";
+import { withIcons } from "@/lib/icons";
 
 import { useEffect, useRef, useState } from "react";
 import { BrowserMultiFormatReader, type IScannerControls } from "@zxing/browser";
@@ -71,7 +73,7 @@ export default function Scanner({ onResult, onClose }: { onResult: (code: string
     <div className="scanner">
       <video ref={videoRef} playsInline muted autoPlay />
       <div className="frame" />
-      <div className="top">📷 バーコードを枠に合わせてください<button onClick={onClose}>閉じる</button></div>
+      <div className="top"><Ico h={withIcons("📷", 18)} /> バーコードを枠に合わせてください<button onClick={onClose}>閉じる</button></div>
       {msg && <div className="msg">{msg}</div>}
       <div className="bottom">
         <p>うまく読めないときは、少し離して明るい場所で</p>

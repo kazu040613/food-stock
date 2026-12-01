@@ -417,3 +417,10 @@
 .mode-switch button{flex:1;padding:9px 0;border-radius:11px;font-size:14px;font-weight:700;color:var(--sub)}
 .mode-switch button.on{background:#fff;color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.1)}
 .chip.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+
+/* オリジナルアイコン */
+.ico-w{display:inline-flex;align-items:center;justify-content:center;line-height:0;vertical-align:-0.2em}
+.ico{display:block;flex:none}
+.toast .ico{display:inline-block;vertical-align:-6px;margin-right:2px}
+.tx .ico{display:inline-block;vertical-align:-4px;margin-right:2px}
+.tabbar .i .ico{width:28px;height:28px}
