@@ -22,6 +22,7 @@ const TYPE_HINT: Record<ItemType, string> = {
   shomi: "おいしく食べられる目安。過ぎてもすぐ食べられなくなるわけではありません。",
   shohi: "安全に食べられる期限。過ぎたら食べないようにしましょう。",
   bought: "期限表示がないものは、購入日から使い切り目安を計算します。",
+  none: "",
 };
 const BOUGHT_DATES: [number, string][] = [[0, "今日"], [-1, "昨日"], [-2, "2日前"], [-3, "3日前"]];
 const EXP_DATES: [number, string][] = [[3, "3日後"], [7, "1週間"], [14, "2週間"], [30, "1ヶ月"], [90, "3ヶ月"], [180, "半年"], [365, "1年"]];
@@ -256,7 +257,7 @@ export default function AddTab(p: Props) {
                 {(["shomi", "shohi", "bought"] as ItemType[]).map((t) => (
                   <button key={t} className={f.type === t ? "on" : ""}
                     onClick={() => set({ type: t, ...(editing ? {} : { date: addDays(t === "bought" ? 0 : 7) }) })}>
-                    {{ shomi: "賞味", shohi: "消費", bought: "購入日" }[t]}
+                    {({ shomi: "賞味", shohi: "消費", bought: "購入日", none: "" } as Record<ItemType, string>)[t]}
                   </button>
                 ))}
               </div>

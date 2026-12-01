@@ -15,6 +15,10 @@ import Scanner from "./Scanner";
 import CookSheet, { type CookChange } from "./CookSheet";
 import CheckMode, { type CheckAction } from "./CheckMode";
 import RecipeEditSheet, { type RecipeDraft } from "./RecipeEditSheet";
+import DailyAddTab from "./DailyAddTab";
+import DailyStockTab from "./DailyStockTab";
+import DailySheet from "./DailySheet";
+import type { Kind } from "@/lib/types";
 
 type Tab = "add" | "stock" | "shop" | "recipe";
 type Step = { kind: "insert"; id: string } | { kind: "delete"; item: Item } | { kind: "update"; before: Item };
@@ -37,6 +41,13 @@ export default function Main({ session, householdId, onLeft }: {
   const [loading, setLoading] = useState(true);
   const [loadErr, setLoadErr] = useState("");
   const [tab, setTab] = useState<Tab>("add");
+  const [mode, setModeState] = useState<Kind>("food");
+  useEffect(() => { try { if (localStorage.getItem("food-stock-mode") === "daily") setModeState("daily"); } catch {} }, []);
+  const setMode = (m: Kind) => {
+    setModeState(m); setEditing(null); setDetail(null);
+    if (m === "daily" && tab === "recipe") setTab("add");
+    try { localStorage.setItem("food-stock-mode", m); } catch {}
+  };
   const [stockPlace, setStockPlace] = useState<string>("all");
   const [detail, setDetail] = useState<Item | null>(null);
   const [editing, setEditing] = useState<Item | null>(null);
@@ -59,7 +70,7 @@ export default function Main({ session, householdId, onLeft }: {
   /* ---------- 読み込み ---------- */
   const loadAll = useCallback(async () => {
     const [h, m, it, bc, rc, sh] = await Promise.all([
-      supabase.from("households").select("id,name,invite_code,categories,check_intervals,check_log,created_at").eq("id", householdId).single(),
+      supabase.from("households").select("id,name,invite_code,categories,check_intervals,check_log,places,created_at").eq("id", householdId).single(),
       supabase.from("household_members").select("user_id,display_name,role").eq("household_id", householdId),
       supabase.from("items").select("*").eq("household_id", householdId),
       supabase.from("barcodes").select("*").eq("household_id", householdId),
@@ -151,7 +162,7 @@ export default function Main({ session, householdId, onLeft }: {
         ? `${emoji} ${esc(draft.name)} を登録しました<br>❄️ 冷凍${rows[0].qty}${esc(draft.unit)}・${SI[rows[1].store]} ${S[rows[1].store]}${rows[1].qty}${esc(draft.unit)}`
         : `${emoji} ${esc(draft.name)} を登録しました${draft.frozen_at ? "(冷凍)" : ""}`;
       // 買い足したので、同じ食品の「そろそろなくなる」の印を外す
-      const lows = sameStock(items, draft.name).filter((x) => x.low_at);
+      const lows = sameStock(items.filter((x) => (x.kind ?? "food") === (draft.kind ?? "food")), draft.name).filter((x) => x.low_at);
       if (lows.length) {
         setItems((xs) => xs.map((x) => (lows.some((l) => l.id === x.id) ? { ...x, low_at: null } : x)));
         await supabase.from("items").update({ low_at: null }).in("id", lows.map((l) => l.id));
@@ -163,7 +174,7 @@ export default function Main({ session, householdId, onLeft }: {
     if (draft.code) {
       const base = drafts.find((d) => !d.frozen_at) ?? draft;
       const bc: Barcode = { household_id: householdId, code: draft.code, name: draft.name, cat: draft.cat,
-        store: base.store, type: draft.type, unit: draft.unit, est: draft.est };
+        store: base.store, type: draft.type, unit: draft.unit, est: draft.est, kind: draft.kind ?? "food", place: draft.place ?? null };
       setBarcodes((xs) => [...xs.filter((x) => x.code !== bc.code), bc]);
       await supabase.from("barcodes").upsert(bc);
     }
@@ -384,6 +395,16 @@ export default function Main({ session, householdId, onLeft }: {
     showToast(`${esc(r.name)} を削除しました`);
   };
 
+  /* ---------- 日用品の置き場所 ---------- */
+  const addPlace = async (name: string) => {
+    if (!household) return;
+    const places = [...(household.places ?? []), name];
+    setHousehold({ ...household, places });
+    fail((await supabase.from("households").update({ places }).eq("id", household.id)).error);
+  };
+  const placeItem = (it: Item, place: string) =>
+    patchItem(it, { place: place || null }, place ? `${esc(it.name)} を 📍${esc(place)} にしました` : undefined);
+
   const startEdit = (it: Item) => { setDetail(null); setEditing(it); setTab("add"); window.scrollTo({ top: 0 }); };
   const goTab = (t: Tab, place?: string) => { if (place) setStockPlace(place); setTab(t); window.scrollTo({ top: 0 }); };
 
@@ -399,7 +420,11 @@ export default function Main({ session, householdId, onLeft }: {
     );
   }
   const cats = household.categories;
-  const urgent = items.filter(isUrgent);
+  const foods = items.filter((i) => i.kind !== "daily");
+  const daily = items.filter((i) => i.kind === "daily");
+  const places = household.places ?? [];
+  const urgent = mode === "daily" ? daily.filter((i) => i.type !== "none" && isUrgent(i)) : foods.filter(isUrgent);
+  const isDailyDetail = detail?.kind === "daily";
 
   return (
     <>
@@ -410,29 +435,43 @@ export default function Main({ session, householdId, onLeft }: {
           <span className="date">{md(addDays(0))}</span>
           <button className="head-btn" onClick={() => setSettings(true)} aria-label="設定">⚙️</button>
         </header>
+        <div className="mode-switch">
+          <button className={mode === "food" ? "on" : ""} onClick={() => setMode("food")}>🍳 食品</button>
+          <button className={mode === "daily" ? "on" : ""} onClick={() => setMode("daily")}>🧻 日用品</button>
+        </div>
 
-        {tab === "add" && (
+        {mode === "daily" && tab === "add" && (
+          <DailyAddTab items={daily} barcodes={barcodes} places={places}
+            editing={editing} setEditing={setEditing} scan={scan}
+            onScan={() => setScanning(true)} onSave={saveItem} onDelete={(it) => removeItem(it, "削除しました")}
+            onDetail={setDetail} onAddTo={addToExisting} onAddPlace={addPlace} toast={showToast} />
+        )}
+        {mode === "daily" && tab === "stock" && (
+          <DailyStockTab items={daily} places={places} onDetail={setDetail}
+            onUseOne={consumeOne} onFinish={(it) => removeItem(it, "使い切りました 🎉")} onEditPlaces={() => setSettings(true)} />
+        )}
+        {mode === "food" && tab === "add" && (
           <AddTab
-            cats={cats} items={items} barcodes={barcodes} recent={recent} recipes={recipes}
+            cats={cats} items={foods} barcodes={barcodes} recent={recent} recipes={recipes}
             editing={editing} setEditing={setEditing} scan={scan}
             onScan={() => setScanning(true)} onSave={saveItem}
             onDelete={(it) => removeItem(it, "削除しました")}
             onDetail={setDetail} onGo={goTab} toast={showToast}
-            due={dueStores(household, items)} onCheck={(p) => setChecking({ place: p })} onAddTo={addToExisting}
+            due={dueStores(household, foods)} onCheck={(p) => setChecking({ place: p })} onAddTo={addToExisting}
           />
         )}
-        {tab === "stock" && (
-          <StockTab cats={cats} items={items} place={stockPlace} setPlace={setStockPlace}
+        {mode === "food" && tab === "stock" && (
+          <StockTab cats={cats} items={foods} place={stockPlace} setPlace={setStockPlace}
             onCheck={() => setChecking({ place: null })}
             onDetail={setDetail} onEditCats={() => setSettings(true)}
             onUseOne={consumeOne} onFinish={(it) => removeItem(it, "使い切りました 🎉")} />
         )}
         {tab === "shop" && (
-          <ShopTab list={shopping} items={items} cats={cats}
+          <ShopTab list={shopping} items={items} cats={cats} mode={mode}
             onAdd={(n, note) => addShopping(n, { note })} onToggle={toggleShop} onDelete={deleteShop} onClearChecked={clearChecked} />
         )}
-        {tab === "recipe" && (
-          <RecipeTab items={items} recipes={recipes} onCook={setCooking}
+        {mode === "food" && tab === "recipe" && (
+          <RecipeTab items={foods} recipes={recipes} onCook={setCooking}
             onShop={(name, recipe) => addShopping(name, { source: "recipe", source_note: recipe })}
             onAdd={() => setRecipeEdit({ open: true, r: null })} onEdit={(r) => setRecipeEdit({ open: true, r })} />
         )}
@@ -446,23 +485,28 @@ export default function Main({ session, householdId, onLeft }: {
         <button className={tab === "shop" ? "on" : ""} onClick={() => goTab("shop")}>
           <span className="i">🛒</span>買い物{shopping.filter((r) => !r.checked).length > 0 && <span className="b">{shopping.filter((r) => !r.checked).length}</span>}
         </button>
-        <button className={tab === "recipe" ? "on" : ""} onClick={() => goTab("recipe")}><span className="i">🍳</span>レシピ</button>
+        {mode === "food" && <button className={tab === "recipe" ? "on" : ""} onClick={() => goTab("recipe")}><span className="i">🍳</span>レシピ</button>}
       </nav>
 
+      <DailySheet item={isDailyDetail ? detail : null} places={places} onClose={() => setDetail(null)}
+        onQty={(it, n) => (n <= 0 ? removeItem(it, "使い切りました 🎉") : patchItem(it, { qty: n }))}
+        onDone={(it) => removeItem(it, "使い切りました 🎉")} onLow={toggleLow} onPlace={placeItem} onAddPlace={addPlace}
+        onEdit={startEdit} onDelete={(it) => removeItem(it, "削除しました")} />
+
       <DetailSheet
-        item={detail} cats={cats} onClose={() => setDetail(null)}
+        item={isDailyDetail ? null : detail} cats={cats} onClose={() => setDetail(null)}
         onQty={(it, n) => (n <= 0 ? removeItem(it, "使い切りました 🎉") : patchItem(it, { qty: n }))}
         onOpen={openItem} onDone={(it) => removeItem(it, "使い切りました 🎉")}
         onFreeze={freezeItem} onThaw={thawItem} onHalf={(it) => consume(it, 0.5)} onLow={toggleLow}
         onEdit={startEdit} onDelete={(it) => removeItem(it, "削除しました")}
       />
 
-      <CookSheet recipe={cooking} items={items} cats={cats} onClose={() => setCooking(null)} onApply={applyCook} />
-      <RecipeEditSheet open={recipeEdit.open} editing={recipeEdit.r} items={items}
+      <CookSheet recipe={cooking} items={foods} cats={cats} onClose={() => setCooking(null)} onApply={applyCook} />
+      <RecipeEditSheet open={recipeEdit.open} editing={recipeEdit.r} items={foods}
         onClose={() => setRecipeEdit({ open: false, r: null })} onSave={saveRecipe} onDelete={deleteRecipe} />
 
       {checking && (
-        <CheckMode household={household} items={items} cats={cats} initialPlace={checking.place}
+        <CheckMode household={household} items={foods} cats={cats} initialPlace={checking.place}
           onClose={() => setChecking(null)} onAction={checkAction} onUndo={checkUndo} onFinish={checkFinish} />
       )}
 
@@ -477,7 +521,12 @@ export default function Main({ session, householdId, onLeft }: {
       {scanning && (
         <Scanner
           onClose={() => setScanning(false)}
-          onResult={(code) => { setScanning(false); setTab("add"); setScan({ code, nonce: Date.now() }); }}
+          onResult={(code) => {
+            setScanning(false); setTab("add");
+            const bc = barcodes.find((b) => b.code === code);
+            if (bc) setMode(bc.kind === "daily" ? "daily" : "food");
+            setScan({ code, nonce: Date.now() });
+          }}
         />
       )}
 

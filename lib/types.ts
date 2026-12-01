@@ -1,5 +1,6 @@
 export type Store = "fridge" | "vege" | "freezer" | "room";
-export type ItemType = "shomi" | "shohi" | "bought";
+export type ItemType = "shomi" | "shohi" | "bought" | "none"; // none = 期限なし(日用品)
+export type Kind = "food" | "daily";
 export type Status = "expired" | "soon" | "week" | "ok";
 
 export type Category = { id: string; name: string; icon: string };
@@ -11,6 +12,7 @@ export type Household = {
   categories: Category[];
   check_intervals: Record<Store, number>;      // 場所別の確認の間隔(日)
   check_log: Partial<Record<Store, string>>;   // 場所別の最後に確認した日
+  places?: string[];                           // 日用品の置き場所
   created_at: string;
 };
 
@@ -36,6 +38,8 @@ export type Item = {
   thawed_at: string | null;   // 解凍した日
   checked_at?: string | null; // ストック確認で最後に確認した日
   low_at?: string | null;     // 「そろそろなくなる」の印を付けた日
+  kind?: Kind;                // 食品か日用品か(なければ食品)
+  place?: string | null;      // 日用品の置き場所
   created_at: string;
 };
 
@@ -48,6 +52,8 @@ export type Barcode = {
   type: ItemType;
   unit: string;
   est: number | null;
+  kind?: Kind;
+  place?: string | null;
 };
 
 export type ItemDraft = Omit<Item, "id" | "household_id" | "created_at">;

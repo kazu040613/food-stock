@@ -1,0 +1,279 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { DAILY_CATS, DAILY_SUGGEST, DAILY_UNITS, dailyCat, dailyUnitOf, guessDailyCat } from "@/lib/daily";
+import { addDays, esc, md, qtyText, sameStock } from "@/lib/logic";
+import type { Barcode, Item, ItemDraft } from "@/lib/types";
+import type { ScanResult } from "./AddTab";
+import PlacePicker from "./PlacePicker";
+
+type Props = {
+  items: Item[]; barcodes: Barcode[]; places: string[];
+  editing: Item | null; setEditing: (i: Item | null) => void; scan: ScanResult | null;
+  onScan: () => void; onSave: (d: ItemDraft[], editingId?: string) => void; onDelete: (i: Item) => void;
+  onDetail: (i: Item) => void; onAddTo: (it: Item, n: number) => void; onAddPlace: (name: string) => void;
+  toast: (html: string) => void;
+};
+
+const EXP_DATES: [number, string][] = [[30, "1ヶ月"], [90, "3ヶ月"], [180, "半年"], [365, "1年"], [730, "2年"]];
+
+const empty = () => ({
+  name: "", cat: "d_other", place: "" as string, qty: 1, unit: "個", memo: "", code: "",
+  hasExp: false, date: addDays(365),
+});
+
+export default function DailyAddTab(p: Props) {
+  const { items, barcodes } = p;
+  const [f, setF] = useState(empty);
+  const [picked, setPicked] = useState(false);
+  const [showCode, setShowCode] = useState(false);
+  const nameRef = useRef<HTMLInputElement>(null);
+  const draftRef = useRef<HTMLDivElement>(null);
+  const editing = p.editing;
+  const set = (patch: Partial<typeof f>) => setF((x) => ({ ...x, ...patch }));
+
+  const reset = () => { setF(empty()); setPicked(false); setShowCode(false); p.setEditing(null); };
+  const scrollToDraft = () => setTimeout(() => draftRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+
+  /** 名前を決めたら、分類・単位・置き場所を前回の内容や名前から入れる */
+  const pick = (name: string, preset?: Partial<Barcode>) => {
+    const last = items.filter((i) => i.name === name).at(-1);
+    const known = preset ?? barcodes.find((b) => b.kind === "daily" && b.name === name);
+    setF((x) => ({
+      ...x, name,
+      cat: known?.cat ?? last?.cat ?? guessDailyCat(name) ?? "d_other",
+      unit: known?.unit ?? last?.unit ?? dailyUnitOf(name) ?? "個",
+      place: known?.place ?? last?.place ?? x.place ?? "",
+    }));
+    setPicked(true);
+    scrollToDraft();
+  };
+
+  // 編集開始
+  useEffect(() => {
+    if (!editing) return;
+    setF({ name: editing.name, cat: editing.cat, place: editing.place ?? "", qty: editing.qty, unit: editing.unit,
+      memo: editing.memo, code: editing.code ?? "", hasExp: editing.type !== "none", date: editing.type !== "none" ? editing.date : addDays(365) });
+    setPicked(true); setShowCode(Boolean(editing.code));
+    scrollToDraft();
+  }, [editing]);
+
+  // バーコードを読み取ったとき
+  useEffect(() => {
+    if (!p.scan) return;
+    const known = barcodes.find((b) => b.code === p.scan!.code);
+    p.setEditing(null);
+    setF(empty());
+    if (known) {
+      pick(known.name, known);
+      p.toast(`${esc(dailyCat(known.cat).icon)} ${esc(known.name)}<br>数を確認して登録してね`);
+    } else {
+      setPicked(false);
+      p.toast("初めての商品です<br>名前を入れると次から自動で出ます");
+      setTimeout(() => nameRef.current?.focus(), 100);
+    }
+    setF((x) => ({ ...x, code: p.scan!.code }));
+    setShowCode(true);
+  }, [p.scan]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const save = () => {
+    const name = f.name.trim();
+    if (!name) { nameRef.current?.focus(); return; }
+    const draft: ItemDraft = {
+      name, cat: f.cat, store: "room", type: f.hasExp ? "shomi" : "none", date: f.hasExp ? f.date || addDays(365) : addDays(0),
+      est: null, qty: Math.max(1, Number(f.qty) || 1), unit: f.unit.trim() || "個", memo: f.memo.trim(),
+      opened: false, opened_at: null, code: f.code.trim() || null,
+      frozen_at: null, frozen_days: null, thawed_at: null, kind: "daily", place: f.place || null,
+    };
+    if (editing) p.onSave([draft], editing.id); else p.onSave([draft]);
+    reset();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  /* ----- 候補 ----- */
+  const known = useMemo(
+    () => [...new Set([...items.map((i) => i.name), ...barcodes.filter((b) => b.kind === "daily").map((b) => b.name), ...DAILY_SUGGEST.map(([n]) => n)])],
+    [items, barcodes],
+  );
+  const q = f.name.trim();
+  const cands = !picked && q ? known.filter((n) => n.includes(q) || q.includes(n)).slice(0, 5) : [];
+  const suggest = useMemo(() => {
+    const freq: Record<string, number> = {};
+    items.forEach((i) => { freq[i.name] = (freq[i.name] || 0) + 1; });
+    return [...new Set([...Object.keys(freq).sort((a, b) => freq[b] - freq[a]), ...DAILY_SUGGEST.map(([n]) => n)])].slice(0, 12);
+  }, [items]);
+  const iconOf = (n: string) => dailyCat(items.find((i) => i.name === n)?.cat ?? guessDailyCat(n) ?? "d_other").icon;
+
+  const cat = dailyCat(f.cat);
+  const dups = picked ? sameStock(items, f.name, editing?.id) : [];
+  const lows = items.filter((i) => i.low_at);
+  const soon = items.filter((i) => i.type !== "none" && i.date <= addDays(30)).sort((a, b) => a.date.localeCompare(b.date));
+
+  return (
+    <div className="tab on">
+      <div className="scan">
+        <button className="scan-btn" onClick={p.onScan}>
+          <span className="ic">📷</span>
+          <span><b>バーコードで登録</b><small>カメラをかざすだけ</small></span>
+        </button>
+        <button className="key-btn" onClick={() => setShowCode((s) => !s)}><span>⌨️</span>番号</button>
+      </div>
+      {showCode && (
+        <div className="code-row show">
+          <input inputMode="numeric" placeholder="JANコード(13桁)" value={f.code}
+            onChange={(e) => set({ code: e.target.value.replace(/\D/g, "") })} />
+          <button onClick={() => {
+            const k = barcodes.find((b) => b.code === f.code);
+            if (k) pick(k.name, k); else { p.toast("初めての商品です<br>名前を入れてください"); nameRef.current?.focus(); }
+          }}>反映</button>
+        </div>
+      )}
+
+      <div className={"search-box" + (q ? " has" : "")}>
+        <span className="lead">🔍</span>
+        <input ref={nameRef} placeholder="日用品の名前(例:トイレットペーパー)" autoComplete="off" value={f.name}
+          onChange={(e) => { set({ name: e.target.value }); if (!editing) setPicked(false); }}
+          onKeyDown={(e) => { if (e.key === "Enter" && q) pick(q); }} />
+        <button className="clear" onClick={reset} aria-label="クリア">✕</button>
+      </div>
+
+      {cands.length > 0 || (!picked && q) ? (
+        <div className="candidates show">
+          {cands.map((n) => (
+            <button key={n} className="cand" onClick={() => pick(n)}><span className="e">{iconOf(n)}</span>{n}</button>
+          ))}
+          {!cands.includes(q) && <button className="cand" onClick={() => pick(q)}><span className="e">➕</span>「{q}」で登録</button>}
+        </div>
+      ) : null}
+      {!q && !picked && (
+        <div className="chips">
+          {suggest.map((n) => (
+            <button key={n} className="chip" onClick={() => pick(n)}><span className="e">{iconOf(n)}</span>{n}</button>
+          ))}
+        </div>
+      )}
+
+      {picked && (
+        <div ref={draftRef} className={"draft card show" + (editing ? " editing" : "")}>
+          {editing && <div className="edit-bar">✏️ 編集中 <button onClick={reset}>やめる</button></div>}
+          <div className="draft-head">
+            <div className="big-emoji">{cat.icon}</div>
+            <div><div className="nm">{f.name}</div></div>
+          </div>
+
+          {!editing && dups.length > 0 && (
+            <div className="dup-box">
+              <b>⚠ すでにストックにあります</b>
+              {dups.map((d) => (
+                <div key={d.id} className="dup-row">
+                  <span>{dailyCat(d.cat).icon} {d.name}<small>{d.place ? `📍${d.place}・` : ""}{qtyText(d)}{d.low_at ? "・🛒残りわずか" : ""}</small></span>
+                  <button onClick={() => { p.onAddTo(d, Math.max(1, Number(f.qty) || 1)); reset(); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
+                    これに＋{Math.max(1, Number(f.qty) || 1)}
+                  </button>
+                </div>
+              ))}
+              <small className="dup-note">別の物として登録するときは、そのまま下の「登録する」を押してください</small>
+            </div>
+          )}
+
+          <div className="block">
+            <div className="block-h"><b>種類</b></div>
+            <div className="chips" style={{ marginTop: 6 }}>
+              {DAILY_CATS.map((c) => (
+                <button key={c.id} className={"chip" + (f.cat === c.id ? " on" : "")} onClick={() => set({ cat: c.id })}>
+                  <span className="e">{c.icon}</span>{c.name}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="block">
+            <div className="block-h"><b>📍 置き場所</b></div>
+            <PlacePicker places={p.places} value={f.place} onChange={(v) => set({ place: v })} onAdd={p.onAddPlace} />
+          </div>
+
+          <div className="block row">
+            <div className="stepper">
+              <button onClick={() => set({ qty: Math.max(1, f.qty - 1) })}>−</button>
+              <input type="number" min={1} value={f.qty} onChange={(e) => set({ qty: Number(e.target.value) })} />
+              <span className="unit">{f.unit || "個"}</span>
+              <button onClick={() => set({ qty: f.qty + 1 })}>＋</button>
+            </div>
+            <label className="pill-select" style={{ marginLeft: "auto" }}>
+              <span>単位:{f.unit}</span>
+              <select value={DAILY_UNITS.includes(f.unit) ? f.unit : ""} onChange={(e) => set({ unit: e.target.value })}>
+                {!DAILY_UNITS.includes(f.unit) && <option value="">{f.unit}</option>}
+                {DAILY_UNITS.map((u) => <option key={u} value={u}>{u}</option>)}
+              </select>
+            </label>
+          </div>
+          {f.qty > 1 && <div className="hint">使っているもの1{f.unit}＋予備{f.qty - 1}{f.unit}として表示します</div>}
+
+          <div className="block">
+            <label className="toggle" style={{ marginLeft: 0 }}>
+              <input type="checkbox" checked={f.hasExp} onChange={(e) => set({ hasExp: e.target.checked })} />
+              <span className="sw" />期限がある(薬・電池・防災用品など)
+            </label>
+            {f.hasExp && (
+              <>
+                <div className="dates" style={{ marginTop: 8 }}>
+                  {EXP_DATES.map(([n, l]) => {
+                    const v = addDays(n);
+                    return (
+                      <button key={n} className={"dchip" + (v === f.date ? " on" : "")} onClick={() => set({ date: v })}>
+                        {l}<small>{md(v)}</small>
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="date-result"><span>期限</span>
+                  <input type="date" value={f.date} onChange={(e) => set({ date: e.target.value })} /></div>
+              </>
+            )}
+          </div>
+
+          <div className="fields" style={{ marginTop: 10 }}>
+            <div className="f" style={{ gridColumn: "1 / -1" }}><label>メモ</label>
+              <input value={f.memo} placeholder="香りの種類、買うお店など" onChange={(e) => set({ memo: e.target.value })} /></div>
+          </div>
+
+          <button className="save" onClick={save}>{editing ? "保存する" : "登録する"}</button>
+          {editing && <button className="del" onClick={() => { p.onDelete(editing); reset(); }}>この日用品を削除</button>}
+        </div>
+      )}
+
+      {!picked && (lows.length > 0 || soon.length > 0) && (
+        <div className="card" style={{ marginTop: 14 }}>
+          {lows.length > 0 && (
+            <>
+              <div className="h2" style={{ marginTop: 0 }}>🛒 そろそろなくなる</div>
+              <div className="list">
+                {lows.map((i) => (
+                  <button key={i.id} className="item" onClick={() => p.onDetail(i)}>
+                    <span className="e">{dailyCat(i.cat).icon}</span>
+                    <span className="body"><span className="nm"><span>{i.name}</span></span>
+                      <span className="meta" style={{ display: "block" }}>{i.place ? `📍${i.place} · ` : ""}{qtyText(i)}</span></span>
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+          {soon.length > 0 && (
+            <>
+              <div className="h2">⏰ 期限が1ヶ月以内</div>
+              <div className="list">
+                {soon.map((i) => (
+                  <button key={i.id} className="item" onClick={() => p.onDetail(i)}>
+                    <span className="e">{dailyCat(i.cat).icon}</span>
+                    <span className="body"><span className="nm"><span>{i.name}</span></span>
+                      <span className="meta" style={{ display: "block" }}>期限 {md(i.date)}{i.place ? ` · 📍${i.place}` : ""}</span></span>
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -4,12 +4,19 @@ import { useMemo, useState } from "react";
 import SwipeRow from "./SwipeRow";
 import { FOODS } from "@/lib/foods";
 import { catOf, lookupFood, sameThing, SHOP_ORDER, spareCount } from "@/lib/logic";
-import type { Category, Item, ShoppingItem } from "@/lib/types";
+import { DAILY_SUGGEST, dailyCat, guessDailyCat, isDailyCat } from "@/lib/daily";
+import type { Category, Item, Kind, ShoppingItem } from "@/lib/types";
+
+/** 買い物の行のアイコン */
+const iconOf = (name: string, cat: string, cats: Category[]) => {
+  const d = isDailyCat(cat) ? cat : guessDailyCat(name);
+  return d ? dailyCat(d).icon : lookupFood(name)?.e ?? catOf(cats, cat).icon;
+};
 
 const SOURCE_TAG: Record<ShoppingItem["source"], string> = { manual: "", low: "🛒 残りわずか", used: "使い切った", recipe: "🍳" };
 
-export default function ShopTab({ list, items, cats, onAdd, onToggle, onDelete, onClearChecked }: {
-  list: ShoppingItem[]; items: Item[]; cats: Category[];
+export default function ShopTab({ list, items, cats, mode, onAdd, onToggle, onDelete, onClearChecked }: {
+  list: ShoppingItem[]; items: Item[]; cats: Category[]; mode: Kind;
   onAdd: (name: string, note: string) => void;
   onToggle: (row: ShoppingItem) => void;
   onDelete: (row: ShoppingItem) => void;
@@ -29,19 +36,20 @@ export default function ShopTab({ list, items, cats, onAdd, onToggle, onDelete, 
 
   // 候補:ストックに登録したことがある物+定番(リストにある物は除く)
   const suggest = useMemo(() => {
-    const base = ["牛乳", "卵", "食パン", "納豆", "豆腐", "キャベツ", "玉ねぎ", "にんじん", "鶏肉", "豚肉", "バナナ", "もやし"];
+    const base = mode === "daily" ? DAILY_SUGGEST.map(([n]) => n)
+      : ["牛乳", "卵", "食パン", "納豆", "豆腐", "キャベツ", "玉ねぎ", "にんじん", "鶏肉", "豚肉", "バナナ", "もやし"];
     const names: string[] = [];
-    [...items.map((i) => i.name), ...base].forEach((n) => { if (!names.some((m) => sameThing(m, n))) names.push(n); });
+    [...items.filter((i) => (i.kind ?? "food") === mode).map((i) => i.name), ...base].forEach((n) => { if (!names.some((m) => sameThing(m, n))) names.push(n); });
     return names.filter((n) => !list.some((r) => !r.checked && sameThing(r.name, n))).slice(0, 12);
-  }, [items, list]);
+  }, [items, list, mode]);
 
   const q = name.trim();
-  const cands = q ? [...new Set([...items.map((i) => i.name), ...FOODS.map((f) => f.k[0])])].filter((n) => n.includes(q) && n !== q).slice(0, 4) : [];
+  const cands = q ? [...new Set([...items.map((i) => i.name), ...FOODS.map((f) => f.k[0]), ...DAILY_SUGGEST.map(([n]) => n)])].filter((n) => n.includes(q) && n !== q).slice(0, 4) : [];
 
   const row = (r: ShoppingItem) => {
     const linked = r.item_id ? items.find((i) => i.id === r.item_id) : undefined;
     const sp = linked ? spareCount(linked) : 0;
-    const e = lookupFood(r.name)?.e ?? catOf(cats, r.cat).icon;
+    const e = iconOf(r.name, r.cat, cats);
     return (
       <SwipeRow key={r.id} leftLabel="削除" rightLabel="" allowRight={false} onLeft={() => onDelete(r)} onRight={() => {}}>
         <button className={"shop-row" + (r.checked ? " checked" : "")} onClick={() => onToggle(r)}>
@@ -79,7 +87,7 @@ export default function ShopTab({ list, items, cats, onAdd, onToggle, onDelete, 
         {!q && (
           <div className="chips">
             {suggest.map((n) => (
-              <button key={n} className="chip" onClick={() => add(n)}><span className="e">{lookupFood(n)?.e ?? "📦"}</span>{n}</button>
+              <button key={n} className="chip" onClick={() => add(n)}><span className="e">{iconOf(n, items.find((i) => i.name === n)?.cat ?? "other", cats)}</span>{n}</button>
             ))}
           </div>
         )}

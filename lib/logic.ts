@@ -1,4 +1,5 @@
 import { FOODS, FREEZE_DAYS, FREEZE_TIP, RECIPES, type Food, type Recipe } from "./foods";
+import { dailyCat, DAILY_CATS, guessDailyCat, isDailyCat } from "./daily";
 import type { Category, CookAction, Household, HouseRecipe, Item, Status, Store } from "./types";
 
 export const S: Record<Store, string> = { fridge: "冷蔵", vege: "野菜室", freezer: "冷凍", room: "常温" };
@@ -28,9 +29,12 @@ export const lookupFood = (name: string): Food | null =>
   name ? KEYS.find((x) => name.includes(x.k))?.f ?? null : null;
 export const canon = (name: string) => lookupFood(name)?.k[0] ?? name;
 export const catOf = (cats: Category[], id: string): Category =>
-  cats.find((c) => c.id === id) ?? { id: "other", name: "その他", icon: "📦" };
-export const emojiOf = (i: Pick<Item, "name" | "cat">, cats: Category[]) =>
-  lookupFood(i.name)?.e ?? catOf(cats, i.cat).icon;
+  isDailyCat(id) ? dailyCat(id) : cats.find((c) => c.id === id) ?? { id: "other", name: "その他", icon: "📦" };
+export const isDaily = (i: Pick<Item, "kind">) => i.kind === "daily";
+export const emojiOf = (i: Pick<Item, "name" | "cat" | "kind">, cats: Category[]) =>
+  isDaily(i) || isDailyCat(i.cat) ? dailyCat(i.cat).icon : lookupFood(i.name)?.e ?? catOf(cats, i.cat).icon;
+/** 期限を管理するか(日用品の「期限なし」は管理しない) */
+export const hasDeadline = (i: Pick<Item, "type">) => i.type !== "none";
 
 /* ---------- 冷凍 ---------- */
 /** 冷凍の目安日数。0 は冷凍に向かない。データがない食品は 30日 */
@@ -184,7 +188,7 @@ export const isLow = (i: Item) => Boolean(i.low_at);
 /** 予備として数えるもの(調味料・主食・缶詰など、本・袋・箱で持つもの) */
 const SPARE_CATS = ["season", "staple", "processed", "snack"];
 const SPARE_UNITS = ["本", "瓶", "箱", "袋", "缶", "kg"];
-export const hasSpareStyle = (i: Pick<Item, "cat" | "unit">) => SPARE_CATS.includes(i.cat) || SPARE_UNITS.includes(i.unit);
+export const hasSpareStyle = (i: Pick<Item, "cat" | "unit" | "kind">) => isDaily(i) || SPARE_CATS.includes(i.cat) || SPARE_UNITS.includes(i.unit);
 /** 予備の数(使いかけ1つを除いた数。予備の考え方をしない食品は0) */
 export const spareCount = (i: Item) => (hasSpareStyle(i) && i.qty > 1 ? Math.floor(i.qty - 1) : 0);
 /** 数量の表示:「1本＋予備1」または「3個」 */
@@ -198,7 +202,9 @@ export const sameStock = (items: Item[], name: string, excludeId?: string) =>
 
 /* ---------- 買い物リスト ---------- */
 /** スーパーの売り場の順 */
-export const SHOP_ORDER = ["veg", "meat", "dairy", "processed", "staple", "frozen", "season", "snack", "other"];
-export const shopCat = (name: string, fallback = "other") => lookupFood(name)?.cat ?? fallback;
+export const SHOP_ORDER = ["veg", "meat", "dairy", "processed", "staple", "frozen", "season", "snack", "other", ...DAILY_CATS.map((c) => c.id)];
+/** 売り場:日用品の分類が分かっていればそれ、次に日用品の名前、最後に食品データ */
+export const shopCat = (name: string, fallback = "other") =>
+  isDailyCat(fallback) ? fallback : guessDailyCat(name) ?? lookupFood(name)?.cat ?? fallback;
 /** 同じ物か(買い物リストの重複チェック用) */
 export const sameThing = (a: string, b: string) => matchIngredient(a, b) || matchIngredient(b, a) || a.trim() === b.trim();
