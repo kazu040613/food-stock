@@ -1,7 +1,7 @@
 "use client";
 import { withIcons } from "@/lib/icons";
 import type { SharedHit } from "@/lib/dict";
-import { FOOD_UNITS } from "@/lib/logic";
+import { CAT_STORE, FOOD_UNITS, guessFoodCat, pickCat } from "@/lib/logic";
 import Tx from "./Tx";
 import Ico from "./Ico";
 
@@ -58,10 +58,12 @@ export default function AddTab(p: Props) {
   const pick = (name: string, preset?: Partial<Barcode>) => {
     const known = preset ?? barcodes.find((b) => b.name === name);
     const food = lookupFood(name);
-    const src = known ?? (food ? { cat: food.cat, store: food.st, type: food.type, unit: food.unit, est: food.fd ?? null } : {});
+    const guess = guessFoodCat(name);
+    const src = known ?? (food ? { cat: food.cat, store: food.st, type: food.type, unit: food.unit, est: food.fd ?? null }
+      : guess ? { cat: guess, store: CAT_STORE[guess] } : {});
     const type = (src.type ?? "shomi") as ItemType;
     setF((x) => ({
-      ...x, name, cat: src.cat ?? "other", store: (src.store ?? "fridge") as Store, type,
+      ...x, name, cat: pickCat(src.cat, cats), store: (src.store ?? "fridge") as Store, type,
       unit: src.unit ?? "個", est: src.est ?? food?.fd ?? 7, date: addDays(type === "bought" ? 0 : 7),
       freeze: false, freezeQty: x.qty, frozenDays: freezeDays(name) || 30,
     }));

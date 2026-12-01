@@ -240,7 +240,7 @@ export const DAILY_ICON_WORDS: [string, string[]][] = [
 ];
 /** 分類 → アイコン */
 export const CAT_ICON: Record<string, string> = {
-  veg: "carrot", meat: "beef", dairy: "milk", season: "soysauce", staple: "rice", frozen: "snow", processed: "tomatocan", snack: "cookie", other: "box",
+  veg: "carrot", meat: "beef", dairy: "milk", season: "soysauce", staple: "rice", frozen: "snow", processed: "tomatocan", snack: "cookie", drink: "juice", other: "box",
   d_clean: "spray", d_paper: "toiletpaper", d_bath: "shampoo", d_med: "medicine", d_supply: "battery", d_other: "box",
 };
 /** 保存場所 → アイコン */
@@ -259,7 +259,7 @@ export const dailyIcon = (name: string) => DAILY_ICON_WORDS.find(([, ws]) => ws.
 /** 文中の記号(絵文字)→ アイコン */
 export const EMOJI_ICON: Record<string, string> = {
   "🛒": "tab_shop", "📍": "pin", "❄️": "snow", "🍳": "tab_recipe", "✏️": "pencil", "🧹": "broom", "🧊": "freezer", "🏠": "home",
-  "🔍": "search", "💡": "bulb", "🏷️": "tag", "📷": "camera", "⚙️": "gear", "⏰": "clock", "✨": "sparkle", "💧": "drop", "📭": "box",
+  "🔍": "search", "🥤": "juice", "💡": "bulb", "🏷️": "tag", "📷": "camera", "⚙️": "gear", "⏰": "clock", "✨": "sparkle", "💧": "drop", "📭": "box",
   "🎉": "party", "✅": "check", "⌨️": "keyboard", "📦": "box", "⚠️": "warn", "🧺": "roomshelf", "🧻": "toiletpaper",
 };
 const EMOJI_RE = new RegExp(Object.keys(EMOJI_ICON).map((k) => k.replace(/\uFE0F/g, "")).sort((a, b) => b.length - a.length).map((k) => k + "\uFE0F?").join("|"), "gu");

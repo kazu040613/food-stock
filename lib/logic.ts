@@ -30,6 +30,40 @@ export const md = (s: string) => {
 const KEYS = FOODS.flatMap((f) => f.k.map((k) => ({ k, f }))).sort((a, b) => b.k.length - a.k.length);
 export const lookupFood = (name: string): Food | null =>
   name ? KEYS.find((x) => name.includes(x.k))?.f ?? null : null;
+
+/* ---------- 名前からカテゴリを推測(食品) ---------- */
+// 上から順に調べる。先に当たったものが優先(例:「サバ缶」は肉・魚より加工品、「牛乳」は肉より乳製品)
+const CAT_RULES: [string, RegExp][] = [
+  ["frozen", /冷凍|アイス|氷|ハーゲンダッツ|ガリガリ君|パピコ|ピノ|雪見だいふく|スーパーカップ|ジャイアントコーン|爽$/],
+  ["processed", /油揚|厚揚|茶漬|がんもどき/],
+  ["snack", /クッキー|チョコ|グミ|ポテトチップ|チップス|スナック|せんべい|煎餅|おかき|ガム|キャンディ|キャンデー|飴|ビスケット|クラッカー|ポップコーン|プリン|ゼリー|羊羹|ようかん|まんじゅう|饅頭|大福|ドーナツ|ケーキ|シュークリーム|エクレア|和菓子|お菓子|菓子/],
+  ["drink", /天然水|ミネラルウォーター|おいしい水|の水(?!煮)|ウォーター|お茶(?!漬)|緑茶|麦茶|ほうじ茶|烏龍茶|ウーロン茶|紅茶|玄米茶|ジャスミン茶|茶$|コーヒー|珈琲|カフェオレ|ラテ|ティー|ジュース|サイダー|コーラ|ソーダ|炭酸|スポーツドリンク|ドリンク|飲料|ポカリ|アクエリアス|ヤクルト|乳酸菌|豆乳|ココア|ビール|発泡酒|ワイン(?!ビネガー)|日本酒|焼酎|チューハイ|サワー(?!クリーム)|ハイボール|梅酒/],
+  ["season", /醤油|しょうゆ|味噌|みそ|みりん|味醂|ソース|ケチャップ|マヨ|ドレッシング|だし|出汁|コンソメ|ブイヨン|鶏ガラ|ポン酢|ぽん酢|めんつゆ|つゆ|たれ|タレ|ジャム|はちみつ|蜂蜜|わさび|からし|チューブ|こしょう|胡椒|スパイス|カレー粉|ルウ|ルー|砂糖|食塩|^塩|[^ご]塩$|酢$|お酢|油$|オイル|ごま油|サラダ油|オリーブ|調味/],
+  ["dairy", /牛乳|ミルク|ヨーグルト|チーズ|バター|生クリーム|クリーム|ホイップ|卵|たまご|玉子/],
+  ["processed", /缶|缶詰|ツナ|レトルト|カレー|シチュー|ハム|ソーセージ|ウインナー|ベーコン|豆腐|納豆|油揚げ|厚揚げ|ちくわ|かまぼこ|はんぺん|練り物|のり|海苔|ふりかけ|スープ|味噌汁|みそ汁|インスタント|漬物|キムチ|佃煮/],
+  ["staple", /米|ごはん|ご飯|うどん|そば|蕎麦|ラーメン|麺|パスタ|スパゲッティ|マカロニ|パン|シリアル|グラノーラ|オートミール|餅|もち|小麦粉|ホットケーキ|そうめん|焼きそば|焼そば|ヌードル|カップ麺|どん兵衛|赤いきつね|緑のたぬき/],
+  ["meat", /肉|豚|牛|鶏|ひき|ミンチ|魚|鮭|さけ|サーモン|サバ|さば|鯖|まぐろ|マグロ|ぶり|あじ|いわし|刺身|えび|エビ|海老|いか|イカ|たこ|タコ|貝|しらす|明太子|たらこ/],
+  ["veg", /野菜|サラダ|フルーツ|果物|きのこ|キノコ/],
+];
+/** 食品名(と単位)からカテゴリを推測。わからなければ null */
+export const guessFoodCat = (name: string, unit = ""): string | null => {
+  const n = name.normalize("NFKC").trim();
+  if (!n) return null;
+  const strong = CAT_RULES.slice(0, 4).find(([, re]) => re.test(n))?.[0];   // 冷凍・まぎらわしい加工品・お菓子・飲み物は最優先
+  if (strong) return strong;
+  const food = lookupFood(n);
+  if (food) return food.cat;
+  const hit = CAT_RULES.find(([, re]) => re.test(n))?.[0];
+  if (hit) return hit;
+  // 容量(500ml・2Lなど)が書いてあれば飲み物
+  if (/\d+(\.\d+)?\s*(ml|l|ℓ|cc)(?![a-z])/i.test(n) || /^(ml|l)$/i.test(unit)) return "drink";
+  return null;
+};
+/** カテゴリごとの、ふつうの保存場所 */
+export const CAT_STORE: Record<string, Store> = { veg: "vege", meat: "fridge", dairy: "fridge", season: "room", staple: "room", frozen: "freezer", processed: "room", snack: "room", drink: "room", other: "fridge" };
+/** その家のカテゴリにあれば使う(消されていたら「その他」) */
+export const pickCat = (id: string | null | undefined, cats: { id: string }[]) => (id && cats.some((c) => c.id === id) ? id : "other");
+
 export const canon = (name: string) => lookupFood(name)?.k[0] ?? name;
 export const catOf = (cats: Category[], id: string): Category =>
   isDailyCat(id) ? dailyCat(id) : cats.find((c) => c.id === id) ?? { id: "other", name: "その他", icon: "📦" };
@@ -230,9 +264,9 @@ export const sameStock = (items: Item[], name: string, excludeId?: string) =>
 
 /* ---------- 買い物リスト ---------- */
 /** スーパーの売り場の順 */
-export const SHOP_ORDER = ["veg", "meat", "dairy", "processed", "staple", "frozen", "season", "snack", "other", ...DAILY_CATS.map((c) => c.id)];
+export const SHOP_ORDER = ["veg", "meat", "dairy", "processed", "staple", "frozen", "season", "snack", "drink", "other", ...DAILY_CATS.map((c) => c.id)];
 /** 売り場:日用品の分類が分かっていればそれ、次に日用品の名前、最後に食品データ */
 export const shopCat = (name: string, fallback = "other") =>
-  isDailyCat(fallback) ? fallback : guessDailyCat(name) ?? lookupFood(name)?.cat ?? fallback;
+  isDailyCat(fallback) ? fallback : guessDailyCat(name) ?? guessFoodCat(name) ?? fallback;
 /** 同じ物か(買い物リストの重複チェック用) */
 export const sameThing = (a: string, b: string) => matchIngredient(a, b) || matchIngredient(b, a) || a.trim() === b.trim();

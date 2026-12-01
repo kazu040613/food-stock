@@ -4,7 +4,7 @@ import type { Session } from "@supabase/supabase-js";
 import { isConfigured, supabase } from "@/lib/supabase";
 import { iconSvg } from "@/lib/icons";
 import { lookupShared } from "@/lib/dict";
-import { FOOD_UNITS, S, lookupFood } from "@/lib/logic";
+import { CAT_STORE, FOOD_UNITS, S, guessFoodCat, lookupFood, pickCat } from "@/lib/logic";
 import { DAILY_CATS, DAILY_UNITS, guessDailyCat } from "@/lib/daily";
 import type { Barcode, Category, Kind, Store } from "@/lib/types";
 import Auth from "./Auth";
@@ -31,6 +31,8 @@ export default function DictApp() {
   const [scanning, setScanning] = useState(false);
   const [busy, setBusy] = useState(false);
   const [delCode, setDelCode] = useState<string | null>(null);
+  const [guideOpen, setGuideOpen] = useState(true);
+  const guideInit = useRef(false);
   const nameRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -59,9 +61,15 @@ export default function DictApp() {
     if (!hid) return;
     supabase.from("households").select("categories").eq("id", hid).single().then(({ data }) => setCats((data?.categories ?? []) as Category[]));
     supabase.from("barcodes").select("*").eq("household_id", hid).order("updated_at", { ascending: false })
-      .then(({ data }) => setMine((data ?? []) as Barcode[]));
+      .then(({ data }) => {
+        const xs = (data ?? []) as Barcode[];
+        setMine(xs);
+        // 何か登録したことがある人には、説明は閉じた状態で出す
+        if (!guideInit.current) { guideInit.current = true; if (xs.length) setGuideOpen(false); }
+      });
   }, [hid]);
 
+  const catList0 = cats.length ? cats : [{ id: "other", name: "その他", icon: "📦" }];
   const set = (x: Partial<Form>) => setF((o) => ({ ...o, ...x }));
   const flash = (m: string) => { setMsg(m); setTimeout(() => setMsg((v) => (v === m ? "" : v)), 3500); };
 
@@ -72,7 +80,9 @@ export default function DictApp() {
       if (f.kind === "daily") x.cat = guessDailyCat(name) ?? "d_other";
       else {
         const food = lookupFood(name);
-        if (food) { x.cat = food.cat; x.store = food.st as Store; }
+        const g = guessFoodCat(name, f.unit);
+        if (g) x.cat = pickCat(g, catList0);
+        x.store = food ? (food.st as Store) : g ? CAT_STORE[g] : "room";
       }
     }
     set(x);
@@ -141,14 +151,60 @@ export default function DictApp() {
         <button className="dict-out" onClick={() => supabase.auth.signOut()}>ログアウト</button>
       </header>
 
-      <details className="dict-guide">
-        <summary>使い方と名前の書き方</summary>
+      <details className="dict-guide" open={guideOpen} onToggle={(e) => setGuideOpen((e.target as HTMLDetailsElement).open)}>
+        <summary>使い方と名前の書き方(はじめに読んでね)</summary>
+
+        <h4>このページでやること</h4>
+        <p>家にある食品や日用品のバーコードを読み取って、<b>正しい商品名</b>を登録するだけです。集まった名前は「みんなの辞書」になり、アプリでバーコードを読んだときに名前が自動で入るようになります。</p>
+
+        <h4>登録の手順</h4>
         <ol>
-          <li>「バーコードを読み取る」で商品のバーコードを読みます</li>
-          <li>名前を<b>「メーカー 商品名 容量」</b>の形で入れます<br />例:サントリー 天然水 550ml / 森永 焼プリン 3個パック</li>
-          <li>「登録する」を押したら、次の商品へ</li>
+          <li><b>「バーコードを読み取る」</b>を押して、カメラを商品のバーコードに向けます。
+            <span className="dict-sub">読めないときは、明るい場所で少し離してみてください。写真から読むこともできます。それでもだめなら、バーコードの下の数字(13桁など)を「バーコードの番号」に手で入れます。</span></li>
+          <li><b>「食品」か「日用品」</b>を選びます(洗剤・ティッシュ・電池などは日用品)。</li>
+          <li><b>商品名</b>を入れます(書き方は下を見てね)。</li>
+          <li><b>カテゴリ・単位・保存</b>を確かめます。名前から自動で選ばれるので、違うときだけ直してください。</li>
+          <li><b>「登録する」</b>を押したら完了。続けて次の商品を読み取ります。</li>
         </ol>
-        <p>2家庭以上が同じ名前で登録した商品が、みんなの辞書に載ります。登録するのは番号と商品名などだけで、あなたの家の在庫や置き場所は登録されません。薬は辞書に載りません。</p>
+
+        <h4>名前の書き方(いちばん大事)</h4>
+        <p>ほかの人と<b>同じ書き方</b>になるほど、辞書に早く載ります。</p>
+        <ul>
+          <li><b>メーカー → 商品名 → 容量・個数</b>の順に、間はスペース</li>
+          <li>容量や個数は<b>パッケージに書いてある表記のまま</b>(1Lなら「1L」、1000mlなら「1000ml」)</li>
+          <li>味や種類があるものは入れる(うすしお味、カレー味 など)</li>
+          <li>「いつもの」「〇〇用」のような<b>自分だけのメモは書かない</b></li>
+        </ul>
+        <table className="dict-ex">
+          <thead><tr><th>○ よい例</th><th>✕ よくない例</th></tr></thead>
+          <tbody>
+            <tr><td>サントリー 天然水 550ml</td><td>水</td></tr>
+            <tr><td>森永 焼プリン 3個パック</td><td>プリン</td></tr>
+            <tr><td>明治 おいしい牛乳 1000ml</td><td>牛乳(大)</td></tr>
+            <tr><td>カルビー ポテトチップス うすしお味 60g</td><td>ポテチ</td></tr>
+            <tr><td>花王 アタック 詰め替え 1.6kg</td><td>洗剤 いつもの</td></tr>
+          </tbody>
+        </table>
+        <p className="dict-small">全角・半角、大文字・小文字、スペースの数の違いは気にしなくて大丈夫です(同じ名前として数えます)。</p>
+
+        <h4>単位について</h4>
+        <p>単位は<b>数えるときの単位</b>です(本・個・袋・箱 など)。550mlのペットボトルなら、容量は名前に入れて、単位は「本」にします。</p>
+
+        <h4>まちがえたとき</h4>
+        <p>下の「登録した商品」をタップすると直せます。同じバーコードをもう一度読んでも直せます。「消す」は2回押すと消えます。</p>
+
+        <h4>よくある質問</h4>
+        <dl className="dict-faq">
+          <dt>いつ辞書に載るの?</dt>
+          <dd>2つ以上の家庭(人)が同じ名前で登録したときです。1人だけの登録は、ほかの人には見えません。</dd>
+          <dt>何が共有されるの?</dt>
+          <dd>バーコードの番号・商品名・カテゴリ・単位・保存方法だけです。誰が登録したか、家の在庫や置き場所は共有されません。</dd>
+          <dt>薬は?</dt>
+          <dd>日用品の「薬」カテゴリにしたものは、辞書に載りません。</dd>
+          <dt>同じ商品を2回読んだら?</dt>
+          <dd>「登録済みの商品です」と出るので、そのままでOKです。</dd>
+        </dl>
+        <button className="dict-close" onClick={() => setGuideOpen(false)}>わかった、はじめる</button>
       </details>
 
       <button className="scan-btn dict-scan" onClick={() => setScanning(true)}>

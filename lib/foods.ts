@@ -78,7 +78,7 @@ export const FOODS: Food[] = [
   {k:["トマト缶"],e:"🥫",cat:"processed",st:"room",type:"shomi",ost:"fridge",od:2,unit:"缶",tip:"開封後は別容器に移して冷蔵、早めに。"},
   {k:["コーン缶"],e:"🌽",cat:"processed",st:"room",type:"shomi",ost:"fridge",od:2,unit:"缶",tip:"開封後は別容器に移して冷蔵、早めに。"},
   {k:["わかめ"],e:"🌿",cat:"processed",st:"room",type:"shomi",unit:"袋",tip:"乾燥わかめは湿気を避けて。"},
-  {k:["ジュース"],e:"🧃",cat:"snack",st:"room",type:"shomi",ost:"fridge",od:3,unit:"本",tip:"開封後は冷蔵で早めに。"},
+  {k:["ジュース"],e:"🧃",cat:"drink",st:"room",type:"shomi",ost:"fridge",od:3,unit:"本",tip:"開封後は冷蔵で早めに。"},
   {k:["お菓子","チョコ","ポテトチップス"],e:"🍪",cat:"snack",st:"room",type:"shomi",unit:"袋",tip:"開封後は湿気ないよう密閉。"},
 ];
 

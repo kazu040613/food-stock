@@ -4,7 +4,7 @@ import { withIcons } from "@/lib/icons";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
-import { addDays, dueOf, dueStores, emojiOf, recipeIcon, storeIcon, esc, fmtQty, sameThing, shopCat, freezeDays, isUrgent, lookupFood, md, normItem, qtyText, S, sameStock, SI, spareCount, type AnyRecipe } from "@/lib/logic";
+import { addDays, dueOf, dueStores, emojiOf, guessFoodCat, isDaily, recipeIcon, storeIcon, esc, fmtQty, sameThing, shopCat, freezeDays, isUrgent, lookupFood, md, normItem, qtyText, S, sameStock, SI, spareCount, type AnyRecipe } from "@/lib/logic";
 import type { Barcode, Household, HouseRecipe, Item, ItemDraft, Member, ShoppingItem, Store } from "@/lib/types";
 import AddTab, { type ScanResult } from "./AddTab";
 import { lookupShared } from "@/lib/dict";
@@ -118,6 +118,33 @@ export default function Main({ session, householdId, onLeft }: {
     items.filter((i) => (i.due ?? null) !== dueOf(i))
       .forEach((i) => { supabase.from("items").update({ due: dueOf(i) }).eq("id", i.id).then(() => {}); });
   }, [loading]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // カテゴリ「その他」の食品を、名前から自動で分け直す(1回だけ。飲み物カテゴリ追加に合わせて「お菓子」の飲み物も移す)
+  const recatDone = useRef(false);
+  useEffect(() => {
+    if (loading || recatDone.current || !household) return;
+    recatDone.current = true;
+    const key = "food-stock-recat-v1-" + householdId;
+    try { if (localStorage.getItem(key)) return; } catch { return; }
+    const has = (id: string) => household.categories.some((c) => c.id === id);
+    const next = (name: string, unit: string, cat: string) => {
+      const g = guessFoodCat(name, unit);
+      if (!g || g === cat || !has(g)) return null;
+      return cat === "other" || (cat === "snack" && g === "drink") ? g : null;
+    };
+    const its = items.filter((i) => !isDaily(i)).map((i) => ({ i, g: next(i.name, i.unit, i.cat) })).filter((x) => x.g);
+    const bcs = barcodes.filter((b) => (b.kind ?? "food") === "food").map((b) => ({ b, g: next(b.name, b.unit, b.cat) })).filter((x) => x.g);
+    (async () => {
+      for (const { i, g } of its) await supabase.from("items").update({ cat: g }).eq("id", i.id);
+      for (const { b, g } of bcs) await supabase.from("barcodes").update({ cat: g }).eq("household_id", householdId).eq("code", b.code);
+      try { localStorage.setItem(key, "1"); } catch {}
+      if (its.length) {
+        setItems((xs) => xs.map((x) => { const h = its.find((y) => y.i.id === x.id); return h ? { ...x, cat: h.g! } : x; }));
+        showToast(`🏷️ ${its.length}品のカテゴリを、名前から自動で分け直しました`);
+      }
+      if (bcs.length) setBarcodes((xs) => xs.map((x) => { const h = bcs.find((y) => y.b.code === x.code); return h ? { ...x, cat: h.g! } : x; }));
+    })();
+  }, [loading, household]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // アプリに戻ってきたら最新を取り直す(スマホでバックグラウンドから復帰したとき用)
   useEffect(() => {
