@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
 import Sheet from "./Sheet";
+import DeleteAccount from "./DeleteAccount";
 import type { Category, Household, Member, Store } from "@/lib/types";
 import { intervalOf, PLACE_NAME, storeIcon, STORES } from "@/lib/logic";
 import Ico from "./Ico";
@@ -170,6 +171,8 @@ export default function SettingsSheet({ session, household, members, simple, onS
             ? <button className="act" style={{ color: "var(--red)" }} onClick={() => setConfirmLeave(true)}>世帯から抜ける</button>
             : <button className="act" style={{ background: "var(--red)", color: "#fff" }} onClick={leave}>本当に抜ける</button>}
         </div>
+        <DeleteAccount alone={members.length <= 1} />
+        <p className="auth-links"><a href="/terms" target="_blank" rel="noopener">利用規約</a>・<a href="/privacy" target="_blank" rel="noopener">プライバシーポリシー</a></p>
         <button className="del" style={{ color: "var(--sub)" }} onClick={close}>閉じる</button>
     </Sheet>
   );

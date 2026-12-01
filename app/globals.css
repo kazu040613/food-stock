@@ -606,3 +606,31 @@ html,body{overflow-x:hidden;max-width:100%}
 .bulk-extra{padding:8px 10px;border-radius:10px;background:var(--accent);color:#fff;font-weight:700;font-size:12px;white-space:nowrap}
 .bulk-extra:disabled{background:#9aa8b6}
 .dict-sep{font-size:12px;color:var(--sub);background:#fff;border:1px dashed var(--line);border-radius:10px;padding:6px 10px;margin:0 0 10px}
+
+/* ログイン画面 */
+.pw{position:relative}
+.pw input{width:100%;box-sizing:border-box;padding-right:64px}
+.pw-eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:12px;color:var(--sub)}
+.agree{display:flex;gap:8px;align-items:flex-start;font-size:13px;margin:4px 0 10px;text-align:left;line-height:1.5}
+.agree input{width:20px;height:20px;flex:none;margin-top:1px}
+.agree a,.auth-links a{color:var(--accent);text-decoration:underline}
+.auth-note{font-size:12px;color:var(--sub);line-height:1.6;text-align:left;margin:10px 0 0}
+.auth-links{font-size:12px;color:var(--sub);text-align:center;margin:12px 0 0}
+.info{background:#eef7ee;color:#2f6b4a;border-radius:10px;padding:10px;font-size:13px;margin-bottom:10px;text-align:left;line-height:1.6}
+/* アカウント削除 */
+.del-account-open{display:block;margin:14px auto 0;background:none;color:var(--red, #c0392b);font-size:13px;text-decoration:underline}
+.del-account{margin-top:14px;border:1px solid var(--red, #c0392b);border-radius:12px;padding:12px;font-size:13px;line-height:1.6;text-align:left;background:#fff}
+.del-account ul{padding-left:18px;margin:6px 0}
+.del-account label{display:block;margin-top:8px}
+.del-account input{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:8px;border:1px solid var(--line);border-radius:8px;font-size:16px}
+.del-account-btns{display:flex;gap:8px;margin-top:10px}
+.del-account-btns button{flex:1;padding:10px;border-radius:10px;border:1px solid var(--line);background:#fff;font-weight:700}
+.del-account-btns .danger{background:var(--red, #c0392b);color:#fff;border-color:transparent}
+.del-account-btns .danger:disabled{opacity:.4}
+/* 規約ページ */
+.legal{max-width:680px;margin:0 auto;padding:20px 18px 60px;font-size:14px;line-height:1.85;color:var(--ink);background:#fff;min-height:100vh}
+.legal h1{font-size:22px;margin:12px 0 14px}
+.legal h2{font-size:16px;margin:22px 0 6px;color:var(--accent)}
+.legal ol,.legal ul{padding-left:22px}
+.legal-back{color:var(--sub);font-size:13px}
+.legal-date{margin-top:24px;color:var(--sub);font-size:12px}

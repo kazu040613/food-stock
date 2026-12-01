@@ -13,6 +13,7 @@ import Scanner from "./Scanner";
 import BulkScanner, { type ScanFeedback } from "./BulkScanner";
 import { loadQueue, saveQueue, type QItem } from "@/lib/dictQueue";
 import Spinner from "./Spinner";
+import DeleteAccount from "./DeleteAccount";
 
 /** バーコード辞書づくり専用の簡易画面(/touroku)。在庫は作らず、バーコードと商品名だけ登録する */
 
@@ -448,6 +449,13 @@ export default function DictApp() {
           ))}
         </details>
       )}
+
+      <details className="dict-invite">
+        <summary>アカウント</summary>
+        <p className="dict-small">{session.user.email}</p>
+        <DeleteAccount />
+        <p className="auth-links"><a href="/terms" target="_blank" rel="noopener">利用規約</a>・<a href="/privacy" target="_blank" rel="noopener">プライバシーポリシー</a></p>
+      </details>
 
       <div className={"toast" + (msg ? " show" : "")}>{msg}</div>
 
