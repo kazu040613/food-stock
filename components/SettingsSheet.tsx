@@ -79,7 +79,16 @@ export default function SettingsSheet({ session, household, members, simple, onS
 
         <div className="h2"><Ico h={withIcons("✨", 18)} /> 見た目 <span className="sub">このスマホだけ</span></div>
         <label className="simple-toggle">
-          <span><b>シンプルモード</b><small>使う機能を「登録・使った・買い物」に絞って、文字を大きくします。冷凍・レシピ・ストック確認などは隠れます(データは消えません)</small></span>
+          <span><b>シンプルモード</b><small>はじめての人や、むずかしい操作が苦手な人向けに、画面をすっきりさせて文字を大きくします</small>
+            <dl className="simple-detail">
+              <dt>できること</dt>
+              <dd>食品・日用品の登録(バーコード・名前)/「使った」「使い切った」/「そろそろなくなる」/買い物リスト/期限のお知らせ</dd>
+              <dt>隠れるもの</dt>
+              <dd>レシピ/冷凍・解凍/半分使った/開封/ストック確認/カテゴリ・保存場所の選択(保存場所は食品に合わせて自動で決まります)</dd>
+              <dt>大事なこと</dt>
+              <dd>データは消えません。オフにすれば、いつでも元の画面に戻ります。この設定はこのスマホだけで、家族のスマホは変わりません。</dd>
+            </dl>
+          </span>
           <span className="toggle" style={{ marginLeft: 0 }}>
             <input type="checkbox" checked={simple} onChange={(e) => { onSimple(e.target.checked); toast(e.target.checked ? "シンプルモードにしました" : "ふつうのモードに戻しました"); }} />
             <span className="sw" />

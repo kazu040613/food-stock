@@ -4,23 +4,25 @@ import { iconSvg } from "@/lib/icons";
 
 import { useEffect, useState } from "react";
 import Sheet from "./Sheet";
+import { supabase } from "@/lib/supabase";
 import { defaultCookAction, emojiOf, recipeIcon, findStock, fmtQty, type AnyRecipe } from "@/lib/logic";
 import type { Category, CookAction, Item } from "@/lib/types";
 
-export type CookChange = { item: Item; action: CookAction; amount?: number; low?: boolean };
+export type CookChange = { item: Item; action: CookAction; low?: boolean };
 
-const ACTIONS: [CookAction, string][] = [["one", "−1"], ["half", "−½"], ["custom", "量"], ["all", "使い切り"], ["keep", "そのまま"]];
-/** 少しずつ使うもの(調味料・お米など)は、使う量の候補を小さめに */
-const QUICK: [number, string][] = [[0.1, "少し"], [0.25, "¼"], [0.5, "½"]];
-const r2 = (n: number) => Math.round(n * 100) / 100;
+const ACTIONS: [CookAction, string][] = [["one", "−1"], ["half", "−½"], ["all", "使い切り"], ["keep", "そのまま"]];
+/** 分量メモの候補 */
+const AMOUNT_HINTS = ["少々", "小さじ1", "大さじ1", "大さじ2", "1/2本", "1個"];
 
 /** 「作った!」:レシピで使った食材をまとめて減らす */
-export default function CookSheet({ recipe, items, cats, onClose, onApply }: {
-  recipe: AnyRecipe | null; items: Item[]; cats: Category[];
-  onClose: () => void; onApply: (r: AnyRecipe, changes: CookChange[]) => void;
+export default function CookSheet({ recipe, items, cats, householdId, onClose, onApply }: {
+  recipe: AnyRecipe | null; items: Item[]; cats: Category[]; householdId: string;
+  onClose: () => void; onApply: (r: AnyRecipe, changes: CookChange[], amounts: Record<string, string>) => void;
 }) {
   const [acts, setActs] = useState<Record<string, CookAction>>({});
-  const [amts, setAmts] = useState<Record<string, number>>({});   // 量を入力したときの使った量
+  const [memo, setMemo] = useState<Record<string, string>>({});     // 材料名 → 分量のメモ
+  const [editing, setEditing] = useState<string | null>(null);      // 分量を書いている材料
+  const [lastAt, setLastAt] = useState<string | null>(null);        // 前回作った日
   const [lows, setLows] = useState<Record<string, boolean>>({});  // 残りわずかの印を付ける
 
   // 材料ごとに、ストックの食品を1つ対応させる(同じ食品が2回出ないように)
@@ -40,15 +42,18 @@ export default function CookSheet({ recipe, items, cats, onClose, onApply }: {
     if (!recipe) return;
     const init: Record<string, CookAction> = {};
     rows.forEach((r) => { if (r.item) init[r.item.id] = defaultCookAction(r.item); });
-    setActs(init); setAmts({}); setLows({});
+    setActs(init); setMemo({}); setLows({}); setEditing(null); setLastAt(null);
+    // 前回の分量メモを読み込む
+    supabase.from("cook_logs").select("amounts,created_at").eq("household_id", householdId).eq("recipe", recipe.n)
+      .order("created_at", { ascending: false }).limit(1).maybeSingle()
+      .then(({ data }) => { if (data) { setMemo((data.amounts ?? {}) as Record<string, string>); setLastAt(data.created_at as string); } });
   }, [recipe]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const amtOf = (it: Item) => amts[it.id] ?? (it.unit === "kg" ? 0.3 : 0.1);
   const changes: CookChange[] = rows.filter((r) => r.item).map((r) => {
     const it = r.item!, a = acts[it.id] ?? "keep";
-    return { item: it, action: a, amount: a === "custom" ? Math.min(it.qty, amtOf(it)) : undefined, low: Boolean(lows[it.id]) && !it.low_at };
+    return { item: it, action: a, low: Boolean(lows[it.id]) && !it.low_at };
   }).filter((c) => c.action !== "keep" || c.low);
-  const setAmt = (it: Item, n: number) => setAmts((x) => ({ ...x, [it.id]: Math.max(0.05, Math.min(it.qty, r2(n))) }));
+  const amounts = Object.fromEntries(Object.entries(memo).map(([k, v]) => [k, v.trim()]).filter(([, v]) => v));
 
   return (
     <Sheet open={Boolean(recipe)} onClose={onClose}>
@@ -58,7 +63,7 @@ export default function CookSheet({ recipe, items, cats, onClose, onApply }: {
             <div className="big-emoji"><Ico h={recipeIcon(recipe, 44)} /></div>
             <div>
               <div className="nm">{recipe.n}を作った!</div>
-              <div className="meta">使った食材の減らし方を選んでください</div>
+              <div className="meta">使った食材の減らし方を選んでください{lastAt ? `(前回 ${new Date(lastAt).getMonth() + 1}/${new Date(lastAt).getDate()} の分量を出しています)` : ""}</div>
             </div>
           </div>
           <div className="cook-list">
@@ -79,25 +84,23 @@ export default function CookSheet({ recipe, items, cats, onClose, onApply }: {
                     ))}
                   </div>
                 )}
-                {r.item && acts[r.item.id] === "custom" && (() => {
-                  const it = r.item!, v = Math.min(it.qty, amtOf(it)), step = it.unit === "kg" ? 0.1 : 0.05;
-                  return (
-                    <div className="cook-amt">
-                      <span>使った量</span>
-                      <div className="stepper">
-                        <button onClick={() => setAmt(it, v - step)}>−</button>
-                        <input type="number" inputMode="decimal" step={step} min={0} max={it.qty} value={v}
-                          onChange={(e) => setAmt(it, Number(e.target.value) || 0)} />
-                        <span className="unit">{it.unit}</span>
-                        <button onClick={() => setAmt(it, v + step)}>＋</button>
-                      </div>
+                {(() => {
+                  const v = memo[r.ing] ?? "";
+                  if (editing === r.ing) return (
+                    <div className="cook-memo-edit">
+                      <input autoFocus value={v} placeholder="分量(例:大さじ2)"
+                        onChange={(e) => setMemo((x) => ({ ...x, [r.ing]: e.target.value }))}
+                        onKeyDown={(e) => { if (e.key === "Enter") setEditing(null); }} />
+                      <button onClick={() => setEditing(null)}>OK</button>
                       <div className="cook-quick">
-                        {QUICK.filter(([n]) => n <= it.qty).map(([n, l]) => (
-                          <button key={n} className={v === n ? "on" : ""} onClick={() => setAmt(it, n)}>{l}</button>
-                        ))}
+                        {AMOUNT_HINTS.map((h) => <button key={h} onClick={() => { setMemo((x) => ({ ...x, [r.ing]: h })); setEditing(null); }}>{h}</button>)}
                       </div>
-                      <small>使ったあと:残り {fmtQty(r2(it.qty - v))}{it.unit}{it.unit === "kg" ? "(お米2合 ≒ 0.3kg)" : ""}</small>
                     </div>
+                  );
+                  return (
+                    <button className={"cook-memo" + (v ? " has" : "")} onClick={() => setEditing(r.ing)}>
+                      <Ico h={iconSvg("pencil", 14)} /> {v ? `分量:${v}` : "使った分量を書く"}
+                    </button>
                   );
                 })()}
                 {r.item && !r.item.low_at && acts[r.item.id] !== "all" && (
@@ -110,7 +113,7 @@ export default function CookSheet({ recipe, items, cats, onClose, onApply }: {
               </div>
             ))}
           </div>
-          <button className="save" onClick={() => onApply(recipe, changes)}>
+          <button className="save" onClick={() => onApply(recipe, changes, amounts)}>
             {changes.length ? `この内容で記録(${changes.length}品を更新)` : "記録する(ストックは変えない)"}
           </button>
         </>

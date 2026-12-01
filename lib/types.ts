@@ -72,7 +72,7 @@ export type HouseRecipe = {
 };
 
 /** 「作った!」での減らし方 */
-export type CookAction = "one" | "half" | "all" | "keep" | "custom"; // custom = 量を入力
+export type CookAction = "one" | "half" | "all" | "keep";
 
 /** 買い物リストの1行 */
 export type ShoppingItem = {

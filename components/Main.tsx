@@ -388,14 +388,16 @@ export default function Main({ session, householdId, onLeft }: {
   const consumeOne = (it: Item) => consume(it, 1);
 
   /** 「作った!」:まとめて減らす */
-  const applyCook = async (r: AnyRecipe, changes: CookChange[]) => {
+  const applyCook = async (r: AnyRecipe, changes: CookChange[], amounts: Record<string, string> = {}) => {
     setCooking(null);
+    // 作った記録(分量のメモ)を残す。次に同じ料理を作るとき前回の分量が出る
+    supabase.from("cook_logs").insert({ household_id: householdId, recipe: r.n, amounts }).then(() => {});
     const steps: Step[] = [];
     const del: string[] = [];
     const ups: { id: string; qty: number; low: boolean }[] = [];
     const today = addDays(0);
-    for (const { item, action, amount, low } of changes) {
-      const used = action === "all" ? item.qty : action === "half" ? 0.5 : action === "one" ? 1 : action === "custom" ? (amount ?? 0) : 0;
+    for (const { item, action, low } of changes) {
+      const used = action === "all" ? item.qty : action === "half" ? 0.5 : action === "one" ? 1 : 0;
       const n = Math.round((item.qty - used) * 100) / 100;
       if (n <= 0) { del.push(item.id); steps.push({ kind: "delete", item }); }
       else { ups.push({ id: item.id, qty: n, low: Boolean(low) }); steps.push({ kind: "update", before: item }); }
@@ -414,7 +416,7 @@ export default function Main({ session, householdId, onLeft }: {
     ]);
     const err = res.find((x) => x.error)?.error ?? null;
     if (err) { loadAll(); fail(err); return; }
-    showToast(`${recipeIcon(r, 22)} ${esc(r.n)}を作りました!` + (changes.length ? `<br>${changes.length}品のストックを更新` : ""), steps.length ? steps : undefined);
+    showToast(`${recipeIcon(r, 22)} ${esc(r.n)}を作りました!` + (changes.length ? `<br>${changes.length}品のストックを更新` : "") + (Object.keys(amounts).length ? "<br>✏️ 分量をメモしました" : ""), steps.length ? steps : undefined);
   };
 
   const saveRecipe = async (d: RecipeDraft, id?: string) => {
@@ -574,7 +576,7 @@ export default function Main({ session, householdId, onLeft }: {
 
       <PlacesSheet open={placesOpen} places={places} items={daily} onClose={() => setPlacesOpen(false)} onSave={savePlaces} />
 
-      <CookSheet recipe={cooking} items={foods} cats={cats} onClose={() => setCooking(null)} onApply={applyCook} />
+      <CookSheet recipe={cooking} items={foods} cats={cats} householdId={householdId} onClose={() => setCooking(null)} onApply={applyCook} />
       <RecipeEditSheet open={recipeEdit.open} editing={recipeEdit.r} items={foods}
         onClose={() => setRecipeEdit({ open: false, r: null })} onSave={saveRecipe} onDelete={deleteRecipe} />
 
