@@ -1,0 +1,6 @@
+# Supabase の設定(GitHub と連携した自動デプロイで使う)
+# いまは Edge Function の登録だけ。認証などの設定はダッシュボードのまま変えない。
+project_id = "food-stock"
+
+[functions.notify]
+verify_jwt = false
