@@ -475,3 +475,17 @@ html,body{overflow-x:hidden;max-width:100%}
 .notify-box .act.full{width:100%}
 .notify-box .act:not(.primary){background:#fff;border:1.5px solid var(--line)}
 .notify-box .actions{margin-top:4px}
+
+/* 作った!:使った量 */
+.cook-amt{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px;background:var(--soft);border-radius:12px;padding:8px 10px}
+.cook-amt > span{font-size:12px;font-weight:700}
+.cook-amt .stepper{margin-left:auto;background:#fff}
+.cook-amt .stepper input{width:56px;font-size:16px}
+.cook-amt small{flex-basis:100%;font-size:11px;color:var(--sub)}
+.cook-quick{display:flex;gap:6px}
+.cook-quick button{padding:5px 10px;border-radius:999px;background:#fff;border:1px solid var(--line);font-size:12px}
+.cook-quick button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.cook-low{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:12px;color:var(--sub)}
+.cook-acts button.on.custom{background:#4a7fb5;color:#fff}
+.cook-acts{display:grid !important;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.cook-acts button{padding:8px 0 !important;font-size:12px !important;white-space:nowrap}

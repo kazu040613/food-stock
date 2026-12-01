@@ -383,16 +383,25 @@ export default function Main({ session, householdId, onLeft }: {
     setCooking(null);
     const steps: Step[] = [];
     const del: string[] = [];
-    const ups: { id: string; qty: number }[] = [];
-    for (const { item, action } of changes) {
-      const n = action === "all" ? 0 : Math.round((item.qty - (action === "half" ? 0.5 : 1)) * 100) / 100;
+    const ups: { id: string; qty: number; low: boolean }[] = [];
+    const today = addDays(0);
+    for (const { item, action, amount, low } of changes) {
+      const used = action === "all" ? item.qty : action === "half" ? 0.5 : action === "one" ? 1 : action === "custom" ? (amount ?? 0) : 0;
+      const n = Math.round((item.qty - used) * 100) / 100;
       if (n <= 0) { del.push(item.id); steps.push({ kind: "delete", item }); }
-      else { ups.push({ id: item.id, qty: n }); steps.push({ kind: "update", before: item }); }
+      else { ups.push({ id: item.id, qty: n, low: Boolean(low) }); steps.push({ kind: "update", before: item }); }
     }
-    setItems((xs) => xs.filter((x) => !del.includes(x.id)).map((x) => { const u = ups.find((y) => y.id === x.id); return u ? { ...x, qty: u.qty } : x; }));
+    setItems((xs) => xs.filter((x) => !del.includes(x.id)).map((x) => {
+      const u = ups.find((y) => y.id === x.id);
+      return u ? { ...x, qty: u.qty, ...(u.low ? { low_at: today } : {}) } : x;
+    }));
+    ups.filter((u) => u.low).forEach((u) => {
+      const it = items.find((x) => x.id === u.id);
+      if (it) addShopping(it.name, { source: "low", item_id: it.id, cat: it.cat, silent: true });
+    });
     const res = await Promise.all([
       ...(del.length ? [supabase.from("items").delete().in("id", del)] : []),
-      ...ups.map((u) => supabase.from("items").update({ qty: u.qty }).eq("id", u.id)),
+      ...ups.map((u) => supabase.from("items").update({ qty: u.qty, ...(u.low ? { low_at: today } : {}) }).eq("id", u.id)),
     ]);
     const err = res.find((x) => x.error)?.error ?? null;
     if (err) { loadAll(); fail(err); return; }

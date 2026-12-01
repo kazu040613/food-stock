@@ -122,6 +122,8 @@ export const fmtQty = (n: number) => {
   const w = Math.floor(v), r = Math.round((v - w) * 100) / 100;
   if (r === 0) return String(w);
   if (r === 0.5) return w ? `${w}½` : "½";
+  if (r === 0.25) return w ? `${w}¼` : "¼";
+  if (r === 0.75) return w ? `${w}¾` : "¾";
   return String(v);
 };
 /** DB(リアルタイム含む)から来た行の数量を数値にそろえる */
