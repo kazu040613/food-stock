@@ -4,6 +4,8 @@ import { CAT_ICON, dailyIcon, FOOD_ICON, iconSvg, RECIPE_ICON, STORE_ICON } from
 import type { Category, CookAction, Household, HouseRecipe, Item, Status, Store } from "./types";
 
 export const S: Record<Store, string> = { fridge: "冷蔵", vege: "野菜室", freezer: "冷凍", room: "常温" };
+/** 食品の単位の候補(「自分で入力…」で好きな単位も使える) */
+export const FOOD_UNITS = ["個", "本", "パック", "袋", "箱", "缶", "瓶", "枚", "玉", "丁", "束", "切れ", "尾", "g", "kg", "ml", "L"];
 export const SI: Record<Store, string> = { fridge: "🧊", vege: "🥬", freezer: "❄️", room: "🧺" };
 export const STORES: Store[] = ["fridge", "vege", "freezer", "room"];
 

@@ -1,6 +1,7 @@
 "use client";
 import { withIcons } from "@/lib/icons";
 import type { SharedHit } from "@/lib/dict";
+import { FOOD_UNITS } from "@/lib/logic";
 import Tx from "./Tx";
 import Ico from "./Ico";
 
@@ -53,6 +54,7 @@ export default function AddTab(p: Props) {
   const scrollToDraft = () => setTimeout(() => draftRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
 
   /** 名前を決めたら、カテゴリ・保存場所などを自動で入れる */
+  const unitRef = useRef<HTMLInputElement>(null);
   const pick = (name: string, preset?: Partial<Barcode>) => {
     const known = preset ?? barcodes.find((b) => b.name === name);
     const food = lookupFood(name);
@@ -295,9 +297,20 @@ export default function AddTab(p: Props) {
             <div className="stepper">
               <button onClick={() => set({ qty: Math.max(1, f.qty - 1) })}>−</button>
               <input type="number" min={1} value={f.qty} onChange={(e) => set({ qty: Number(e.target.value) })} />
-              <span className="unit">{f.unit || "個"}</span>
               <button onClick={() => set({ qty: f.qty + 1 })}>＋</button>
             </div>
+            <label className="pill-select">
+              <span>単位:{f.unit || "個"}</span>
+              <select value={FOOD_UNITS.includes(f.unit) ? f.unit : ""}
+                onChange={(e) => {
+                  if (e.target.value === "__own") { setMore(true); setTimeout(() => { unitRef.current?.focus(); unitRef.current?.select(); }, 50); return; }
+                  set({ unit: e.target.value });
+                }}>
+                {!FOOD_UNITS.includes(f.unit) && <option value="">{f.unit}</option>}
+                {FOOD_UNITS.map((u) => <option key={u} value={u}>{u}</option>)}
+                <option value="__own">自分で入力…</option>
+              </select>
+            </label>
             <label className="toggle adv">
               <input type="checkbox" checked={f.opened} onChange={(e) => set({ opened: e.target.checked })} />
               <span className="sw" />開封済み
@@ -337,7 +350,7 @@ export default function AddTab(p: Props) {
           <details className="more" open={more} onToggle={(e) => setMore((e.target as HTMLDetailsElement).open)}>
             <summary>詳しく設定</summary>
             <div className="fields">
-              <div className="f"><label>単位</label><input value={f.unit} onChange={(e) => set({ unit: e.target.value })} /></div>
+              <div className="f"><label>単位</label><input ref={unitRef} value={f.unit} placeholder="例:玉、尾" onChange={(e) => set({ unit: e.target.value })} /></div>
               {isBought && (
                 <div className="f"><label>使い切り目安(日)</label>
                   <input type="number" min={1} value={f.est} onChange={(e) => set({ est: Number(e.target.value) })} /></div>

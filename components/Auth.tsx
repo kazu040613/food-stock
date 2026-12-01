@@ -14,7 +14,7 @@ const ERRORS: Record<string, string> = {
 };
 const ja = (m: string) => ERRORS[m] ?? Object.entries(ERRORS).find(([k]) => m.includes(k))?.[1] ?? m;
 
-export default function Auth({ hasInvite }: { hasInvite: boolean }) {
+export default function Auth({ hasInvite, title, lead }: { hasInvite: boolean; title?: string; lead?: string }) {
   const [mode, setMode] = useState<"login" | "signup">(hasInvite ? "signup" : "login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -39,8 +39,8 @@ export default function Auth({ hasInvite }: { hasInvite: boolean }) {
     <div className="center">
       <form className="card auth" onSubmit={submit}>
         <div className="logo"><Ico h={iconSvg("can", 56)} /></div>
-        <h1>おうち食品ストック</h1>
-        <p className="lead">{hasInvite ? "家族から招待されています。\nアカウントを作ると同じストックを使えます。" : "家族みんなで、食品の期限とストックを管理"}</p>
+        <h1>{title ?? "おうち食品ストック"}</h1>
+        <p className="lead">{lead ?? (hasInvite ? "家族から招待されています。\nアカウントを作ると同じストックを使えます。" : "家族みんなで、食品の期限とストックを管理")}</p>
         <div className="seg">
           <button type="button" className={mode === "login" ? "on" : ""} onClick={() => setMode("login")}>ログイン</button>
           <button type="button" className={mode === "signup" ? "on" : ""} onClick={() => setMode("signup")}>新規登録</button>
