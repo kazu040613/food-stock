@@ -1,0 +1,113 @@
+// データベースのテスト:空のDBに全部のマイグレーションを流して、権限・辞書・招待・削除を確かめる
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { PGlite } from "@electric-sql/pglite";
+import fs from "node:fs";
+import path from "node:path";
+const R = path.join(import.meta.dirname, "..", "supabase", "migrations") + "/";
+
+test("データベース(権限・辞書・招待・アカウント削除)", { timeout: 300_000 }, async () => {
+const db = new PGlite();
+const U={A:'11111111-1111-1111-1111-111111111111',A2:'55555555-5555-5555-5555-555555555555',B:'22222222-2222-2222-2222-222222222222',C:'33333333-3333-3333-3333-333333333333',X:'44444444-4444-4444-4444-444444444444'};
+await db.exec(`create schema auth; create table auth.users(id uuid primary key);
+create or replace function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.sub', true),'')::uuid $$;
+create role authenticated; create role service_role; create role anon; grant usage on schema public, auth to authenticated; grant execute on function auth.uid() to authenticated;
+create publication supabase_realtime; insert into auth.users values ${Object.values(U).map(u=>`('${u}')`).join(",")};`);
+const files=fs.readdirSync(R).sort().filter(f=>!f.includes("push_cron"));
+const as = async (uid,q,p)=>{ await db.exec(`reset role; set request.jwt.sub='${uid??""}'; set role authenticated;`); try { return (await db.query(q,p)).rows } finally { await db.exec("reset role") } };
+let pass=0; const fails=[];
+const ok=(name,cond,extra="")=>{ if(cond){pass++} else {fails.push(name+" "+extra)} };
+const throws=async(name,fn)=>{ try{ await fn(); fails.push(name+"(エラーにならなかった)") }catch{ pass++ } };
+// 本番と同じ順:管理者の家庭ができてから後半のマイグレーション
+for (const f of files.filter(f=>f<"20261201080000")) await db.exec("begin;"+fs.readFileSync(R+f,"utf8")+";commit;");
+const ha=(await as(U.A,"select create_household('わが家','かず') id"))[0].id;
+await db.exec("select pg_sleep(0.01)");
+const hb=(await as(U.B,"select create_household('辞書づくり','B') id"))[0].id;
+const hc=(await as(U.C,"select create_household('Cの家','C') id"))[0].id;
+const hx=(await as(U.X,"select create_household('X家','X') id"))[0].id;
+for (const f of files.filter(f=>f>="20261201080000")) await db.exec("begin;"+fs.readFileSync(R+f,"utf8")+";commit;");
+ok("全マイグレーション適用", true);
+
+// --- 家族の参加と分離
+const code=(await as(U.A,"select invite_code from households where id=$1",[ha]))[0].invite_code;
+await as(U.A2,"select join_household($1,'家族')",[code]);
+ok("家族が参加できる", (await as(U.A2,"select count(*)::int n from households"))[0].n===1);
+await throws("不正な招待コードで参加できない", ()=>as(U.X,"select join_household('zzzz','X')"));
+// --- 各テーブルの家庭分離
+await as(U.A,"insert into items(household_id,name,cat,qty) values ($1,'醤油','season',2)",[ha]);
+await as(U.A,"insert into shopping_items(household_id,name) values ($1,'牛乳')",[ha]);
+await as(U.A,"insert into household_recipes(household_id,name,need) values ($1,'親子丼','{鶏肉}')",[ha]);
+await as(U.A,"insert into cook_logs(household_id,recipe,amounts) values ($1,'親子丼','{\"醤油\":\"大さじ2\"}')",[ha]);
+await as(U.A,"insert into barcodes(household_id,code,name,cat,unit,place) values ($1,'4901234567894','森永 焼プリン','snack','個','冷蔵庫')",[ha]);
+await as(U.A,"insert into push_subscriptions(household_id,endpoint,p256dh,auth) values ($1,'https://e/1','k','a')",[ha]);
+for (const t of ["items","shopping_items","household_recipes","cook_logs","barcodes","dict_entries","push_subscriptions","household_members","households"]) {
+  const n=(await as(U.X,`select count(*)::int n from ${t} where ${t==="households"?"id":"household_id"}=$1`,[ha]))[0].n;
+  ok(`他人は ${t} を見られない`, n===0, n);
+}
+ok("家族は在庫を見られる", (await as(U.A2,"select count(*)::int n from items"))[0].n===1);
+ok("家族は他人のpush登録を見られない", (await as(U.A2,"select count(*)::int n from push_subscriptions"))[0].n===0);
+await throws("他人の家庭に在庫を入れられない", ()=>as(U.X,"insert into items(household_id,name) values ($1,'x')",[ha]));
+await throws("他人の家庭に辞書登録できない", ()=>as(U.X,"insert into dict_entries(household_id,code,name) values ($1,'4900000000001','x')",[ha]));
+const upd=await as(U.X,"update items set qty=0 where household_id=$1 returning id",[ha]); ok("他人は在庫を書き換えられない", upd.length===0);
+// --- 非公開スキーマ・管理用関数
+for (const q of ["select * from app_private.barcode_votes","select * from app_private.dict_contributors","select * from app_private.config","select push_config()"]) await throws("直接アクセス不可: "+q, ()=>as(U.X,q));
+// --- 招待制の辞書
+const sa=(await as(U.A,"select dict_status() s"))[0].s;
+ok("最初の家庭の作成者が管理者", sa.role==="admin", sa.role);
+ok("家族(A2)は協力者ではない", (await as(U.A2,"select dict_status() s"))[0].s.role==="none");
+await as(U.B,"select dict_join($1)",[sa.code]);
+const sb=(await as(U.B,"select dict_status() s"))[0].s; ok("招待で協力者になる", sb.role==="contributor");
+await as(U.C,"select dict_join($1)",[sb.code]); ok("協力者の招待で参加", (await as(U.C,"select dict_status() s"))[0].s.role==="contributor");
+await throws("間違った招待コード", ()=>as(U.X,"select dict_join('AAAAAAAAAA')"));
+const look=(u,c)=>as(u,"select name from barcode_lookup($1)",[c]).then(r=>r[0]?.name??null);
+ok("1家庭だけなら辞書に出ない", await look(U.X,'4901234567894')===null);
+await as(U.X,"insert into barcodes(household_id,code,name,cat) values ($1,'4901234567894','森永 焼プリン','snack')",[hx]);
+ok("招待されていない家庭の票は数えない", await look(U.C,'4901234567894')===null);
+await as(U.B,"insert into dict_entries(household_id,code,name,cat) values ($1,'4901234567894','森永　焼ﾌﾟﾘﾝ','snack')",[hb]);
+ok("管理者の家庭+協力者の辞書づくり(表記ゆれ)で出る", await look(U.X,'4901234567894')==="森永 焼プリン");
+ok("辞書づくりの登録は家庭のbarcodesに入らない", (await as(U.B,"select count(*)::int n from barcodes"))[0].n===0);
+await as(U.A2,"insert into dict_entries(household_id,code,name,cat) values ($1,'4900000000002','カルビー ポテトチップス','snack')",[ha]);
+await as(U.A,"insert into barcodes(household_id,code,name,cat) values ($1,'4900000000002','カルビー ポテトチップス','snack')",[ha]);
+ok("同じ家庭の本体+辞書づくりは1票", await look(U.C,'4900000000002')===null);
+await as(U.A2,"delete from dict_entries where household_id=$1",[ha]);
+ok("辞書づくりで消しても本体の記憶は残る", (await as(U.A,"select count(*)::int n from barcodes where code='4900000000002'"))[0].n===1);
+ok("本体の置き場所はそのまま", (await as(U.A,"select place from barcodes where code='4901234567894'"))[0].place==="冷蔵庫");
+await as(U.A,"insert into barcodes(household_id,code,name,cat) values ($1,'4987000000001','母の薬','d_med')",[ha]);
+await as(U.B,"insert into dict_entries(household_id,code,name,kind,cat) values ($1,'4987000000001','母の薬','daily','d_med')",[hb]);
+ok("薬は辞書に出ない", await look(U.C,'4987000000001')===null);
+ok("ログインなしは辞書を引けない", (await as(null,"select * from barcode_lookup('4901234567894')")).length===0);
+await throws("協力者は管理できない", ()=>as(U.B,"select dict_set_active($1,false)",[U.C]));
+ok("協力者は一覧を見られない", (await as(U.B,"select * from dict_contributors()")).length===0);
+ok("管理者は一覧を見られる", (await as(U.A,"select * from dict_contributors()")).length===3);
+const listed=(await as(U.A,"select dict_status() s"))[0].s.listed; ok("載った件数", listed===1, listed);
+await as(U.A,"select dict_set_active($1,false,true)",[U.B]);
+ok("止めると招待した人も止まる", (await as(U.C,"select dict_status() s"))[0].s.role==="stopped");
+ok("止めた人の票は消える", await look(U.X,'4901234567894')===null);
+await as(U.A,"select dict_set_active($1,true)",[U.B]);
+ok("戻せる", await look(U.X,'4901234567894')==="森永 焼プリン");
+// --- カテゴリ
+const cats=(await as(U.A,"select categories from households where id=$1",[ha]))[0].categories.map(c=>c.id);
+ok("新しい家庭に飲み物カテゴリ", cats.includes("drink") && cats.includes("snack"));
+// --- 家庭を消すと全部消える
+await db.exec(`delete from households where id='${hb}'`);
+ok("家庭削除で辞書づくりの登録と票も消える", (await db.query(`select count(*)::int n from app_private.barcode_votes where household_id='${hb}'`)).rows[0].n===0);
+// --- アカウント削除
+// 家族がいる家庭:Aが抜けるとA2が作成者になり、在庫は残る
+const beforeItems=(await as(U.A2,"select count(*)::int n from items"))[0].n;
+await as(U.A,"select delete_my_account()");
+ok("Aのログイン情報が消える", (await db.query(`select count(*)::int n from auth.users where id='${U.A}'`)).rows[0].n===0);
+ok("家族の家庭と在庫は残る", (await as(U.A2,"select count(*)::int n from items"))[0].n===beforeItems && beforeItems>0);
+ok("家族が作成者を引き継ぐ", (await as(U.A2,"select role from household_members where user_id=$1",[U.A2]))[0].role==="owner");
+ok("Aの通知登録が消える", (await db.query(`select count(*)::int n from push_subscriptions where user_id='${U.A}'`)).rows[0].n===0);
+ok("在庫の作成者は空になるだけ", (await db.query(`select count(*)::int n from items where created_by is null`)).rows[0].n>=1);
+// 1人だけの家庭:家庭ごと消える
+await as(U.C,"insert into dict_entries(household_id,code,name,cat) values ($1,'4900000000077','テスト','snack')",[hc]);
+await as(U.C,"select delete_my_account()");
+ok("1人の家庭は家庭ごと消える", (await db.query(`select count(*)::int n from households where id='${hc}'`)).rows[0].n===0);
+ok("その家庭の辞書の票も消える", (await db.query(`select count(*)::int n from app_private.barcode_votes where household_id='${hc}'`)).rows[0].n===0);
+ok("協力者の情報も消える", (await db.query(`select count(*)::int n from app_private.dict_contributors where user_id='${U.C}'`)).rows[0].n===0);
+ok("他人(X)は影響なし", (await as(U.X,"select count(*)::int n from households"))[0].n===1);
+await throws("ログインなしでは削除できない", ()=>as(null,"select delete_my_account()"));
+console.log(`データベース: 合格 ${pass} / ${pass+fails.length}`);
+assert.deepEqual(fails, []);
+});
