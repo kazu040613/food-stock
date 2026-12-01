@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { PLACE_EXAMPLES } from "@/lib/daily";
+import { placeIcon } from "@/lib/icons";
+import Ico from "./Ico";
 
 /** 日用品の置き場所を選ぶ(家族で作った場所+その場で追加) */
 export default function PlacePicker({ places, value, onChange, onAdd }: {
@@ -22,7 +24,7 @@ export default function PlacePicker({ places, value, onChange, onAdd }: {
     <>
       <div className="chips" style={{ marginTop: 6 }}>
         {places.map((pl) => (
-          <button key={pl} className={"chip" + (value === pl ? " on" : "")} onClick={() => onChange(value === pl ? "" : pl)}>{pl}</button>
+          <button key={pl} className={"chip" + (value === pl ? " on" : "")} onClick={() => onChange(value === pl ? "" : pl)}><Ico h={placeIcon(pl, 20)} />{pl}</button>
         ))}
         {!adding && <button className="chip" onClick={() => setAdding(true)}>＋ 場所を作る</button>}
       </div>
@@ -36,7 +38,7 @@ export default function PlacePicker({ places, value, onChange, onAdd }: {
           </div>
           {examples.length > 0 && (
             <div className="chips" style={{ marginTop: 6 }}>
-              {examples.map((x) => <button key={x} className="chip" onClick={() => add(x)}>＋{x}</button>)}
+              {examples.map((x) => <button key={x} className="chip" onClick={() => add(x)}><Ico h={placeIcon(x, 20)} />{x}</button>)}
               <button className="chip" onClick={() => { setAdding(false); setName(""); }}>やめる</button>
             </div>
           )}

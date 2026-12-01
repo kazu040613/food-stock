@@ -169,6 +169,21 @@ export const ICONS: Record<string, string> = {
   dish_fish: plate(p("M10 28c4-6 12-8 20-5l6-4v12l-6-4c-8 3-16 1-20-4z", SALMON) + dot(15, 26)),
   dish_onigiri: p("M24 9c5 0 15 18 15 25 0 4-4 6-15 6S9 38 9 34c0-7 10-25 15-25z", WHITE) + p("M15 30h18v10c-3 .5-6 .6-9 .6s-6-.1-9-.6z", "#2f3d35") + dot(24, 23, 2.4, "#f5c94e"),
   dish_nabe: pot(p("M12 21c0-4 5-6 12-6s12 2 12 6", "#f4f7e8") + p("M16 19c2-2 5-2 7 0", undefined) + c(29, 18, 2, "#f4b3b3")),
+  // 置き場所(部屋)
+  room_kitchen: r(6, 24, 36, 15, "#e9e2d3", 3) + p("M13 24c0 5 5 8 11 8s11-3 11-8", "#cfe3ee") + p("M24 24V13c0-2 1-3 3-3h3c2 0 3 1 3 3v2", undefined) + dot(33, 19, 1.6, "#8cc7e8"),
+  room_wash: e(24, 14, 9, 9, "#dcebf7") + t("M20 11l3-3M22 15l5-5", WHITE) + r(9, 26, 30, 6, WHITE, 3) + p("M13 32h22l-3 9H16z", "#a6d4c4"),
+  room_bath: c(15, 15, 3, WHITE) + c(22, 11, 2.2, WHITE) + c(29, 16, 3.5, WHITE) + p("M6 24h36v5c0 6-4 9-10 9H16c-6 0-10-3-10-9z", "#8cc7e8") + p("M5 24h38") + p("M13 38l-2 3M35 38l2 3"),
+  room_toilet: r(12, 7, 16, 11, WHITE, 3) + p("M8 20h26c0 8-5 12-11 12l1 7H13l1-8c-4-2-6-6-6-11z", WHITE) + e(21, 20, 13, 3, "#cfe3ee"),
+  room_closet: r(9, 7, 30, 34, "#e3b979", 4) + p("M24 7v34") + c(21, 25, 1.4, K) + c(27, 25, 1.4, K) + p("M9 36h30", undefined),
+  room_door: p("M6 41h36") + r(13, 7, 22, 34, "#c98a5a", 3) + r(17, 11, 14, 11, "#e3b979", 2) + c(30, 28, 1.8, YELLOW),
+  room_sofa: p("M10 23c0-4 2-6 6-6h16c4 0 6 2 6 6v3H10z", "#9fd3a8") + r(5, 24, 38, 11, "#7cc08f", 5) + p("M10 35v4M38 35v4") + t("M24 26v8"),
+  room_bed: r(6, 13, 7, 26, "#c98a5a", 2) + r(10, 23, 33, 10, WHITE, 3) + p("M22 23h21v10H22z", "#f2a3b6") + e(17, 20, 5, 3, WHITE) + p("M10 33v6M42 33v6"),
+  room_shelf: r(9, 7, 30, 34, "#e3b979", 3) + p("M9 18h30M9 29h30") + r(13, 11, 5, 7, "#8cc7e8", 1) + r(20, 12, 5, 6, "#f2a3b6", 1) + r(28, 22, 7, 7, "#f5c94e", 1) + r(14, 33, 9, 8, "#9fd3a8", 1),
+  room_drawer: r(9, 8, 30, 32, "#e3b979", 4) + p("M9 19h30M9 30h30") + p("M21 13.5h6M21 24.5h6M21 35h6"),
+  room_shed: p("M7 22L24 9l17 13", undefined) + p("M10 20v20h28V20L24 10z", "#c9c2b4") + r(19, 27, 10, 13, "#8c8a86", 1),
+  room_plant: p("M24 28c0-8-4-14-10-15 0 7 4 12 10 15zM24 28c0-8 4-14 10-15 0 7-4 12-10 15z", "#7cc08f") + p("M24 28v-4") + p("M15 28h18l-3 12H18z", "#e3a66b"),
+  room_car: p("M8 30v-5l5-9h20l6 9v5c0 2-1 3-3 3H11c-2 0-3-1-3-3z", "#f07a62") + p("M15 18h18l4 7H11z", "#dcebf7") + c(15, 33, 4, "#5b5a57") + c(33, 33, 4, "#5b5a57"),
+  room_desk: r(7, 22, 34, 5, "#c98a5a", 2) + p("M10 27v13M38 27v13") + r(14, 9, 18, 12, "#dcebf7", 2) + p("M23 21v1"),
   // 画面の小さな記号
   folder: p("M6 14c0-2 1-3 3-3h10l4 4h16c2 0 3 1 3 3v19c0 2-1 3-3 3H9c-2 0-3-1-3-3z", "#f5c94e") + p("M6 20h36", undefined),
   folder_open: p("M6 14c0-2 1-3 3-3h10l4 4h14c2 0 3 1 3 3v3", "#f5c94e") + p("M9 21h33l-4 16c0 2-1 3-3 3H8c-2 0-3-1-2-3z", "#f8d97a"),
@@ -251,3 +266,34 @@ const EMOJI_RE = new RegExp(Object.keys(EMOJI_ICON).map((k) => k.replace(/\uFE0F
 /** HTML の中の絵文字をアイコンに置きかえる */
 export const withIcons = (html: string, size = 18) =>
   html.replace(EMOJI_RE, (m) => iconSvg(EMOJI_ICON[m] ?? EMOJI_ICON[m + "\uFE0F"] ?? EMOJI_ICON[m.replace(/\uFE0F/g, "")], size) || m);
+
+/* ---------- 置き場所のアイコン(名前から自動) ---------- */
+const PLACE_WORDS: [string, string[]][] = [
+  ["room_kitchen", ["キッチン", "台所", "シンク", "流し"]], ["room_wash", ["洗面", "脱衣"]], ["room_bath", ["風呂", "浴室", "バス"]],
+  ["room_toilet", ["トイレ", "お手洗い"]], ["room_door", ["玄関", "下駄箱", "靴箱"]], ["room_closet", ["押し入れ", "押入", "クローゼット", "収納", "納戸"]],
+  ["room_sofa", ["リビング", "居間"]], ["room_bed", ["寝室", "ベッド"]], ["room_drawer", ["引き出し", "引出", "チェスト", "タンス", "箪笥"]],
+  ["room_shelf", ["棚", "ラック", "パントリー"]], ["room_shed", ["物置", "倉庫", "ガレージ"]], ["room_plant", ["ベランダ", "庭", "バルコニー"]],
+  ["room_car", ["車"]], ["fridge", ["冷蔵庫"]], ["room_desk", ["書斎", "机", "デスク", "仕事部屋"]],
+];
+const PLACE_COLORS = ["#f7b2a6", "#f5c94e", "#9fd3a8", "#8cc7e8", "#c7b3e6", "#f2a3b6", "#f6b26b", "#a6d4c4"];
+/** 名前から色を選ぶ(同じ名前ならいつも同じ色) */
+export const placeColor = (name: string) => {
+  let h = 0;
+  for (const ch of name) h = (h * 31 + ch.codePointAt(0)!) >>> 0;
+  return PLACE_COLORS[h % PLACE_COLORS.length];
+};
+const escX = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
+/** 名前に合う部屋の絵。なければ、名前の色と頭文字のフォルダーを作る */
+export function placeIcon(name: string, size = 40) {
+  const id = PLACE_WORDS.find(([, ws]) => ws.some((w) => name.includes(w)))?.[0];
+  if (id) return iconSvg(id, size);
+  const col = placeColor(name);
+  const n = parseInt(col.slice(1), 16), mix = (v: number) => Math.round(v + (255 - v) * 0.6);
+  const light = `rgb(${mix(n >> 16)},${mix((n >> 8) & 255)},${mix(n & 255)})`;
+  const ch = escX([...name.trim()][0] ?? "?");
+  const body = p("M6 15c0-3 2-5 5-5h8c2 0 3 1 4 2l2 2h12c3 0 5 2 5 5v17c0 3-2 5-5 5H11c-3 0-5-2-5-5z", col)
+    + p("M6 20c0-2 2-3 4-3h28c2 0 4 1 4 3v14c0 3-2 5-5 5H11c-3 0-5-2-5-5z", light)
+    + `<text x="24" y="34.5" text-anchor="middle" font-size="15" font-weight="800" fill="${K}" font-family="'Hiragino Maru Gothic ProN','Hiragino Sans','Noto Sans JP',sans-serif">${ch}</text>`
+    + `<circle cx="12.5" cy="31" r="2.2" fill="#f2a3b6"/><circle cx="35.5" cy="31" r="2.2" fill="#f2a3b6"/>`;
+  return `<svg class="ico" width="${size}" height="${size}" viewBox="0 0 48 48" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+}

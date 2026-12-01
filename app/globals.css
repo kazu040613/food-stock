@@ -459,3 +459,7 @@ html,body{overflow-x:hidden;max-width:100%}
 .folder-head .ttl small{font-size:12px;color:var(--sub)}
 .add-here{display:block;width:100%;margin-top:16px;padding:14px;border-radius:14px;border:2px dashed var(--accent);color:var(--accent);font-weight:700;background:transparent}
 .preset-bar{background:var(--accent-soft);color:var(--accent);border-radius:12px;padding:10px 12px;font-size:14px;font-weight:700;margin-bottom:10px}
+.folder-ic{display:inline-flex;align-items:center;justify-content:center;width:58px;height:58px;border-radius:16px}
+.folder-ic.sm{width:42px;height:42px;border-radius:12px}
+.folder-ic.xs{width:36px;height:36px;border-radius:10px;flex:none}
+.chip .ico-w{margin-right:2px}

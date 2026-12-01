@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Sheet from "./Sheet";
 import Ico from "./Ico";
-import { withIcons } from "@/lib/icons";
+import { placeColor, placeIcon, withIcons } from "@/lib/icons";
 import { PLACE_EXAMPLES } from "@/lib/daily";
 import type { Item } from "@/lib/types";
 
@@ -40,7 +40,7 @@ export default function PlacesSheet({ open, places, items, onClose, onSave }: {
   return (
     <Sheet open={open} onClose={onClose}>
       <div className="nm" style={{ fontSize: 18, fontWeight: 900 }}><Ico h={withIcons("📍", 22)} /> 置き場所を編集</div>
-      <p className="hint" style={{ marginTop: 4 }}>名前を変えると、そこにある日用品もいっしょに変わります</p>
+      <p className="hint" style={{ marginTop: 4 }}>絵は名前から自動で決まります。名前を変えると、そこにある日用品もいっしょに変わります</p>
 
       <div className="place-edit">
         {!rows.length && <div className="note" style={{ marginTop: 0 }}>まだ置き場所がありません。下の「＋ 追加」から作れます</div>}
@@ -50,6 +50,7 @@ export default function PlacesSheet({ open, places, items, onClose, onSave }: {
               <button onClick={() => move(n, -1)} disabled={n === 0} aria-label="上へ">▲</button>
               <button onClick={() => move(n, 1)} disabled={n === rows.length - 1} aria-label="下へ">▼</button>
             </div>
+            <span className="folder-ic xs" style={{ background: placeColor(r.name.trim() || "?") + "55" }}><Ico h={placeIcon(r.name.trim() || "?", 26)} /></span>
             <input value={r.name} placeholder="例:洗面所の下の棚"
               onChange={(e) => setRows(rows.map((y, j) => (j === n ? { ...y, name: e.target.value } : y)))} />
             <small>{count(r.old)}品</small>
@@ -60,7 +61,7 @@ export default function PlacesSheet({ open, places, items, onClose, onSave }: {
 
       <div className="chips" style={{ marginTop: 10 }}>
         <button className="chip" onClick={() => setRows([...rows, { old: null, name: "" }])}>＋ 追加</button>
-        {examples.map((x) => <button key={x} className="chip" onClick={() => setRows([...rows, { old: null, name: x }])}>＋{x}</button>)}
+        {examples.map((x) => <button key={x} className="chip" onClick={() => setRows([...rows, { old: null, name: x }])}><Ico h={placeIcon(x, 20)} />{x}</button>)}
       </div>
 
       {moving > 0 && <div className="hint" style={{ color: "var(--red)" }}>消した場所にある{moving}品は「場所未設定」になります</div>}

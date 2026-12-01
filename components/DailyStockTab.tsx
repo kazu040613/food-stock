@@ -5,7 +5,7 @@ import SwipeRow from "./SwipeRow";
 import Ico from "./Ico";
 import Tx from "./Tx";
 import { DAILY_CATS } from "@/lib/daily";
-import { iconSvg, withIcons } from "@/lib/icons";
+import { iconSvg, placeColor, placeIcon, withIcons } from "@/lib/icons";
 import { badge, catIcon, emojiOf, qtyText, status } from "@/lib/logic";
 import type { Item } from "@/lib/types";
 
@@ -88,7 +88,7 @@ export default function DailyStockTab({ items, places, folder, setFolder, onDeta
               return (
                 <button key={pl} className={"folder" + (pl === NO_PLACE ? " none" : "")} onClick={() => setFolder(pl)}>
                   {low > 0 && <span className="dot"><Ico h={withIcons("🛒", 12)} />{low}</span>}
-                  <Ico h={iconSvg("folder", 40)} />
+                  <span className="folder-ic" style={{ background: pl === NO_PLACE ? "#ece7dd" : placeColor(pl) + "55" }}><Ico h={pl === NO_PLACE ? iconSvg("box", 40) : placeIcon(pl, 40)} /></span>
                   <b>{pl}</b>
                   <small>{g.length}品</small>
                   <span className="peek">{g.slice(0, 4).map((i) => <Ico key={i.id} h={emojiOf(i, [], 16)} />)}</span>
@@ -104,10 +104,10 @@ export default function DailyStockTab({ items, places, folder, setFolder, onDeta
         <>
           <div className="folder-head">
             <button className="back" onClick={() => setFolder(null)}>‹ 場所の一覧</button>
-            <div className="ttl"><Ico h={iconSvg("folder_open", 30)} /><b>{cur}</b><small>{inCur.length}品</small></div>
+            <div className="ttl"><span className="folder-ic sm" style={{ background: cur === NO_PLACE ? "#ece7dd" : placeColor(cur) + "55" }}><Ico h={cur === NO_PLACE ? iconSvg("box", 30) : placeIcon(cur, 30)} /></span><b>{cur}</b><small>{inCur.length}品</small></div>
           </div>
           {!inCur.length
-            ? <div className="empty"><span className="e"><Ico h={iconSvg("folder_open", 48)} /></span>この場所にはまだ何もありません</div>
+            ? <div className="empty"><span className="e"><Ico h={cur === NO_PLACE ? iconSvg("box", 48) : placeIcon(cur, 48)} /></span>この場所にはまだ何もありません</div>
             : DAILY_CATS.map((c) => {
               const rows = inCur.filter((i) => (DAILY_CATS.some((x) => x.id === i.cat) ? i.cat : "d_other") === c.id).sort(byName);
               if (!rows.length) return null;
