@@ -215,7 +215,6 @@ export default function DailyAddTab(p: Props) {
               </select>
             </label>
           </div>
-          {f.qty > 1 && <div className="hint">使っているもの1{f.unit}＋予備{f.qty - 1}{f.unit}として表示します</div>}
 
           <div className="block">
             <label className="toggle" style={{ marginLeft: 0 }}>

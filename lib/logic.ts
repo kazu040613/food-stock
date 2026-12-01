@@ -209,7 +209,8 @@ export const isLow = (i: Item) => Boolean(i.low_at);
 /** 予備として数えるもの(調味料・主食・缶詰など、本・袋・箱で持つもの) */
 const SPARE_CATS = ["season", "staple", "processed", "snack"];
 const SPARE_UNITS = ["本", "瓶", "箱", "袋", "缶", "kg"];
-export const hasSpareStyle = (i: Pick<Item, "cat" | "unit" | "kind">) => isDaily(i) || SPARE_CATS.includes(i.cat) || SPARE_UNITS.includes(i.unit);
+/** 日用品は「ストックにある時点で予備」なので、予備の数え方をしない(9箱は9箱と表示) */
+export const hasSpareStyle = (i: Pick<Item, "cat" | "unit" | "kind">) => !isDaily(i) && !isDailyCat(i.cat) && (SPARE_CATS.includes(i.cat) || SPARE_UNITS.includes(i.unit));
 /** 予備の数(使いかけ1つを除いた数。予備の考え方をしない食品は0) */
 export const spareCount = (i: Item) => (hasSpareStyle(i) && i.qty > 1 ? Math.floor(i.qty - 1) : 0);
 /** 数量の表示:「1本＋予備1」または「3個」 */
