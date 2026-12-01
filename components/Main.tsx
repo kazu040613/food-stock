@@ -50,7 +50,7 @@ export default function Main({ session, householdId, onLeft }: {
   const [mode, setModeState] = useState<Kind>("food");
   useEffect(() => { try { if (localStorage.getItem("food-stock-mode") === "daily") setModeState("daily"); } catch {} }, []);
   const setMode = (m: Kind) => {
-    setModeState(m); setEditing(null); setDetail(null);
+    setModeState(m); setEditing(null); setDetail(null); setScan(null);
     if (m === "daily" && tab === "recipe") setTab("add");
     try { localStorage.setItem("food-stock-mode", m); } catch {}
   };
@@ -452,7 +452,8 @@ export default function Main({ session, householdId, onLeft }: {
     patchItem(it, { place: place || null }, place ? `${esc(it.name)} を 📍${esc(place)} にしました` : undefined);
 
   const startEdit = (it: Item) => { setDetail(null); setEditing(it); setTab("add"); window.scrollTo({ top: 0 }); };
-  const goTab = (t: Tab, place?: string) => { setAddPreset(""); if (place) setStockPlace(place); setTab(t); window.scrollTo({ top: 0 }); };
+  /** タブを移る(登録画面の入力・読み取り結果・編集中の状態は消す) */
+  const goTab = (t: Tab, place?: string) => { setAddPreset(""); setEditing(null); setScan(null); if (place) setStockPlace(place); setTab(t); window.scrollTo({ top: 0 }); };
 
   /* ---------- 画面 ---------- */
   if (loading) return <Spinner />;
