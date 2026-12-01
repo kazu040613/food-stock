@@ -22,8 +22,9 @@ import DailySheet from "./DailySheet";
 import PlacesSheet from "./PlacesSheet";
 import type { Kind } from "@/lib/types";
 import Ico from "./Ico";
+import Spinner from "./Spinner";
 import Tx from "./Tx";
-import { iconSvg } from "@/lib/icons";
+import { iconSvg, SPIN_POOL } from "@/lib/icons";
 
 type Tab = "add" | "stock" | "shop" | "recipe";
 type Step = { kind: "insert"; id: string } | { kind: "delete"; item: Item } | { kind: "update"; before: Item };
@@ -58,6 +59,7 @@ export default function Main({ session, householdId, onLeft }: {
   const [editing, setEditing] = useState<Item | null>(null);
   const [settings, setSettings] = useState(false);
   const [placesOpen, setPlacesOpen] = useState(false);
+  const [headIcon, setHeadIcon] = useState("can");
   const [dailyFolder, setDailyFolder] = useState<string | null>(null); // 開いている置き場所
   const [addPreset, setAddPreset] = useState(""); // フォルダーから「ここに追加」したときの置き場所
   const [scanning, setScanning] = useState(false);
@@ -437,7 +439,7 @@ export default function Main({ session, householdId, onLeft }: {
   const goTab = (t: Tab, place?: string) => { setAddPreset(""); if (place) setStockPlace(place); setTab(t); window.scrollTo({ top: 0 }); };
 
   /* ---------- 画面 ---------- */
-  if (loading) return <div className="center"><div className="can-spin"><Ico h={iconSvg("can", 64)} /></div></div>;
+  if (loading) return <Spinner />;
   if (loadErr || !household) {
     return (
       <div className="center"><div className="card auth">
@@ -458,7 +460,11 @@ export default function Main({ session, householdId, onLeft }: {
     <>
       <div className="app">
         <header>
-          <button className="head-can" onClick={(e) => { const el = e.currentTarget; el.classList.remove("spin1"); void el.offsetWidth; el.classList.add("spin1"); }} aria-label="くるっ"><Ico h={iconSvg("can", 34)} /></button>
+          <button className="head-can" onClick={(e) => {
+            const el = e.currentTarget; el.classList.remove("spin1"); void el.offsetWidth; el.classList.add("spin1");
+            // くるっと回って、別の食品・日用品に変身
+            setTimeout(() => setHeadIcon(SPIN_POOL[Math.floor(Math.random() * SPIN_POOL.length)]), 300);
+          }} aria-label="くるっ"><Ico h={iconSvg(headIcon, 34)} /></button>
           <h1>{household.name}のストック</h1>
           <span className="date">{md(addDays(0))}</span>
           <button className="head-btn" onClick={() => setSettings(true)} aria-label="設定"><Ico h={withIcons("⚙️", 24)} /></button>

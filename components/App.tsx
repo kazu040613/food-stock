@@ -1,6 +1,5 @@
 "use client";
-import Ico from "./Ico";
-import { iconSvg } from "@/lib/icons";
+import Spinner from "./Spinner";
 
 import { useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
@@ -63,7 +62,7 @@ export default function App() {
     );
   }
   if (session === undefined || (session && householdId === undefined)) {
-    return <div className="center"><div className="can-spin"><Ico h={iconSvg("can", 64)} /></div></div>;
+    return <Spinner />;
   }
   if (!session) return <Auth hasInvite={Boolean(invite)} />;
   if (!householdId) {

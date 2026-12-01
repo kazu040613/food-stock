@@ -297,3 +297,6 @@ export function placeIcon(name: string, size = 40) {
     + `<circle cx="12.5" cy="31" r="2.2" fill="#f2a3b6"/><circle cx="35.5" cy="31" r="2.2" fill="#f2a3b6"/>`;
   return `<svg class="ico" width="${size}" height="${size}" viewBox="0 0 48 48" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
 }
+
+/** くるくる回す絵の候補(トマト缶+食品+日用品) */
+export const SPIN_POOL = ["can", "can", ...new Set(Object.values(FOOD_ICON)), ...DAILY_ICON_WORDS.map(([id]) => id)];
