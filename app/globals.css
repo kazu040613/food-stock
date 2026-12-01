@@ -634,3 +634,7 @@ html,body{overflow-x:hidden;max-width:100%}
 .legal ol,.legal ul{padding-left:22px}
 .legal-back{color:var(--sub);font-size:13px}
 .legal-date{margin-top:24px;color:var(--sub);font-size:12px}
+
+/* オフライン表示 */
+.offline-bar{background:#4a5560;color:#fff;font-size:12px;line-height:1.6;padding:8px 14px;border-radius:0 0 12px 12px;margin:0 -2px 6px}
+.offline-bar b{font-size:13px}

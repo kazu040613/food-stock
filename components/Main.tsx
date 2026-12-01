@@ -8,6 +8,7 @@ import { addDays, dueOf, dueStores, emojiOf, guessFoodCat, isDaily, recipeIcon, 
 import type { Barcode, Household, HouseRecipe, Item, ItemDraft, Member, ShoppingItem, Store } from "@/lib/types";
 import AddTab, { type ScanResult } from "./AddTab";
 import { lookupShared } from "@/lib/dict";
+import { fmtAt, isNetErr, isOnline, loadPending, loadSnap, saveSnap, setPending } from "@/lib/offline";
 import StockTab from "./StockTab";
 import RecipeTab from "./RecipeTab";
 import ShopTab from "./ShopTab";
@@ -47,6 +48,7 @@ export default function Main({ session, householdId, onLeft }: {
   const [recipeEdit, setRecipeEdit] = useState<{ open: boolean; r: HouseRecipe | null }>({ open: false, r: null });
   const [loading, setLoading] = useState(true);
   const [loadErr, setLoadErr] = useState("");
+  const [offlineAt, setOfflineAt] = useState<string | null>(null);   // オフラインで表示中のデータの日時
   const [tab, setTab] = useState<Tab>("add");
   const [mode, setModeState] = useState<Kind>("food");
   useEffect(() => { try { if (localStorage.getItem("food-stock-mode") === "daily") setModeState("daily"); } catch {} }, []);
@@ -84,12 +86,27 @@ export default function Main({ session, householdId, onLeft }: {
     toastTimer.current = setTimeout(() => setToast(null), undo || extra ? 5500 : 3200);
   }, []);
   const fail = useCallback((e: { message: string } | null) => {
-    if (e) showToast("⚠️ 保存できませんでした。通信状況を確認してください<br><small>" + esc(e.message) + "</small>");
+    if (!e) return;
+    if (isNetErr(e.message)) showToast("📴 電波がないため保存できませんでした<br><small>電波が戻ってから、もう一度やってください</small>");
+    else showToast("⚠️ 保存できませんでした。通信状況を確認してください<br><small>" + esc(e.message) + "</small>");
   }, [showToast]);
 
   /* ---------- 読み込み ---------- */
   const loadAll = useCallback(async () => {
-    const [h, m, it, bc, rc, sh] = await Promise.all([
+    // 最後に保存しておいた内容を出す(電波がない・弱いとき)
+    const showSnap = () => {
+      const snap = loadSnap(householdId);
+      if (!snap) return false;
+      const pend = loadPending(householdId);
+      setHousehold(snap.household); setMembers(snap.members); setItems(snap.items.map(normItem));
+      setRecipes(snap.recipes); setBarcodes(snap.barcodes);
+      setShopping(snap.shopping.map((r) => (r.id in pend ? { ...r, checked: pend[r.id] } : r)));
+      setOfflineAt(snap.at); setLoading(false);
+      return true;
+    };
+    if (!isOnline() && showSnap()) return;
+
+    const fetchAll = Promise.all([
       supabase.from("households").select("id,name,invite_code,categories,check_intervals,check_log,places,created_at").eq("id", householdId).single(),
       supabase.from("household_members").select("user_id,display_name,role").eq("household_id", householdId),
       supabase.from("items").select("*").eq("household_id", householdId),
@@ -97,18 +114,60 @@ export default function Main({ session, householdId, onLeft }: {
       supabase.from("household_recipes").select("*").eq("household_id", householdId).order("created_at"),
       supabase.from("shopping_items").select("*").eq("household_id", householdId).order("created_at"),
     ]);
-    const e = h.error || m.error || it.error || bc.error || rc.error || sh.error;
-    if (e) { setLoadErr(e.message); setLoading(false); return; }
-    setHousehold(h.data as Household);
-    setMembers((m.data ?? []) as Member[]);
-    setItems(((it.data ?? []) as Item[]).map(normItem));
-    setRecipes((rc.data ?? []) as HouseRecipe[]);
-    setShopping((sh.data ?? []) as ShoppingItem[]);
-    setBarcodes((bc.data ?? []) as Barcode[]);
-    setLoading(false);
+    type R = Awaited<typeof fetchAll>;
+    const apply = ([h, m, it, bc, rc, sh]: R) => {
+      const e = h.error || m.error || it.error || bc.error || rc.error || sh.error;
+      if (e) return e;
+      setOfflineAt(null);
+      setHousehold(h.data as Household);
+      setMembers((m.data ?? []) as Member[]);
+      setItems(((it.data ?? []) as Item[]).map(normItem));
+      setRecipes((rc.data ?? []) as HouseRecipe[]);
+      setShopping((sh.data ?? []) as ShoppingItem[]);
+      setBarcodes((bc.data ?? []) as Barcode[]);
+      setLoading(false);
+      return null;
+    };
+    // 電波が弱くて6秒たっても返ってこなければ、保存しておいた内容を先に出す(届いたら差し替える)
+    const first = await Promise.race([fetchAll, new Promise<null>((r) => setTimeout(() => r(null), 6000))]);
+    if (first === null) {
+      if (showSnap()) { fetchAll.then((r) => apply(r)).catch(() => {}); return; }
+    }
+    const e = apply(first ?? (await fetchAll));
+    if (!e) return;
+    if (isNetErr(e.message) && showSnap()) return;
+    setLoadErr(e.message); setLoading(false);
   }, [householdId]);
 
   useEffect(() => { loadAll(); }, [loadAll]);
+
+  // 電波があるときの最新の内容を、このスマホに保存しておく(オフラインで見るため)
+  useEffect(() => {
+    if (loading || offlineAt || !household) return;
+    const t = setTimeout(() => saveSnap(householdId, { household, members, items, barcodes, recipes, shopping }), 800);
+    return () => clearTimeout(t);
+  }, [loading, offlineAt, household, members, items, barcodes, recipes, shopping, householdId]);
+
+  // オフライン中に付けた買い物リストのチェックを送る
+  const flushPending = useCallback(async () => {
+    const pend = loadPending(householdId);
+    const ids = Object.keys(pend);
+    if (!ids.length) return;
+    for (const id of ids) {
+      const { error } = await supabase.from("shopping_items").update({ checked: pend[id] }).eq("id", id);
+      if (error && isNetErr(error.message)) return;   // まだつながらない
+      delete pend[id];
+      setPending(householdId, pend);
+    }
+  }, [householdId]);
+  useEffect(() => {
+    const on = async () => { await flushPending(); await loadAll(); };
+    const off = () => setOfflineAt((v) => v ?? new Date().toISOString());
+    window.addEventListener("online", on);
+    window.addEventListener("offline", off);
+    if (isOnline()) flushPending();
+    return () => { window.removeEventListener("online", on); window.removeEventListener("offline", off); };
+  }, [flushPending, loadAll]);
 
   // 「期限の日」(お知らせで使う)がずれている・まだ無いものを直しておく
   const dueSynced = useRef(false);
@@ -266,7 +325,16 @@ export default function Main({ session, householdId, onLeft }: {
   };
   const toggleShop = async (r: ShoppingItem) => {
     setShopping((xs) => xs.map((x) => (x.id === r.id ? { ...x, checked: !r.checked } : x)));
-    fail((await supabase.from("shopping_items").update({ checked: !r.checked }).eq("id", r.id)).error);
+    // 電波がなくても、チェックだけは覚えておいて、つながったら送る
+    const queue = () => {
+      setPending(householdId, { ...loadPending(householdId), [r.id]: !r.checked });
+      saveSnap(householdId, { household: household!, members, items, barcodes, recipes,
+        shopping: shopping.map((x) => (x.id === r.id ? { ...x, checked: !r.checked } : x)) });
+    };
+    if (!isOnline()) { queue(); return; }
+    const { error } = await supabase.from("shopping_items").update({ checked: !r.checked }).eq("id", r.id);
+    if (error && isNetErr(error.message)) { queue(); setOfflineAt((v) => v ?? new Date().toISOString()); return; }
+    fail(error);
   };
   const deleteShop = async (r: ShoppingItem) => {
     setShopping((xs) => xs.filter((x) => x.id !== r.id));
@@ -524,6 +592,12 @@ export default function Main({ session, householdId, onLeft }: {
   return (
     <>
       <div className="app">
+        {offlineAt && (
+          <div className="offline-bar">
+            📴 <b>電波がありません</b>({fmtAt(offlineAt)}ごろの内容を表示中)<br />
+            見るのと、買い物リストのチェックはできます。登録や変更は電波が戻ってからにしてください。
+          </div>
+        )}
         <header>
           <button className="head-can" onClick={(e) => {
             const el = e.currentTarget; el.classList.remove("spin1"); void el.offsetWidth; el.classList.add("spin1");
