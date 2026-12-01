@@ -1,83 +1,128 @@
 "use client";
-import Tx from "./Tx";
-import { withIcons } from "@/lib/icons";
 
 import { useState } from "react";
 import SwipeRow from "./SwipeRow";
-import { DAILY_CATS, dailyCat } from "@/lib/daily";
-import { badge, catIcon, emojiOf, qtyText, status } from "@/lib/logic";
 import Ico from "./Ico";
+import Tx from "./Tx";
+import { DAILY_CATS } from "@/lib/daily";
+import { iconSvg, withIcons } from "@/lib/icons";
+import { badge, catIcon, emojiOf, qtyText, status } from "@/lib/logic";
 import type { Item } from "@/lib/types";
 
-const NO_PLACE = "場所未設定";
+export const NO_PLACE = "場所未設定";
 
-export default function DailyStockTab({ items, places, onDetail, onUseOne, onFinish, onEditPlaces }: {
-  items: Item[]; places: string[];
-  onDetail: (i: Item) => void; onUseOne: (i: Item) => void; onFinish: (i: Item) => void; onEditPlaces: () => void;
+/**
+ * 日用品のストック。置き場所をフォルダーのように開いて見る。
+ * folder が null のときは場所の一覧、場所名のときはその中身。
+ */
+export default function DailyStockTab({ items, places, folder, setFolder, onDetail, onUseOne, onFinish, onEditPlaces, onAddHere }: {
+  items: Item[]; places: string[]; folder: string | null; setFolder: (f: string | null) => void;
+  onDetail: (i: Item) => void; onUseOne: (i: Item) => void; onFinish: (i: Item) => void;
+  onEditPlaces: () => void; onAddHere: (place: string) => void;
 }) {
-  const [by, setBy] = useState<"place" | "cat">("place");
   const [q, setQ] = useState("");
   const [onlyLow, setOnlyLow] = useState(false);
 
-  let list = [...items].sort((a, b) => a.name.localeCompare(b.name, "ja"));
-  if (q) { const s = q.toLowerCase(); list = list.filter((i) => (i.name + i.memo + (i.place ?? "")).toLowerCase().includes(s)); }
-  if (onlyLow) list = list.filter((i) => i.low_at);
+  const placeOf = (i: Item) => (i.place && places.includes(i.place) ? i.place : NO_PLACE);
   const lowCount = items.filter((i) => i.low_at).length;
+  const folders = [...places, ...(items.some((i) => placeOf(i) === NO_PLACE) ? [NO_PLACE] : [])];
+  // 開いていたフォルダーが消えていたら一覧へ
+  const cur = folder && folders.includes(folder) ? folder : null;
 
-  const groups: { key: string; label: React.ReactNode; rows: Item[] }[] = by === "place"
-    ? [...places, NO_PLACE, ...[...new Set(items.map((i) => i.place).filter((x): x is string => Boolean(x) && !places.includes(x!)))]]
-        .map((pl) => ({ key: pl, label: <><Ico h={withIcons("📍", 18)} /> {pl}</>, rows: list.filter((i) => (i.place || NO_PLACE) === pl) }))
-    : DAILY_CATS.map((c) => ({ key: c.id, label: <><Ico h={catIcon(c, 18)} /> {c.name}</>, rows: list.filter((i) => (DAILY_CATS.some((x) => x.id === i.cat) ? i.cat : "d_other") === c.id) }));
+  const byName = (a: Item, b: Item) => a.name.localeCompare(b.name, "ja");
+  const searching = q.trim() !== "" || onlyLow;
+  let found: Item[] = [];
+  if (searching) {
+    const s = q.trim().toLowerCase();
+    found = items.filter((i) => (!onlyLow || i.low_at) && (!s || (i.name + i.memo + (i.place ?? "")).toLowerCase().includes(s))).sort(byName);
+  }
+
+  const row = (i: Item, showPlace: boolean) => {
+    const exp = i.type !== "none";
+    const [b, s] = exp ? badge(i) : ["", ""];
+    return (
+      <SwipeRow key={i.id} rightLabel="−1" leftLabel="✓ 使い切った" allowRight={i.qty > 1}
+        onRight={() => onUseOne(i)} onLeft={() => onFinish(i)}>
+        <button className="item" onClick={() => onDetail(i)}>
+          <span className="e"><Ico h={emojiOf(i, [], 30)} /></span>
+          <span className="body">
+            <span className="nm"><span>{i.name}</span>{i.low_at && <span className="tag low"><Ico h={withIcons("🛒", 14)} /></span>}</span>
+            <span className="meta" style={{ display: "block" }}>
+              {showPlace && <Tx s={`📍${placeOf(i)} · `} size={13} />}{qtyText(i)}{i.memo ? " · " + i.memo : ""}
+            </span>
+          </span>
+          {exp && <span className={"badge " + status(i)}><b>{b}</b><small>{s}</small></span>}
+        </button>
+      </SwipeRow>
+    );
+  };
+
+  const inCur = cur ? items.filter((i) => placeOf(i) === cur) : [];
 
   return (
     <div className="tab on">
-      <input className="stock-search" style={{ width: "100%" }} placeholder="日用品を検索" value={q} onChange={(e) => setQ(e.target.value)} />
-      <div className="row" style={{ marginTop: 10, gap: 8 }}>
-        <div className="seg" style={{ marginLeft: 0 }}>
-          <button className={by === "place" ? "on" : ""} onClick={() => setBy("place")}>場所ごと</button>
-          <button className={by === "cat" ? "on" : ""} onClick={() => setBy("cat")}>種類ごと</button>
-        </div>
+      <div className="row" style={{ gap: 8 }}>
+        <input className="stock-search" style={{ flex: 1, minWidth: 0 }} placeholder="日用品を検索(全部の場所から)" value={q} onChange={(e) => setQ(e.target.value)} />
         {lowCount > 0 && (
-          <button className={"chip" + (onlyLow ? " on" : "")} style={{ marginLeft: "auto" }} onClick={() => setOnlyLow(!onlyLow)}>
-            <Ico h={withIcons("🛒", 18)} /> 残りわずか {lowCount}
+          <button className={"chip" + (onlyLow ? " on" : "")} onClick={() => setOnlyLow(!onlyLow)}>
+            <Ico h={withIcons("🛒", 16)} /> {lowCount}
           </button>
         )}
       </div>
 
-      {!list.length ? (
-        <div className="empty"><span className="e">🧻</span>{items.length ? "該当する日用品はありません" : "まだ何もありません。登録タブから追加しましょう"}</div>
-      ) : groups.map((g) => {
-        if (!g.rows.length) return null;
-        return (
-          <div key={g.key}>
-            <div className="group-h">{g.label}<small>{g.rows.length}</small></div>
-            <div className="list">
-              {g.rows.map((i) => {
-                const exp = i.type !== "none";
-                const [b, s] = exp ? badge(i) : ["", ""];
-                return (
-                  <SwipeRow key={i.id} rightLabel="−1" leftLabel="✓ 使い切った" allowRight={i.qty > 1}
-                    onRight={() => onUseOne(i)} onLeft={() => onFinish(i)}>
-                    <button className="item" onClick={() => onDetail(i)}>
-                      <span className="e"><Ico h={emojiOf(i, [], 30)} /></span>
-                      <span className="body">
-                        <span className="nm"><span>{i.name}</span>{i.low_at && <span className="tag low"><Ico h={withIcons("🛒", 18)} /></span>}</span>
-                        <span className="meta" style={{ display: "block" }}>
-                          <Tx s={by === "cat" && i.place ? `📍${i.place} · ` : ""} size={14} />{qtyText(i)}{i.memo ? " · " + i.memo : ""}
-                        </span>
-                      </span>
-                      {exp && <span className={"badge " + status(i)}><b>{b}</b><small>{s}</small></span>}
-                    </button>
-                  </SwipeRow>
-                );
-              })}
-            </div>
+      {searching ? (
+        <>
+          <div className="group-h">{onlyLow ? "残りわずか" : "検索結果"}<small>{found.length}</small></div>
+          {found.length ? <div className="list">{found.map((i) => row(i, true))}</div>
+            : <div className="empty"><span className="e"><Ico h={iconSvg("search", 44)} /></span>見つかりませんでした</div>}
+        </>
+      ) : cur === null ? (
+        <>
+          {!items.length && !places.length && (
+            <div className="empty"><span className="e"><Ico h={iconSvg("folder", 48)} /></span>置き場所(フォルダー)を作って、日用品を入れていきましょう</div>
+          )}
+          <div className="folders">
+            {folders.map((pl) => {
+              const g = items.filter((i) => placeOf(i) === pl);
+              const low = g.filter((i) => i.low_at).length;
+              return (
+                <button key={pl} className={"folder" + (pl === NO_PLACE ? " none" : "")} onClick={() => setFolder(pl)}>
+                  {low > 0 && <span className="dot"><Ico h={withIcons("🛒", 12)} />{low}</span>}
+                  <Ico h={iconSvg("folder", 40)} />
+                  <b>{pl}</b>
+                  <small>{g.length}品</small>
+                  <span className="peek">{g.slice(0, 4).map((i) => <Ico key={i.id} h={emojiOf(i, [], 16)} />)}</span>
+                </button>
+              );
+            })}
+            <button className="folder add" onClick={onEditPlaces}>
+              <span className="plus">＋</span><b>場所を作る</b><small>名前の変更・並べ替えも</small>
+            </button>
           </div>
-        );
-      })}
-      <div style={{ textAlign: "center", marginTop: 24 }}>
-        <button className="chip" onClick={onEditPlaces}><Ico h={withIcons("📍", 18)} /> 置き場所を編集</button>
-      </div>
+        </>
+      ) : (
+        <>
+          <div className="folder-head">
+            <button className="back" onClick={() => setFolder(null)}>‹ 場所の一覧</button>
+            <div className="ttl"><Ico h={iconSvg("folder_open", 30)} /><b>{cur}</b><small>{inCur.length}品</small></div>
+          </div>
+          {!inCur.length
+            ? <div className="empty"><span className="e"><Ico h={iconSvg("folder_open", 48)} /></span>この場所にはまだ何もありません</div>
+            : DAILY_CATS.map((c) => {
+              const rows = inCur.filter((i) => (DAILY_CATS.some((x) => x.id === i.cat) ? i.cat : "d_other") === c.id).sort(byName);
+              if (!rows.length) return null;
+              return (
+                <div key={c.id}>
+                  <div className="group-h"><Ico h={catIcon(c, 18)} /> {c.name}<small>{rows.length}</small></div>
+                  <div className="list">{rows.map((i) => row(i, false))}</div>
+                </div>
+              );
+            })}
+          {cur !== NO_PLACE && (
+            <button className="add-here" onClick={() => onAddHere(cur)}>＋ 「{cur}」に日用品を追加</button>
+          )}
+        </>
+      )}
     </div>
   );
 }

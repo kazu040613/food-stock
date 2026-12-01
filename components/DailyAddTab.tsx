@@ -12,7 +12,7 @@ import type { ScanResult } from "./AddTab";
 import PlacePicker from "./PlacePicker";
 
 type Props = {
-  items: Item[]; barcodes: Barcode[]; places: string[];
+  items: Item[]; barcodes: Barcode[]; places: string[]; defaultPlace?: string; onSaved?: () => void;
   editing: Item | null; setEditing: (i: Item | null) => void; scan: ScanResult | null;
   onScan: () => void; onSave: (d: ItemDraft[], editingId?: string) => void; onDelete: (i: Item) => void;
   onDetail: (i: Item) => void; onAddTo: (it: Item, n: number) => void; onAddPlace: (name: string) => void;
@@ -21,8 +21,8 @@ type Props = {
 
 const EXP_DATES: [number, string][] = [[30, "1ヶ月"], [90, "3ヶ月"], [180, "半年"], [365, "1年"], [730, "2年"]];
 
-const empty = () => ({
-  name: "", cat: "d_other", place: "" as string, qty: 1, unit: "個", memo: "", code: "",
+const empty = (place = "") => ({
+  name: "", cat: "d_other", place, qty: 1, unit: "個", memo: "", code: "",
   hasExp: false, date: addDays(365),
 });
 
@@ -30,7 +30,7 @@ const catIconId = (id: string) => ({ d_clean: "spray", d_paper: "toiletpaper", d
 
 export default function DailyAddTab(p: Props) {
   const { items, barcodes } = p;
-  const [f, setF] = useState(empty);
+  const [f, setF] = useState(() => empty(p.defaultPlace));
   const [picked, setPicked] = useState(false);
   const [showCode, setShowCode] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
@@ -38,7 +38,7 @@ export default function DailyAddTab(p: Props) {
   const editing = p.editing;
   const set = (patch: Partial<typeof f>) => setF((x) => ({ ...x, ...patch }));
 
-  const reset = () => { setF(empty()); setPicked(false); setShowCode(false); p.setEditing(null); };
+  const reset = () => { setF(empty(p.defaultPlace)); setPicked(false); setShowCode(false); p.setEditing(null); };
   const scrollToDraft = () => setTimeout(() => draftRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
 
   /** 名前を決めたら、分類・単位・置き場所を前回の内容や名前から入れる */
@@ -49,7 +49,7 @@ export default function DailyAddTab(p: Props) {
       ...x, name,
       cat: known?.cat ?? last?.cat ?? guessDailyCat(name) ?? "d_other",
       unit: known?.unit ?? last?.unit ?? dailyUnitOf(name) ?? "個",
-      place: known?.place ?? last?.place ?? x.place ?? "",
+      place: p.defaultPlace || known?.place || last?.place || x.place || "",
     }));
     setPicked(true);
     scrollToDraft();
@@ -69,7 +69,7 @@ export default function DailyAddTab(p: Props) {
     if (!p.scan) return;
     const known = barcodes.find((b) => b.code === p.scan!.code);
     p.setEditing(null);
-    setF(empty());
+    setF(empty(p.defaultPlace));
     if (known) {
       pick(known.name, known);
       p.toast(`${emojiOf({ ...known, kind: "daily" }, [], 22)} ${esc(known.name)}<br>数を確認して登録してね`);
@@ -93,6 +93,7 @@ export default function DailyAddTab(p: Props) {
     };
     if (editing) p.onSave([draft], editing.id); else p.onSave([draft]);
     reset();
+    if (!editing) p.onSaved?.();
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
@@ -135,6 +136,7 @@ export default function DailyAddTab(p: Props) {
         </div>
       )}
 
+      {p.defaultPlace && !editing && <div className="preset-bar"><Tx s={`📍「${p.defaultPlace}」に追加します`} size={16} /></div>}
       <div className={"search-box" + (q ? " has" : "")}>
         <span className="lead"><Ico h={withIcons("🔍", 22)} /></span>
         <input ref={nameRef} placeholder="日用品の名前(例:トイレットペーパー)" autoComplete="off" value={f.name}

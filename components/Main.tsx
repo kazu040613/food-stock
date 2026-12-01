@@ -58,6 +58,8 @@ export default function Main({ session, householdId, onLeft }: {
   const [editing, setEditing] = useState<Item | null>(null);
   const [settings, setSettings] = useState(false);
   const [placesOpen, setPlacesOpen] = useState(false);
+  const [dailyFolder, setDailyFolder] = useState<string | null>(null); // 開いている置き場所
+  const [addPreset, setAddPreset] = useState(""); // フォルダーから「ここに追加」したときの置き場所
   const [scanning, setScanning] = useState(false);
   const [scan, setScan] = useState<ScanResult | null>(null);
   const [recent, setRecent] = useState<string[]>([]);
@@ -432,7 +434,7 @@ export default function Main({ session, householdId, onLeft }: {
     patchItem(it, { place: place || null }, place ? `${esc(it.name)} を 📍${esc(place)} にしました` : undefined);
 
   const startEdit = (it: Item) => { setDetail(null); setEditing(it); setTab("add"); window.scrollTo({ top: 0 }); };
-  const goTab = (t: Tab, place?: string) => { if (place) setStockPlace(place); setTab(t); window.scrollTo({ top: 0 }); };
+  const goTab = (t: Tab, place?: string) => { setAddPreset(""); if (place) setStockPlace(place); setTab(t); window.scrollTo({ top: 0 }); };
 
   /* ---------- 画面 ---------- */
   if (loading) return <div className="center"><div className="can-spin"><Ico h={iconSvg("can", 64)} /></div></div>;
@@ -467,13 +469,15 @@ export default function Main({ session, householdId, onLeft }: {
         </div>
 
         {mode === "daily" && tab === "add" && (
-          <DailyAddTab items={daily} barcodes={barcodes} places={places}
+          <DailyAddTab items={daily} barcodes={barcodes} places={places} defaultPlace={addPreset}
+            onSaved={addPreset ? () => goTab("stock") : undefined}
             editing={editing} setEditing={setEditing} scan={scan}
             onScan={() => setScanning(true)} onSave={saveItem} onDelete={(it) => removeItem(it, "削除しました")}
             onDetail={setDetail} onAddTo={addToExisting} onAddPlace={addPlace} toast={showToast} />
         )}
         {mode === "daily" && tab === "stock" && (
-          <DailyStockTab items={daily} places={places} onDetail={setDetail}
+          <DailyStockTab items={daily} places={places} folder={dailyFolder} setFolder={setDailyFolder} onDetail={setDetail}
+            onAddHere={(pl) => { setEditing(null); setTab("add"); setAddPreset(pl); window.scrollTo({ top: 0 }); }}
             onUseOne={consumeOne} onFinish={(it) => removeItem(it, "使い切りました 🎉")} onEditPlaces={() => setPlacesOpen(true)} />
         )}
         {mode === "food" && tab === "add" && (

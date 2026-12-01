@@ -170,6 +170,8 @@ export const ICONS: Record<string, string> = {
   dish_onigiri: p("M24 9c5 0 15 18 15 25 0 4-4 6-15 6S9 38 9 34c0-7 10-25 15-25z", WHITE) + p("M15 30h18v10c-3 .5-6 .6-9 .6s-6-.1-9-.6z", "#2f3d35") + dot(24, 23, 2.4, "#f5c94e"),
   dish_nabe: pot(p("M12 21c0-4 5-6 12-6s12 2 12 6", "#f4f7e8") + p("M16 19c2-2 5-2 7 0", undefined) + c(29, 18, 2, "#f4b3b3")),
   // 画面の小さな記号
+  folder: p("M6 14c0-2 1-3 3-3h10l4 4h16c2 0 3 1 3 3v19c0 2-1 3-3 3H9c-2 0-3-1-3-3z", "#f5c94e") + p("M6 20h36", undefined),
+  folder_open: p("M6 14c0-2 1-3 3-3h10l4 4h14c2 0 3 1 3 3v3", "#f5c94e") + p("M9 21h33l-4 16c0 2-1 3-3 3H8c-2 0-3-1-2-3z", "#f8d97a"),
   pin: p("M24 41c-6-8-12-14-12-21a12 12 0 0 1 24 0c0 7-6 13-12 21z", RED) + c(24, 20, 4, WHITE),
   pencil: p("M10 38l3-9 19-19 6 6-19 19z", YELLOW) + p("M29 13l6 6") + p("M10 38l3-9 6 6z", LBEIGE),
   broom: fat("M34 8L22 26", BROWN, 3) + p("M18 22l8 6-4 12c-6-1-11-5-13-10z", "#f0c35a") + t("M15 30l7 3M17 26l7 4"),

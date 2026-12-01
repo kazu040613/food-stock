@@ -440,3 +440,22 @@ html,body{overflow-x:hidden;max-width:100%}
 .place-move button{font-size:10px;line-height:1;padding:3px 5px;border-radius:6px;background:#fff;color:var(--sub)}
 .place-move button:disabled{opacity:.3}
 .place-del{width:32px;height:32px;border-radius:10px;background:#fff;flex:none}
+
+/* 日用品のフォルダー */
+.folders{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.folder{position:relative;background:var(--card);border-radius:18px;padding:14px 12px 12px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+.folder b{font-size:15px;margin-top:4px;word-break:break-all}
+.folder small{font-size:12px;color:var(--sub)}
+.folder .peek{display:flex;gap:3px;margin-top:6px;min-height:16px}
+.folder .dot{position:absolute;top:10px;right:10px;display:inline-flex;align-items:center;gap:2px;background:var(--orange);color:#fff;font-size:11px;font-weight:700;border-radius:999px;padding:2px 7px 2px 5px}
+.folder .dot .ico{filter:brightness(10)}
+.folder.none{background:var(--soft)}
+.folder.add{border:2px dashed var(--line);background:transparent;box-shadow:none;justify-content:center}
+.folder.add .plus{font-size:26px;color:var(--accent);line-height:1}
+.folder-head{margin-top:12px}
+.folder-head .back{font-size:14px;color:var(--accent);font-weight:700;padding:4px 0}
+.folder-head .ttl{display:flex;align-items:center;gap:8px;margin-top:4px}
+.folder-head .ttl b{font-size:20px}
+.folder-head .ttl small{font-size:12px;color:var(--sub)}
+.add-here{display:block;width:100%;margin-top:16px;padding:14px;border-radius:14px;border:2px dashed var(--accent);color:var(--accent);font-weight:700;background:transparent}
+.preset-bar{background:var(--accent-soft);color:var(--accent);border-radius:12px;padding:10px 12px;font-size:14px;font-weight:700;margin-bottom:10px}
