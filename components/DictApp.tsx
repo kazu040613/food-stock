@@ -129,7 +129,7 @@ export default function DictApp() {
     supabase.from("households").select("categories").eq("id", hid).single().then(({ data }) => setCats((data?.categories ?? []) as Category[]));
     supabase.from("dict_entries").select("*").eq("household_id", hid).order("updated_at", { ascending: false })
       .then(({ data }) => {
-        const xs = (data ?? []) as DictEntry[];
+        const xs = (Array.isArray(data) ? data : []) as DictEntry[];
         setMine(xs);
         // 何か登録したことがある人には、説明は閉じた状態で出す
         if (!guideInit.current) { guideInit.current = true; if (xs.length) setGuideOpen(false); }
