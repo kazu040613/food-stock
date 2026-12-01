@@ -7,6 +7,7 @@ import { supabase } from "@/lib/supabase";
 import { addDays, dueOf, dueStores, emojiOf, recipeIcon, storeIcon, esc, fmtQty, sameThing, shopCat, freezeDays, isUrgent, lookupFood, md, normItem, qtyText, S, sameStock, SI, spareCount, type AnyRecipe } from "@/lib/logic";
 import type { Barcode, Household, HouseRecipe, Item, ItemDraft, Member, ShoppingItem, Store } from "@/lib/types";
 import AddTab, { type ScanResult } from "./AddTab";
+import { lookupShared } from "@/lib/dict";
 import StockTab from "./StockTab";
 import RecipeTab from "./RecipeTab";
 import ShopTab from "./ShopTab";
@@ -596,11 +597,14 @@ export default function Main({ session, householdId, onLeft }: {
       {scanning && (
         <Scanner
           onClose={() => setScanning(false)}
-          onResult={(code) => {
+          onResult={async (code) => {
             setScanning(false); setTab("add");
             const bc = barcodes.find((b) => b.code === code);
-            if (bc) setMode(bc.kind === "daily" ? "daily" : "food");
-            setScan({ code, nonce: Date.now() });
+            // わが家で未登録なら、みんなの辞書をひく
+            const hit = bc ? null : await lookupShared(code);
+            const kind = bc?.kind ?? hit?.kind;
+            if (kind) setMode(kind === "daily" ? "daily" : "food");
+            setScan({ code, nonce: Date.now(), hit });
           }}
         />
       )}

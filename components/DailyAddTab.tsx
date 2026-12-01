@@ -75,8 +75,14 @@ export default function DailyAddTab(p: Props) {
       p.toast(`${emojiOf({ ...known, kind: "daily" }, [], 22)} ${esc(known.name)}<br>数を確認して登録してね`);
     } else {
       setPicked(false);
-      p.toast("初めての商品です<br>名前を入れると次から自動で出ます");
-      setTimeout(() => nameRef.current?.focus(), 100);
+      const hit = p.scan.hit;
+      if (hit) {
+        pick(hit.name, { ...hit, kind: "daily" });
+        p.toast(`🔍 みんなの辞書で見つかりました<br><b>${esc(hit.name)}</b>(名前が違ったら直してね)`);
+      } else {
+        p.toast("初めての商品です<br>名前を入れると次から自動で出ます(みんなの辞書にも入ります)");
+        setTimeout(() => nameRef.current?.focus(), 100);
+      }
     }
     setF((x) => ({ ...x, code: p.scan!.code }));
     setShowCode(true);

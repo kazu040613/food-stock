@@ -1,5 +1,6 @@
 "use client";
 import { withIcons } from "@/lib/icons";
+import type { SharedHit } from "@/lib/dict";
 import Tx from "./Tx";
 import Ico from "./Ico";
 
@@ -11,7 +12,8 @@ import {
 } from "@/lib/logic";
 import type { Barcode, Category, HouseRecipe, Item, ItemDraft, ItemType, Store } from "@/lib/types";
 
-export type ScanResult = { code: string; nonce: number };
+/** hit = みんなの辞書で見つかった商品(自分の家で未登録のとき) */
+export type ScanResult = { code: string; nonce: number; hit?: SharedHit | null };
 
 type Props = {
   cats: Category[]; items: Item[]; barcodes: Barcode[]; recent: string[]; recipes: HouseRecipe[];
@@ -87,8 +89,14 @@ export default function AddTab(p: Props) {
       p.toast(`${nameIcon(known.name, 22, known.cat)} ${esc(known.name)}<br>期限を選んで登録してね`);
     } else {
       setF({ ...empty(), name: "" }); setPicked(false);
-      p.toast("初めての商品です<br>名前を入れると次から自動で出ます");
-      setTimeout(() => nameRef.current?.focus(), 100);
+      const hit = p.scan.hit;
+      if (hit) {
+        pick(hit.name, hit);
+        p.toast(`🔍 みんなの辞書で見つかりました<br><b>${esc(hit.name)}</b>(名前が違ったら直してね)`);
+      } else {
+        p.toast("初めての商品です<br>名前を入れると次から自動で出ます(みんなの辞書にも入ります)");
+        setTimeout(() => nameRef.current?.focus(), 100);
+      }
     }
     setF((x) => ({ ...x, code: p.scan!.code }));
     setShowCode(true);
