@@ -290,7 +290,7 @@ export default function AddTab(p: Props) {
               <span className="unit">{f.unit || "個"}</span>
               <button onClick={() => set({ qty: f.qty + 1 })}>＋</button>
             </div>
-            <label className="toggle">
+            <label className="toggle adv">
               <input type="checkbox" checked={f.opened} onChange={(e) => set({ opened: e.target.checked })} />
               <span className="sw" />開封済み
             </label>
@@ -378,7 +378,7 @@ export default function AddTab(p: Props) {
         </div>
       )}
 
-      <div className="h2">いまのストック <span className="sub">{items.length}品</span>
+      <div className="h2 adv">いまのストック <span className="sub">{items.length}品</span>
         <button className="link" onClick={() => p.onGo("stock", "all")}>一覧へ →</button></div>
       <div className="places">
         {STORES.map((k) => {
@@ -395,7 +395,7 @@ export default function AddTab(p: Props) {
 
       {items.some((i) => i.low_at) && (
         <>
-          <div className="h2"><Ico h={withIcons("🛒", 18)} /> 残りわずか <span className="sub">買い物のときにチェック</span></div>
+          <div className="h2 adv"><Ico h={withIcons("🛒", 18)} /> 残りわずか <span className="sub">買い物のときにチェック</span></div>
           <div className="low-list">
             {items.filter((i) => i.low_at).map((i) => (
               <button key={i.id} className="low-chip" onClick={() => p.onDetail(i)}>
@@ -420,7 +420,7 @@ export default function AddTab(p: Props) {
 
       {top && (
         <>
-          <div className="h2"><Ico h={withIcons("🍳", 18)} /> 今日のおすすめ</div>
+          <div className="h2 adv"><Ico h={withIcons("🍳", 18)} /> 今日のおすすめ</div>
           <button className="rmini" onClick={() => p.onGo("recipe")}>
             <span className="e"><Ico h={recipeIcon(top.r, 30)} /></span>
             <div><b>{top.r.n}</b><small>{top.hot.length ? top.hot.map((x) => x.name).join("・") + " を使い切れる" : "今ある食材で作れます"}</small></div>

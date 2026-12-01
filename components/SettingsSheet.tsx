@@ -10,8 +10,8 @@ import { intervalOf, PLACE_NAME, storeIcon, STORES } from "@/lib/logic";
 import Ico from "./Ico";
 import NotifySection from "./NotifySection";
 
-export default function SettingsSheet({ session, household, members, onClose, onHousehold, onLeft, toast }: {
-  session: Session; household: Household; members: Member[];
+export default function SettingsSheet({ session, household, members, simple, onSimple, onClose, onHousehold, onLeft, toast }: {
+  session: Session; household: Household; members: Member[]; simple: boolean; onSimple: (v: boolean) => void;
   onClose: () => void; onHousehold: (h: Household) => void; onLeft: () => void; toast: (html: string) => void;
 }) {
   const [show, setShow] = useState(false);
@@ -76,6 +76,15 @@ export default function SettingsSheet({ session, household, members, onClose, on
   return (
     <Sheet open={show} onClose={close}>
         <div className="nm" style={{ fontSize: 18, fontWeight: 900 }}><Ico h={withIcons("⚙️", 18)} /> 設定</div>
+
+        <div className="h2"><Ico h={withIcons("✨", 18)} /> 見た目 <span className="sub">このスマホだけ</span></div>
+        <label className="simple-toggle">
+          <span><b>シンプルモード</b><small>使う機能を「登録・使った・買い物」に絞って、文字を大きくします。冷凍・レシピ・ストック確認などは隠れます(データは消えません)</small></span>
+          <span className="toggle" style={{ marginLeft: 0 }}>
+            <input type="checkbox" checked={simple} onChange={(e) => { onSimple(e.target.checked); toast(e.target.checked ? "シンプルモードにしました" : "ふつうのモードに戻しました"); }} />
+            <span className="sw" />
+          </span>
+        </label>
 
         <div className="h2"><Ico h={withIcons("🏠", 18)} /> 世帯</div>
         <div className="row">

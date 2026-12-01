@@ -60,6 +60,15 @@ export default function Main({ session, householdId, onLeft }: {
   const [settings, setSettings] = useState(false);
   const [placesOpen, setPlacesOpen] = useState(false);
   const [headIcon, setHeadIcon] = useState("can");
+  // シンプルモード(このスマホだけ):機能を「登録・使った・買い物」に絞り、文字を大きく
+  const [simple, setSimpleState] = useState(false);
+  useEffect(() => { try { setSimpleState(localStorage.getItem("food-stock-simple") === "1"); } catch {} }, []);
+  useEffect(() => { document.body.classList.toggle("simple", simple); }, [simple]);
+  const setSimple = (v: boolean) => {
+    setSimpleState(v);
+    if (v && tab === "recipe") setTab("add");
+    try { localStorage.setItem("food-stock-simple", v ? "1" : "0"); } catch {}
+  };
   const [dailyFolder, setDailyFolder] = useState<string | null>(null); // 開いている置き場所
   const [addPreset, setAddPreset] = useState(""); // フォルダーから「ここに追加」したときの置き場所
   const [scanning, setScanning] = useState(false);
@@ -532,7 +541,7 @@ export default function Main({ session, householdId, onLeft }: {
           <ShopTab list={shopping} items={items} cats={cats} mode={mode}
             onAdd={(n, note) => addShopping(n, { note })} onToggle={toggleShop} onDelete={deleteShop} onClearChecked={clearChecked} />
         )}
-        {mode === "food" && tab === "recipe" && (
+        {mode === "food" && !simple && tab === "recipe" && (
           <RecipeTab items={foods} recipes={recipes} onCook={setCooking}
             onShop={(name, recipe) => addShopping(name, { source: "recipe", source_note: recipe })}
             onAdd={() => setRecipeEdit({ open: true, r: null })} onEdit={(r) => setRecipeEdit({ open: true, r })} />
@@ -547,7 +556,7 @@ export default function Main({ session, householdId, onLeft }: {
         <button className={tab === "shop" ? "on" : ""} onClick={() => goTab("shop")}>
           <span className="i"><Ico h={iconSvg("tab_shop", 26, "#f5f1ea")} /></span>買い物{shopping.filter((r) => !r.checked).length > 0 && <span className="b">{shopping.filter((r) => !r.checked).length}</span>}
         </button>
-        {mode === "food" && <button className={tab === "recipe" ? "on" : ""} onClick={() => goTab("recipe")}><span className="i"><Ico h={iconSvg("tab_recipe", 26, "#f5f1ea")} /></span>レシピ</button>}
+        {mode === "food" && !simple && <button className={tab === "recipe" ? "on" : ""} onClick={() => goTab("recipe")}><span className="i"><Ico h={iconSvg("tab_recipe", 26, "#f5f1ea")} /></span>レシピ</button>}
       </nav>
 
       <DailySheet item={isDailyDetail ? detail : null} places={places} onClose={() => setDetail(null)}
@@ -576,7 +585,7 @@ export default function Main({ session, householdId, onLeft }: {
 
       {settings && (
         <SettingsSheet
-          session={session} household={household} members={members}
+          session={session} household={household} members={members} simple={simple} onSimple={setSimple}
           onClose={() => setSettings(false)}
           onHousehold={(h) => setHousehold(h)} onLeft={onLeft} toast={showToast}
         />

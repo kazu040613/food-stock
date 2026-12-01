@@ -106,7 +106,7 @@ export default function StockTab({ cats, items, place, setPlace, onDetail, onEdi
           </div>
         );
       })}
-      <div style={{ textAlign: "center", marginTop: 24 }}>
+      <div className="adv" style={{ textAlign: "center", marginTop: 24 }}>
         <button className="chip" onClick={onEditCats}><Ico h={withIcons("🏷️", 18)} /> カテゴリを編集</button>
       </div>
     </div>
