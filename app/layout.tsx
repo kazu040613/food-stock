@@ -12,6 +12,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  maximumScale: 1, // 入力欄をタップしたときの自動ズーム(左右に動く原因)を防ぐ
   themeColor: "#f5f2eb",
 };
 

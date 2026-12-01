@@ -424,3 +424,9 @@
 .toast .ico{display:inline-block;vertical-align:-6px;margin-right:2px}
 .tx .ico{display:inline-block;vertical-align:-4px;margin-right:2px}
 .tabbar .i .ico{width:28px;height:28px}
+
+/* スマホで左右に動かないように固定 */
+html,body{overflow-x:hidden;max-width:100%}
+.sheet{overflow-x:hidden;overflow-y:auto;touch-action:pan-y}
+.sheet .row > input{min-width:0}
+.sheet input,.sheet select,.sheet textarea{max-width:100%}
