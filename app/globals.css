@@ -605,3 +605,4 @@ html,body{overflow-x:hidden;max-width:100%}
 .bulk-info small{font-size:11px;color:var(--sub)}
 .bulk-extra{padding:8px 10px;border-radius:10px;background:var(--accent);color:#fff;font-weight:700;font-size:12px;white-space:nowrap}
 .bulk-extra:disabled{background:#9aa8b6}
+.dict-sep{font-size:12px;color:var(--sub);background:#fff;border:1px dashed var(--line);border-radius:10px;padding:6px 10px;margin:0 0 10px}

@@ -30,17 +30,19 @@ function guessAll(name: string, kind: Kind, cats: Category[]) {
   const g = guessFoodCat(name), food = lookupFood(name);
   return { cat: pickCat(g, cats), unit: food?.unit ?? (g === "drink" ? "本" : "個"), store: (food?.st ?? (g ? CAT_STORE[g] : "room")) as Store };
 }
-function makeBarcode(hid: string, code: string, name: string, kind: Kind, cat: string, unit: string, store: Store): Barcode {
+/** 辞書づくりの登録。家庭のバーコード記憶(barcodes)とは別の表に入れる(在庫や本体アプリには影響しない) */
+type DictEntry = { household_id: string; code: string; name: string; kind: Kind; cat: string; unit: string; store: Store; type: Barcode["type"] };
+function makeEntry(hid: string, code: string, name: string, kind: Kind, cat: string, unit: string, store: Store): DictEntry {
   const food = kind === "food" ? lookupFood(name) : null;
-  return { household_id: hid, code, name, kind, cat, unit: unit.trim() || "個", place: null,
-    store: kind === "daily" ? "room" : store, type: kind === "daily" ? "none" : (food?.type ?? "shomi"), est: null };
+  return { household_id: hid, code, name, kind, cat, unit: unit.trim() || "個",
+    store: kind === "daily" ? "room" : store, type: kind === "daily" ? "none" : (food?.type ?? "shomi") };
 }
 
 export default function DictApp() {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const [hid, setHid] = useState<string | null | undefined>(undefined);
   const [cats, setCats] = useState<Category[]>([]);
-  const [mine, setMine] = useState<Barcode[]>([]);
+  const [mine, setMine] = useState<DictEntry[]>([]);
   const [f, setF] = useState<Form>(empty());
   const [catTouched, setCatTouched] = useState(false);
   const [note, setNote] = useState("");
@@ -125,9 +127,9 @@ export default function DictApp() {
   useEffect(() => {
     if (!hid) return;
     supabase.from("households").select("categories").eq("id", hid).single().then(({ data }) => setCats((data?.categories ?? []) as Category[]));
-    supabase.from("barcodes").select("*").eq("household_id", hid).order("updated_at", { ascending: false })
+    supabase.from("dict_entries").select("*").eq("household_id", hid).order("updated_at", { ascending: false })
       .then(({ data }) => {
-        const xs = (data ?? []) as Barcode[];
+        const xs = (data ?? []) as DictEntry[];
         setMine(xs);
         // 何か登録したことがある人には、説明は閉じた状態で出す
         if (!guideInit.current) { guideInit.current = true; if (xs.length) setGuideOpen(false); }
@@ -180,8 +182,8 @@ export default function DictApp() {
     if (!validCode(code)) { flash("バーコードの番号は8〜14桁の数字です"); return; }
     if (!name) { nameRef.current?.focus(); return; }
     setBusy(true);
-    const bc = makeBarcode(hid, code, name, f.kind, f.cat, f.unit, f.store);
-    const { error } = await supabase.from("barcodes").upsert(bc);
+    const bc = makeEntry(hid, code, name, f.kind, f.cat, f.unit, f.store);
+    const { error } = await supabase.from("dict_entries").upsert(bc);
     setBusy(false);
     if (error) { flash("保存できませんでした:" + error.message); return; }
     setMine((xs) => [bc, ...xs.filter((x) => x.code !== code)]);
@@ -207,8 +209,8 @@ export default function DictApp() {
     if (!hid) return false;
     const n = name.trim().replace(/\s+/g, " ");
     if (!n) return false;
-    const bc = makeBarcode(hid, q.code, n, kind, cat, unit, store);
-    const { error } = await supabase.from("barcodes").upsert(bc);
+    const bc = makeEntry(hid, q.code, n, kind, cat, unit, store);
+    const { error } = await supabase.from("dict_entries").upsert(bc);
     if (error) { flash("保存できませんでした:" + error.message); return false; }
     setMine((xs) => [bc, ...xs.filter((x) => x.code !== q.code)]);
     setQueue(queueRef.current.filter((x) => x.code !== q.code));
@@ -238,7 +240,7 @@ export default function DictApp() {
 
   const remove = async (code: string) => {
     if (delCode !== code) { setDelCode(code); return; }
-    await supabase.from("barcodes").delete().eq("household_id", hid!).eq("code", code);
+    await supabase.from("dict_entries").delete().eq("household_id", hid!).eq("code", code);
     setMine((xs) => xs.filter((x) => x.code !== code)); setDelCode(null);
     flash("消しました");
   };
@@ -279,6 +281,8 @@ export default function DictApp() {
         <div><b>バーコード辞書づくり</b><small>あなたの登録 {mine.length}件{status.role === "admin" ? "・管理者" : ""}</small></div>
         <button className="dict-out" onClick={() => supabase.auth.signOut()}>ログアウト</button>
       </header>
+
+      <p className="dict-sep">ここで登録した商品は<b>辞書づくり専用</b>です。おうちの在庫や、本体アプリのバーコード登録には入りません。</p>
 
       <div className="dict-stats">
         <div><b>{status.listed}</b><small>みんなの辞書に<br />載った商品</small></div>
@@ -344,6 +348,8 @@ export default function DictApp() {
           <dd>バーコードの番号・商品名・カテゴリ・単位・保存方法だけです。誰が登録したか、家の在庫や置き場所は共有されません。</dd>
           <dt>薬は?</dt>
           <dd>日用品の「薬」カテゴリにしたものは、辞書に載りません。</dd>
+          <dt>おうちの在庫に入っちゃう?</dt>
+          <dd>入りません。ここは辞書づくり専用で、本体アプリの在庫やバーコード登録とは別になっています。ここで消したり直したりしても、本体には影響しません。</dd>
           <dt>同じ商品を2回読んだら?</dt>
           <dd>「登録済みの商品です」と出るので、そのままでOKです。</dd>
         </dl>
