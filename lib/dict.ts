@@ -2,7 +2,7 @@ import { supabase } from "./supabase";
 import type { Barcode } from "./types";
 
 /** みんなで育てるバーコード辞書をひく。見つからなければ null */
-export type SharedHit = Partial<Barcode> & { name: string; households: number };
+export type SharedHit = Partial<Barcode> & { name: string };
 export async function lookupShared(code: string): Promise<SharedHit | null> {
   if (!/^[0-9]{8,14}$/.test(code)) return null;
   const { data, error } = await supabase.rpc("barcode_lookup", { p_code: code });
