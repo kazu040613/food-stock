@@ -463,3 +463,13 @@ html,body{overflow-x:hidden;max-width:100%}
 .folder-ic.sm{width:42px;height:42px;border-radius:12px}
 .folder-ic.xs{width:36px;height:36px;border-radius:10px;flex:none}
 .chip .ico-w{margin-right:2px}
+
+/* お知らせの設定 */
+.notify-box{background:var(--soft);border-radius:16px;padding:12px}
+.notify-what{display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.6}
+.notify-what .ico-w{flex:none;margin-top:2px}
+.notify-hour{display:flex;align-items:center;gap:10px;margin:12px 0 8px;font-size:14px;font-weight:700}
+.notify-hour select{margin-left:auto;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:16px}
+.notify-steps{margin-top:10px;font-size:13px;line-height:1.7;background:#fff;border-radius:12px;padding:10px 12px}
+.notify-steps ol{margin:6px 0 0;padding-left:20px}
+.notify-box .act.full{width:100%}

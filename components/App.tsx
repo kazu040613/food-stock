@@ -7,6 +7,7 @@ import { isConfigured, supabase } from "@/lib/supabase";
 import Auth from "./Auth";
 import Setup from "./Setup";
 import Main from "./Main";
+import { registerSW } from "@/lib/push";
 
 const INVITE_KEY = "food-stock-pending-invite";
 
@@ -15,6 +16,9 @@ export default function App() {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const [householdId, setHouseholdId] = useState<string | null | undefined>(undefined);
   const [invite, setInvite] = useState<string | null>(null);
+
+  // お知らせ用の Service Worker を登録(対応していないブラウザでは何もしない)
+  useEffect(() => { registerSW().catch(() => {}); }, []);
 
   // 招待リンク(?invite=xxxx)を覚えておく
   useEffect(() => {

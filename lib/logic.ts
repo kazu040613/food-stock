@@ -111,6 +111,8 @@ export function longLabel(i: Item): string {
   if (d === 0) return b ? "今日が使い切り目安" : "今日まで";
   return b ? `あと${d}日が目安` : `あと${d}日`;
 }
+/** 保存する「期限の日」(期限なしの日用品は null) */
+export const dueOf = (i: Item): string | null => (i.type === "none" ? null : deadline(i));
 export const byDeadline = (a: Item, b: Item) => deadline(a).localeCompare(deadline(b));
 
 /* ---------- 数量 ---------- */

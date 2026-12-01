@@ -40,6 +40,7 @@ export type Item = {
   low_at?: string | null;     // 「そろそろなくなる」の印を付けた日
   kind?: Kind;                // 食品か日用品か(なければ食品)
   place?: string | null;      // 日用品の置き場所
+  due?: string | null;        // 期限の日(お知らせ用にアプリが計算して保存)
   created_at: string;
 };
 

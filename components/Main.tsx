@@ -4,7 +4,7 @@ import { withIcons } from "@/lib/icons";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
-import { addDays, dueStores, emojiOf, recipeIcon, storeIcon, esc, fmtQty, sameThing, shopCat, freezeDays, isUrgent, lookupFood, md, normItem, qtyText, S, sameStock, SI, spareCount, type AnyRecipe } from "@/lib/logic";
+import { addDays, dueOf, dueStores, emojiOf, recipeIcon, storeIcon, esc, fmtQty, sameThing, shopCat, freezeDays, isUrgent, lookupFood, md, normItem, qtyText, S, sameStock, SI, spareCount, type AnyRecipe } from "@/lib/logic";
 import type { Barcode, Household, HouseRecipe, Item, ItemDraft, Member, ShoppingItem, Store } from "@/lib/types";
 import AddTab, { type ScanResult } from "./AddTab";
 import StockTab from "./StockTab";
@@ -100,6 +100,15 @@ export default function Main({ session, householdId, onLeft }: {
 
   useEffect(() => { loadAll(); }, [loadAll]);
 
+  // 「期限の日」(お知らせで使う)がずれている・まだ無いものを直しておく
+  const dueSynced = useRef(false);
+  useEffect(() => {
+    if (loading || dueSynced.current) return;
+    dueSynced.current = true;
+    items.filter((i) => (i.due ?? null) !== dueOf(i))
+      .forEach((i) => { supabase.from("items").update({ due: dueOf(i) }).eq("id", i.id).then(() => {}); });
+  }, [loading]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // アプリに戻ってきたら最新を取り直す(スマホでバックグラウンドから復帰したとき用)
   useEffect(() => {
     const onVis = () => { if (document.visibilityState === "visible") loadAll(); };
@@ -154,14 +163,18 @@ export default function Main({ session, householdId, onLeft }: {
     const draft = drafts[0];
     if (editingId) {
       const before = items.find((i) => i.id === editingId)!;
-      const next = { ...before, ...draft };
+      const merged = { ...before, ...draft };
+      const next = { ...merged, due: dueOf(merged) };
       setItems((xs) => xs.map((x) => (x.id === editingId ? next : x)));
-      const { error } = await supabase.from("items").update(draft).eq("id", editingId);
+      const { error } = await supabase.from("items").update({ ...draft, due: next.due }).eq("id", editingId);
       if (error) { setItems((xs) => xs.map((x) => (x.id === editingId ? before : x))); fail(error); return; }
       showToast(`「${esc(draft.name)}」を更新しました`, { kind: "update", before });
     } else {
       const now = new Date().toISOString();
-      const rows: Item[] = drafts.map((d) => ({ ...d, id: crypto.randomUUID(), household_id: householdId, created_at: now }));
+      const rows: Item[] = drafts.map((d) => {
+        const r: Item = { ...d, id: crypto.randomUUID(), household_id: householdId, created_at: now };
+        return { ...r, due: dueOf(r) };
+      });
       const ids = rows.map((r) => r.id);
       setItems((xs) => [...xs, ...rows]);
       setRecent((r) => [...ids, ...r].slice(0, 3));
@@ -238,9 +251,10 @@ export default function Main({ session, householdId, onLeft }: {
   };
 
   const patchItem = async (it: Item, patch: Partial<Item>, msg?: string) => {
-    const next = { ...it, ...patch };
+    const merged = { ...it, ...patch };
+    const next = { ...merged, due: dueOf(merged) };
     setItems((xs) => xs.map((x) => (x.id === it.id ? next : x)));
-    const { error } = await supabase.from("items").update(patch).eq("id", it.id);
+    const { error } = await supabase.from("items").update({ ...patch, due: next.due }).eq("id", it.id);
     if (error) { setItems((xs) => xs.map((x) => (x.id === it.id ? it : x))); fail(error); return; }
     if (msg) showToast(msg, { kind: "update", before: it });
   };
@@ -253,11 +267,11 @@ export default function Main({ session, householdId, onLeft }: {
         fail((await supabase.from("items").delete().eq("id", step.id)).error);
       } else if (step.kind === "delete") {
         setItems((xs) => [...xs, step.item]);
-        fail((await supabase.from("items").insert(step.item)).error);
+        fail((await supabase.from("items").insert({ ...step.item, due: dueOf(step.item) })).error);
       } else {
         const { id, household_id, created_at, ...rest } = step.before; // eslint-disable-line @typescript-eslint/no-unused-vars
         setItems((xs) => xs.map((x) => (x.id === id ? step.before : x)));
-        fail((await supabase.from("items").update(rest).eq("id", id)).error);
+        fail((await supabase.from("items").update({ ...rest, due: dueOf(step.before) }).eq("id", id)).error);
       }
     }
   };
@@ -299,6 +313,7 @@ export default function Main({ session, householdId, onLeft }: {
     if (a === "low") { patch.low_at = today; addShopping(it.name, { source: "low", item_id: it.id, cat: it.cat, silent: true }); }
     if (a === "freeze") Object.assign(patch, { store: "freezer", frozen_at: today, frozen_days: freezeDays(it.name) || 30, thawed_at: null, opened: false, opened_at: null });
     if (patch.qty !== undefined && patch.qty <= 0) { checkAction(it, "gone"); return; }
+    patch.due = dueOf({ ...it, ...patch });
     setItems((xs) => xs.map((x) => (x.id === it.id ? { ...x, ...patch } : x)));
     fail((await supabase.from("items").update(patch).eq("id", it.id)).error);
   };
@@ -306,11 +321,11 @@ export default function Main({ session, householdId, onLeft }: {
     const gone = a === "gone" || (a !== "keep" && a !== "freeze" && a !== "low" && before.qty - (a === "half" ? 0.5 : 1) <= 0);
     if (gone) {
       setItems((xs) => [...xs, before]);
-      fail((await supabase.from("items").insert(before)).error);
+      fail((await supabase.from("items").insert({ ...before, due: dueOf(before) })).error);
     } else {
       const { id, household_id, created_at, ...rest } = before; // eslint-disable-line @typescript-eslint/no-unused-vars
       setItems((xs) => xs.map((x) => (x.id === id ? before : x)));
-      fail((await supabase.from("items").update({ ...rest, checked_at: before.checked_at ?? null, low_at: before.low_at ?? null }).eq("id", id)).error);
+      fail((await supabase.from("items").update({ ...rest, checked_at: before.checked_at ?? null, low_at: before.low_at ?? null, due: dueOf(before) }).eq("id", id)).error);
     }
   };
   const checkFinish = async (places: Store[]) => {
@@ -332,7 +347,8 @@ export default function Main({ session, householdId, onLeft }: {
     }
     // 一部だけ冷凍:元の数を減らして、冷凍分を新しく登録
     const rest = it.qty - n;
-    const row: Item = { ...it, ...frozen, id: crypto.randomUUID(), qty: n, created_at: new Date().toISOString() };
+    const row0: Item = { ...it, ...frozen, id: crypto.randomUUID(), qty: n, created_at: new Date().toISOString() };
+    const row: Item = { ...row0, due: dueOf(row0) };
     setItems((xs) => [...xs.map((x) => (x.id === it.id ? { ...x, qty: rest } : x)), row]);
     const [a, b] = await Promise.all([
       supabase.from("items").update({ qty: rest }).eq("id", it.id),

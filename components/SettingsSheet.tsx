@@ -8,6 +8,7 @@ import Sheet from "./Sheet";
 import type { Category, Household, Member, Store } from "@/lib/types";
 import { intervalOf, PLACE_NAME, storeIcon, STORES } from "@/lib/logic";
 import Ico from "./Ico";
+import NotifySection from "./NotifySection";
 
 export default function SettingsSheet({ session, household, members, onClose, onHousehold, onLeft, toast }: {
   session: Session; household: Household; members: Member[];
@@ -81,6 +82,9 @@ export default function SettingsSheet({ session, household, members, onClose, on
           <input style={{ ...inputStyle, flex: 1 }} value={name} onChange={(e) => setName(e.target.value)} />
           <button className="act" style={{ padding: "10px 14px" }} onClick={saveName}>保存</button>
         </div>
+
+        <div className="h2"><Ico h={withIcons("⏰", 18)} /> お知らせ <span className="sub">このスマホの設定</span></div>
+        <NotifySection householdId={household.id} toast={toast} />
 
         <div className="h2">👪 家族を招待 <span className="sub">コードかリンクで参加</span></div>
         <div className="invite-code" onClick={() => copy(household.invite_code, "招待コード")}>
