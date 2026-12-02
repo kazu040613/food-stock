@@ -2,6 +2,7 @@
 import { withIcons } from "@/lib/icons";
 import type { SharedHit } from "@/lib/dict";
 import { CAT_STORE, FOOD_UNITS, guessFoodCat, pickCat } from "@/lib/logic";
+import PackFields, { lowQtyOf, noPack, packFields, packFrom, type Pack } from "./PackFields";
 import Tx from "./Tx";
 import Ico from "./Ico";
 
@@ -50,7 +51,9 @@ export default function AddTab(p: Props) {
   const editing = p.editing;
   const set = (patch: Partial<typeof f>) => setF((x) => ({ ...x, ...patch }));
 
-  const reset = () => { setF(empty()); setPicked(false); setShowCode(false); setMore(false); p.setEditing(null); };
+  const [pack, setPack] = useState<Pack>(noPack());   // 箱・パック買い
+  const [lowQty, setLowQty] = useState("");          // 残り◯で買い物リストへ
+  const reset = () => { setF(empty()); setPicked(false); setShowCode(false); setMore(false); setPack(noPack()); setLowQty(""); p.setEditing(null); };
   const scrollToDraft = () => setTimeout(() => draftRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
 
   /** 名前を決めたら、カテゴリ・保存場所などを自動で入れる */
@@ -67,6 +70,9 @@ export default function AddTab(p: Props) {
       unit: src.unit ?? "個", est: src.est ?? food?.fd ?? 7, date: addDays(type === "bought" ? 0 : 7),
       freeze: false, freezeQty: x.qty, frozenDays: freezeDays(name) || 30,
     }));
+    // 前に箱で登録したことがあるバーコード・商品なら、入数も入れる
+    setPack(known?.pack_size ? { ...packFrom({ pack_size: known.pack_size, pack_unit: known.pack_unit }), packs: 1 } : noPack());
+    setLowQty(known?.low_qty != null ? String(known.low_qty) : "");
     setPicked(true);
     scrollToDraft();
   };
@@ -78,6 +84,7 @@ export default function AddTab(p: Props) {
       est: editing.est ?? 7, qty: editing.qty, unit: editing.unit, memo: editing.memo, opened: editing.opened, code: editing.code ?? "",
       freeze: Boolean(editing.frozen_at && !editing.thawed_at), freezeQty: editing.qty,
       frozenDays: editing.frozen_days ?? (freezeDays(editing.name) || 30) });
+    setPack(packFrom(editing)); setLowQty(editing.low_qty != null ? String(editing.low_qty) : "");
     setPicked(true); setMore(true); setShowCode(Boolean(editing.code));
     scrollToDraft();
   }, [editing]);
@@ -109,7 +116,8 @@ export default function AddTab(p: Props) {
   const save = () => {
     const name = f.name.trim();
     if (!name) { nameRef.current?.focus(); return; }
-    const qty = Math.max(1, Number(f.qty) || 1);
+    const pf = packFields(pack, Math.max(1, Number(f.qty) || 1));
+    const qty = pf.qty;
     const days = Math.max(1, Number(f.frozenDays) || 30);
     const base: ItemDraft = {
       name, cat: f.cat, store: f.store, type: f.type, date: f.date || addDays(0),
@@ -118,6 +126,7 @@ export default function AddTab(p: Props) {
       opened: f.opened, opened_at: f.opened ? (editing?.opened_at ?? addDays(0)) : null,
       code: f.code.trim() || null,
       frozen_at: null, frozen_days: null, thawed_at: null,
+      pack_size: pf.pack_size, pack_unit: pf.pack_unit, low_qty: lowQtyOf(lowQty),
     };
     if (editing) {
       const wasFrozen = Boolean(editing.frozen_at && !editing.thawed_at);
@@ -245,8 +254,8 @@ export default function AddTab(p: Props) {
               {dups.map((d) => (
                 <div key={d.id} className="dup-row">
                   <span><Ico h={emojiOf(d, cats, 18)} /> {d.name}<small>{S[d.store]}・{qtyText(d)}<Tx s={d.low_at ? "・🛒残りわずか" : ""} /></small></span>
-                  <button onClick={() => { p.onAddTo(d, Math.max(1, Number(f.qty) || 1)); reset(); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
-                    これに＋{Math.max(1, Number(f.qty) || 1)}
+                  <button onClick={() => { p.onAddTo(d, packFields(pack, Math.max(1, Number(f.qty) || 1)).qty); reset(); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
+                    これに＋{packFields(pack, Math.max(1, Number(f.qty) || 1)).qty}
                   </button>
                 </div>
               ))}
@@ -296,12 +305,12 @@ export default function AddTab(p: Props) {
           </div>
 
           <div className="block row">
-            <div className="stepper">
+            {!pack.on && <div className="stepper">
               <button onClick={() => set({ qty: Math.max(1, f.qty - 1) })}>−</button>
               <input type="number" min={1} value={f.qty} onChange={(e) => set({ qty: Number(e.target.value) })} />
               <button onClick={() => set({ qty: f.qty + 1 })}>＋</button>
-            </div>
-            <label className="pill-select">
+            </div>}
+            {!pack.on && <label className="pill-select">
               <span>単位:{f.unit || "個"}</span>
               <select value={FOOD_UNITS.includes(f.unit) ? f.unit : ""}
                 onChange={(e) => {
@@ -312,11 +321,14 @@ export default function AddTab(p: Props) {
                 {FOOD_UNITS.map((u) => <option key={u} value={u}>{u}</option>)}
                 <option value="__own">自分で入力…</option>
               </select>
-            </label>
+            </label>}
             <label className="toggle adv">
               <input type="checkbox" checked={f.opened} onChange={(e) => set({ opened: e.target.checked })} />
               <span className="sw" />開封済み
             </label>
+          </div>
+          <div className="block">
+            <PackFields pack={pack} setPack={setPack} unit={f.unit} units={FOOD_UNITS} setUnit={(u) => set({ unit: u })} lowQty={lowQty} setLowQty={setLowQty} />
           </div>
 
           {showFreeze && (

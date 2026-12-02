@@ -293,7 +293,8 @@ export default function Main({ session, householdId, onLeft }: {
     if (draft.code) {
       const base = drafts.find((d) => !d.frozen_at) ?? draft;
       const bc: Barcode = { household_id: householdId, code: draft.code, name: draft.name, cat: draft.cat,
-        store: base.store, type: draft.type, unit: draft.unit, est: draft.est, kind: draft.kind ?? "food", place: draft.place ?? null };
+        store: base.store, type: draft.type, unit: draft.unit, est: draft.est, kind: draft.kind ?? "food", place: draft.place ?? null,
+        pack_size: draft.pack_size ?? null, pack_unit: draft.pack_unit ?? null, low_qty: draft.low_qty ?? null };
       setBarcodes((xs) => [...xs.filter((x) => x.code !== bc.code), bc]);
       await supabase.from("barcodes").upsert(bc);
     }
@@ -355,7 +356,18 @@ export default function Main({ session, householdId, onLeft }: {
     await supabase.from("shopping_items").delete().in("id", ids);
   };
 
+  /** 数が減って「残り◯」以下になったら、自動で残りわずか+買い物リストへ */
+  const autoLow = (it: Item, qty: number) => {
+    if (it.low_qty == null || it.low_at || qty <= 0 || qty > it.low_qty) return false;
+    addShopping(it.name, { source: "low", item_id: it.id, cat: it.cat, silent: true });
+    return true;
+  };
   const patchItem = async (it: Item, patch: Partial<Item>, msg?: string) => {
+    if (patch.qty !== undefined && patch.qty < it.qty && autoLow(it, patch.qty)) {
+      patch = { ...patch, low_at: addDays(0) };
+      msg = (msg ? msg + "<br>" : `${emojiOf(it, household?.categories ?? [])} ${esc(it.name)} 残り${fmtQty(patch.qty!)}${esc(it.unit)}<br>`)
+        + `🛒 残り${fmtQty(it.low_qty!)}${esc(it.unit)}以下になったので、買い物リストに入れました`;
+    }
     const merged = { ...it, ...patch };
     const next = { ...merged, due: dueOf(merged) };
     setItems((xs) => xs.map((x) => (x.id === it.id ? next : x)));
@@ -396,6 +408,14 @@ export default function Main({ session, householdId, onLeft }: {
       : `${e} ${esc(it.name)} を「残りわずか」にして、買い物リストに入れました 🛒`);
     addShopping(it.name, { source: "low", item_id: it.id, cat: it.cat, silent: true });
   };
+  /** 「残り◯で買い物リストへ」を変える。もう下回っていれば、その場で残りわずかにする */
+  const setLowQty = (it: Item, n: number | null) => {
+    const now = n != null && !it.low_at && it.qty <= n;
+    patchItem(it, { low_qty: n, ...(now ? { low_at: addDays(0) } : {}) },
+      n == null ? `${esc(it.name)} の自動の買い物リスト入りをやめました`
+        : `残り${fmtQty(n)}${esc(it.unit)}になったら、${esc(it.name)} を買い物リストに入れます` + (now ? "<br>🛒 もう下回っているので、今入れました" : ""));
+    if (now) addShopping(it.name, { source: "low", item_id: it.id, cat: it.cat, silent: true });
+  };
   /** 登録の代わりに、今あるものに足す */
   const addToExisting = (it: Item, n: number) => {
     const next = { ...it, qty: Math.round((it.qty + n) * 100) / 100, low_at: null };
@@ -416,6 +436,7 @@ export default function Main({ session, householdId, onLeft }: {
     if (a === "one") patch.qty = Math.round((it.qty - 1) * 100) / 100;
     if (a === "half") patch.qty = Math.round((it.qty - 0.5) * 100) / 100;
     if (a === "low") { patch.low_at = today; addShopping(it.name, { source: "low", item_id: it.id, cat: it.cat, silent: true }); }
+    if (patch.qty !== undefined && patch.qty > 0 && !patch.low_at && autoLow(it, patch.qty)) patch.low_at = today;
     if (a === "freeze") Object.assign(patch, { store: "freezer", frozen_at: today, frozen_days: freezeDays(it.name) || 30, thawed_at: null, opened: false, opened_at: null });
     if (patch.qty !== undefined && patch.qty <= 0) { checkAction(it, "gone"); return; }
     patch.due = dueOf({ ...it, ...patch });
@@ -496,7 +517,7 @@ export default function Main({ session, householdId, onLeft }: {
       const used = action === "all" ? item.qty : action === "half" ? 0.5 : action === "one" ? 1 : 0;
       const n = Math.round((item.qty - used) * 100) / 100;
       if (n <= 0) { del.push(item.id); steps.push({ kind: "delete", item }); }
-      else { ups.push({ id: item.id, qty: n, low: Boolean(low) }); steps.push({ kind: "update", before: item }); }
+      else { ups.push({ id: item.id, qty: n, low: Boolean(low) || (item.low_qty != null && !item.low_at && n <= item.low_qty) }); steps.push({ kind: "update", before: item }); }
     }
     setItems((xs) => xs.filter((x) => !del.includes(x.id)).map((x) => {
       const u = ups.find((y) => y.id === x.id);
@@ -665,12 +686,14 @@ export default function Main({ session, householdId, onLeft }: {
 
       <DailySheet item={isDailyDetail ? detail : null} places={places} onClose={() => setDetail(null)}
         onQty={(it, n) => (n <= 0 ? removeItem(it, "使い切りました 🎉") : patchItem(it, { qty: n }))}
+        onLowQty={setLowQty}
         onDone={(it) => removeItem(it, "使い切りました 🎉")} onLow={toggleLow} onPlace={placeItem} onAddPlace={addPlace}
         onEdit={startEdit} onDelete={(it) => removeItem(it, "削除しました")} />
 
       <DetailSheet
         item={isDailyDetail ? null : detail} cats={cats} onClose={() => setDetail(null)}
         onQty={(it, n) => (n <= 0 ? removeItem(it, "使い切りました 🎉") : patchItem(it, { qty: n }))}
+        onLowQty={setLowQty}
         onOpen={openItem} onDone={(it) => removeItem(it, "使い切りました 🎉")}
         onFreeze={freezeItem} onThaw={thawItem} onHalf={(it) => consume(it, 0.5)} onLow={toggleLow}
         onEdit={startEdit} onDelete={(it) => removeItem(it, "削除しました")}

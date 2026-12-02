@@ -255,6 +255,10 @@ export const hasSpareStyle = (i: Pick<Item, "cat" | "unit" | "kind">) => !isDail
 export const spareCount = (i: Item) => (hasSpareStyle(i) && i.qty > 1 ? Math.floor(i.qty - 1) : 0);
 /** 数量の表示:「1本＋予備1」または「3個」 */
 export const qtyText = (i: Item) => {
+  // 箱・パック買い:箱がそろっているときは「60個(30個入り×2箱)」、使い始めたら「48個」
+  const ps = i.pack_size ?? 0;
+  if (ps >= 2 && i.qty >= ps && Math.abs(i.qty / ps - Math.round(i.qty / ps)) < 1e-9)
+    return `${fmtQty(i.qty)}${i.unit}(${ps}${i.unit}入り×${Math.round(i.qty / ps)}${i.pack_unit || "箱"})`;
   const sp = spareCount(i);
   return sp > 0 ? `${fmtQty(i.qty - sp)}${i.unit}＋予備${sp}` : `${fmtQty(i.qty)}${i.unit}`;
 };

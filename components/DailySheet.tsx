@@ -6,13 +6,14 @@ import Sheet from "./Sheet";
 import PlacePicker from "./PlacePicker";
 import { dailyCat } from "@/lib/daily";
 import { catIcon, diffDays, emojiOf, fmtQty, md, spareCount, status } from "@/lib/logic";
+import PackControls from "./PackControls";
 import Ico from "./Ico";
 import type { Item } from "@/lib/types";
 
 /** 日用品の詳細(数・置き場所・残りわずか) */
-export default function DailySheet({ item, places, onClose, onQty, onDone, onLow, onPlace, onAddPlace, onEdit, onDelete }: {
+export default function DailySheet({ item, places, onClose, onQty, onLowQty, onDone, onLow, onPlace, onAddPlace, onEdit, onDelete }: {
   item: Item | null; places: string[]; onClose: () => void;
-  onQty: (i: Item, n: number) => void; onDone: (i: Item) => void; onLow: (i: Item) => void;
+  onQty: (i: Item, n: number) => void; onLowQty: (i: Item, n: number | null) => void; onDone: (i: Item) => void; onLow: (i: Item) => void;
   onPlace: (i: Item, place: string) => void; onAddPlace: (name: string) => void;
   onEdit: (i: Item) => void; onDelete: (i: Item) => void;
 }) {
@@ -47,6 +48,7 @@ export default function DailySheet({ item, places, onClose, onQty, onDone, onLow
             <button onClick={() => onQty(i, Math.round((i.qty + 1) * 100) / 100)}>＋</button>
           </div>
         </div>
+        <PackControls i={i} onQty={onQty} onLowQty={onLowQty} />
         <div className="block">
           <b style={{ fontSize: 14 }}><Ico h={withIcons("📍", 18)} /> 置き場所</b>
           <PlacePicker places={places} value={i.place ?? ""} onChange={(v) => onPlace(i, v)} onAdd={onAddPlace} />

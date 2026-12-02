@@ -1,7 +1,7 @@
 /** まとめて読み取った「名前待ち」の商品。写真ごとこのスマホの中だけに保存する(サーバーには送らない) */
 import type { Kind } from "./types";
 
-export type QItem = { code: string; photos: string[]; name: string; kind: Kind; fromDict: boolean; at: number };
+export type QItem = { code: string; photos: string[]; name: string; kind: Kind; fromDict: boolean; at: number; pack_size?: number | null; pack_unit?: string | null };
 
 const MAX = 80;
 const key = (uid: string) => "food-stock-dict-queue-v1-" + uid;

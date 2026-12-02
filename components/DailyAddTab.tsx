@@ -5,6 +5,7 @@ import Tx from "./Tx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DAILY_CATS, DAILY_SUGGEST, DAILY_UNITS, dailyCat, dailyUnitOf, guessDailyCat } from "@/lib/daily";
 import { addDays, catIcon, emojiOf, esc, md, qtyText, sameStock } from "@/lib/logic";
+import PackFields, { lowQtyOf, noPack, packFields, packFrom, type Pack } from "./PackFields";
 import { dailyIcon, iconSvg } from "@/lib/icons";
 import Ico from "./Ico";
 import type { Barcode, Item, ItemDraft } from "@/lib/types";
@@ -38,7 +39,9 @@ export default function DailyAddTab(p: Props) {
   const editing = p.editing;
   const set = (patch: Partial<typeof f>) => setF((x) => ({ ...x, ...patch }));
 
-  const reset = () => { setF(empty(p.defaultPlace)); setPicked(false); setShowCode(false); p.setEditing(null); };
+  const [pack, setPack] = useState<Pack>(noPack());   // 箱・パック買い
+  const [lowQty, setLowQty] = useState("");          // 残り◯で買い物リストへ
+  const reset = () => { setF(empty(p.defaultPlace)); setPicked(false); setShowCode(false); setPack(noPack()); setLowQty(""); p.setEditing(null); };
   const scrollToDraft = () => setTimeout(() => draftRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
 
   /** 名前を決めたら、分類・単位・置き場所を前回の内容や名前から入れる */
@@ -51,6 +54,11 @@ export default function DailyAddTab(p: Props) {
       unit: known?.unit ?? last?.unit ?? dailyUnitOf(name) ?? "個",
       place: p.defaultPlace || known?.place || last?.place || x.place || "",
     }));
+    // 前に箱で買ったもの・前の「残り◯」を引きつぐ
+    const ps = known?.pack_size ?? last?.pack_size;
+    setPack(ps ? { ...packFrom({ pack_size: ps, pack_unit: known?.pack_unit ?? last?.pack_unit }), packs: 1 } : noPack());
+    const lq = known?.low_qty ?? last?.low_qty;
+    setLowQty(lq != null ? String(lq) : "");
     setPicked(true);
     scrollToDraft();
   };
@@ -60,6 +68,7 @@ export default function DailyAddTab(p: Props) {
     if (!editing) return;
     setF({ name: editing.name, cat: editing.cat, place: editing.place ?? "", qty: editing.qty, unit: editing.unit,
       memo: editing.memo, code: editing.code ?? "", hasExp: editing.type !== "none", date: editing.type !== "none" ? editing.date : addDays(365) });
+    setPack(packFrom(editing)); setLowQty(editing.low_qty != null ? String(editing.low_qty) : "");
     setPicked(true); setShowCode(Boolean(editing.code));
     scrollToDraft();
   }, [editing]);
@@ -91,9 +100,11 @@ export default function DailyAddTab(p: Props) {
   const save = () => {
     const name = f.name.trim();
     if (!name) { nameRef.current?.focus(); return; }
+    const pf = packFields(pack, Math.max(1, Number(f.qty) || 1));
     const draft: ItemDraft = {
       name, cat: f.cat, store: "room", type: f.hasExp ? "shomi" : "none", date: f.hasExp ? f.date || addDays(365) : addDays(0),
-      est: null, qty: Math.max(1, Number(f.qty) || 1), unit: f.unit.trim() || "個", memo: f.memo.trim(),
+      est: null, qty: pf.qty, unit: f.unit.trim() || "個", memo: f.memo.trim(),
+      pack_size: pf.pack_size, pack_unit: pf.pack_unit, low_qty: lowQtyOf(lowQty),
       opened: false, opened_at: null, code: f.code.trim() || null,
       frozen_at: null, frozen_days: null, thawed_at: null, kind: "daily", place: f.place || null,
     };
@@ -181,8 +192,8 @@ export default function DailyAddTab(p: Props) {
               {dups.map((d) => (
                 <div key={d.id} className="dup-row">
                   <span><Ico h={emojiOf(d, [], 18)} /> {d.name}<small><Tx s={d.place ? `📍${d.place}・` : ""} size={14} />{qtyText(d)}<Tx s={d.low_at ? "・🛒残りわずか" : ""} /></small></span>
-                  <button onClick={() => { p.onAddTo(d, Math.max(1, Number(f.qty) || 1)); reset(); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
-                    これに＋{Math.max(1, Number(f.qty) || 1)}
+                  <button onClick={() => { p.onAddTo(d, packFields(pack, Math.max(1, Number(f.qty) || 1)).qty); reset(); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
+                    これに＋{packFields(pack, Math.max(1, Number(f.qty) || 1)).qty}
                   </button>
                 </div>
               ))}
@@ -206,7 +217,7 @@ export default function DailyAddTab(p: Props) {
             <PlacePicker places={p.places} value={f.place} onChange={(v) => set({ place: v })} onAdd={p.onAddPlace} />
           </div>
 
-          <div className="block row">
+          {!pack.on && <div className="block row">
             <div className="stepper">
               <button onClick={() => set({ qty: Math.max(1, f.qty - 1) })}>−</button>
               <input type="number" min={1} value={f.qty} onChange={(e) => set({ qty: Number(e.target.value) })} />
@@ -220,6 +231,9 @@ export default function DailyAddTab(p: Props) {
                 {DAILY_UNITS.map((u) => <option key={u} value={u}>{u}</option>)}
               </select>
             </label>
+          </div>}
+          <div className="block">
+            <PackFields pack={pack} setPack={setPack} unit={f.unit} units={DAILY_UNITS} setUnit={(u) => set({ unit: u })} lowQty={lowQty} setLowQty={setLowQty} />
           </div>
 
           <div className="block">

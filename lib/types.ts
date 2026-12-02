@@ -41,6 +41,9 @@ export type Item = {
   kind?: Kind;                // 食品か日用品か(なければ食品)
   place?: string | null;      // 日用品の置き場所
   due?: string | null;        // 期限の日(お知らせ用にアプリが計算して保存)
+  pack_size?: number | null;  // 箱・パックの入数(例:30)。qty は中身の数
+  pack_unit?: string | null;  // 箱・パック・袋など
+  low_qty?: number | null;    // この数以下になったら自動で「残りわずか」+買い物リスト
   created_at: string;
 };
 
@@ -55,6 +58,9 @@ export type Barcode = {
   est: number | null;
   kind?: Kind;
   place?: string | null;
+  pack_size?: number | null;
+  pack_unit?: string | null;
+  low_qty?: number | null;
 };
 
 export type ItemDraft = Omit<Item, "id" | "household_id" | "created_at">;

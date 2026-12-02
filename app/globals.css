@@ -638,3 +638,26 @@ html,body{overflow-x:hidden;max-width:100%}
 /* オフライン表示 */
 .offline-bar{background:#4a5560;color:#fff;font-size:12px;line-height:1.6;padding:8px 14px;border-radius:0 0 12px 12px;margin:0 -2px 6px}
 .offline-bar b{font-size:13px}
+
+/* 箱・パック買い */
+.pack{display:flex;flex-direction:column;gap:8px}
+.pack-toggle{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700}
+.pack-toggle input{width:20px;height:20px}
+.pack-body{background:#f7f3ec;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:6px}
+.pack-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.pack-sel{padding:6px 8px;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:14px}
+.pack-size{width:60px;padding:6px 8px;border:1px solid var(--line);border-radius:10px;font-size:16px;text-align:center}
+.pack-x{font-size:13px;color:var(--sub)}
+.pack-total{font-size:12px;color:var(--sub)}
+.pack-total b{color:var(--ink);font-size:14px}
+.stepper.sm input{width:44px}
+.pack-low{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--sub)}
+.pack-low input{width:56px;padding:6px 8px;border:1px solid var(--line);border-radius:10px;font-size:16px;text-align:center;background:#fff}
+.pack-ctl{display:flex;flex-direction:column;gap:8px}
+.pack-info{font-size:12px;color:var(--sub)}
+.pack-btns{display:flex;gap:8px;flex-wrap:wrap}
+.pack-btns button{flex:1;min-width:140px;padding:9px 10px;border:1px solid var(--line);border-radius:12px;background:#fff;font-size:13px;font-weight:700}
+.pack-btns button:disabled{opacity:.4}
+.dict-pack{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--sub);flex-basis:100%}
+.dict-pack select{padding:5px 8px;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:13px}
+.dict-pack input{width:56px;padding:5px 8px;border:1px solid var(--line);border-radius:10px;font-size:16px;text-align:center}

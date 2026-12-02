@@ -1,4 +1,5 @@
 "use client";
+import PackControls from "./PackControls";
 import { withIcons } from "@/lib/icons";
 import Tx from "./Tx";
 import Ico from "./Ico";
@@ -11,9 +12,9 @@ import {
 } from "@/lib/logic";
 import type { Category, Item } from "@/lib/types";
 
-export default function DetailSheet({ item, cats, onClose, onQty, onOpen, onDone, onEdit, onDelete, onFreeze, onThaw, onHalf, onLow }: {
+export default function DetailSheet({ item, cats, onClose, onQty, onLowQty, onOpen, onDone, onEdit, onDelete, onFreeze, onThaw, onHalf, onLow }: {
   item: Item | null; cats: Category[]; onClose: () => void;
-  onQty: (i: Item, n: number) => void; onOpen: (i: Item) => void; onDone: (i: Item) => void;
+  onQty: (i: Item, n: number) => void; onLowQty: (i: Item, n: number | null) => void; onOpen: (i: Item) => void; onDone: (i: Item) => void;
   onEdit: (i: Item) => void; onDelete: (i: Item) => void;
   onFreeze: (i: Item, n: number) => void; onThaw: (i: Item) => void; onHalf: (i: Item) => void; onLow: (i: Item) => void;
 }) {
@@ -78,6 +79,7 @@ export default function DetailSheet({ item, cats, onClose, onQty, onOpen, onDone
             <button onClick={() => onQty(i, Math.round((i.qty + 1) * 100) / 100)}>＋</button>
           </div>
         </div>
+        <PackControls i={i} onQty={onQty} onLowQty={onLowQty} />
         <div className="actions">
           {canOpen && <button className="act warn full" onClick={() => onOpen(i)}><Ico h={withIcons("📭", 18)} /> 開封した{moveTo ? `(${S[moveTo]}へ移す)` : ""}</button>}
 

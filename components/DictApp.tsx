@@ -14,11 +14,17 @@ import BulkScanner, { type ScanFeedback } from "./BulkScanner";
 import { loadQueue, saveQueue, type QItem } from "@/lib/dictQueue";
 import Spinner from "./Spinner";
 import DeleteAccount from "./DeleteAccount";
+import { PACK_UNITS } from "./PackFields";
 
 /** バーコード辞書づくり専用の簡易画面(/touroku)。在庫は作らず、バーコードと商品名だけ登録する */
 
-type Form = { code: string; name: string; kind: Kind; cat: string; unit: string; store: Store };
-const empty = (kind: Kind = "food"): Form => ({ code: "", name: "", kind, cat: kind === "daily" ? "d_other" : "other", unit: "個", store: "room" });
+type Form = { code: string; name: string; kind: Kind; cat: string; unit: string; store: Store; pack: string; packUnit: string };
+const empty = (kind: Kind = "food"): Form => ({ code: "", name: "", kind, cat: kind === "daily" ? "d_other" : "other", unit: "個", store: "room", pack: "", packUnit: "箱" });
+/** 入数の入力 → 保存する値(2以上のときだけ) */
+const packOf = (pack: string, packUnit: string) => {
+  const n = Math.round(Number(pack));
+  return n >= 2 && n <= 1000 ? { pack_size: n, pack_unit: packUnit || "箱" } : { pack_size: null, pack_unit: null };
+};
 const validCode = (c: string) => /^[0-9]{8,14}$/.test(c);
 const STORES: Store[] = ["room", "fridge", "freezer", "vege"];
 const INVITE_KEY = "food-stock-dict-invite";
@@ -32,11 +38,26 @@ function guessAll(name: string, kind: Kind, cats: Category[]) {
   return { cat: pickCat(g, cats), unit: food?.unit ?? (g === "drink" ? "本" : "個"), store: (food?.st ?? (g ? CAT_STORE[g] : "room")) as Store };
 }
 /** 辞書づくりの登録。家庭のバーコード記憶(barcodes)とは別の表に入れる(在庫や本体アプリには影響しない) */
-type DictEntry = { household_id: string; code: string; name: string; kind: Kind; cat: string; unit: string; store: Store; type: Barcode["type"] };
-function makeEntry(hid: string, code: string, name: string, kind: Kind, cat: string, unit: string, store: Store): DictEntry {
+type DictEntry = { household_id: string; code: string; name: string; kind: Kind; cat: string; unit: string; store: Store; type: Barcode["type"];
+  pack_size?: number | null; pack_unit?: string | null };
+function makeEntry(hid: string, code: string, name: string, kind: Kind, cat: string, unit: string, store: Store,
+  pack: { pack_size: number | null; pack_unit: string | null } = { pack_size: null, pack_unit: null }): DictEntry {
   const food = kind === "food" ? lookupFood(name) : null;
   return { household_id: hid, code, name, kind, cat, unit: unit.trim() || "個",
-    store: kind === "daily" ? "room" : store, type: kind === "daily" ? "none" : (food?.type ?? "shomi") };
+    store: kind === "daily" ? "room" : store, type: kind === "daily" ? "none" : (food?.type ?? "shomi"), ...pack };
+}
+/** 箱・パックのバーコードなら入数 */
+function DictPack({ pack, packUnit, unit, onChange }: { pack: string; packUnit: string; unit: string; onChange: (pack: string, packUnit: string) => void }) {
+  return (
+    <label className="dict-pack">
+      <span>箱・パックなら</span>
+      <select value={packUnit} onChange={(e) => onChange(pack, e.target.value)}>
+        {PACK_UNITS.map((x) => <option key={x} value={x}>{x}</option>)}
+      </select>
+      <input type="number" min={2} inputMode="numeric" value={pack} placeholder="—" onChange={(e) => onChange(e.target.value, packUnit)} />
+      <span>{unit}入り</span>
+    </label>
+  );
 }
 
 export default function DictApp() {
@@ -160,14 +181,16 @@ export default function DictApp() {
     setCatTouched(false); setDelCode(null);
     const own = mine.find((b) => b.code === code);
     if (own) {
-      setF({ code, name: own.name, kind: own.kind ?? "food", cat: own.cat, unit: own.unit, store: own.store });
+      setF({ code, name: own.name, kind: own.kind ?? "food", cat: own.cat, unit: own.unit, store: own.store,
+        pack: own.pack_size ? String(own.pack_size) : "", packUnit: own.pack_unit ?? "箱" });
       setCatTouched(true);
       setNote("登録済みの商品です。直して保存できます");
       return;
     }
     const hit = await lookupShared(code);
     if (hit) {
-      setF({ code, name: hit.name, kind: (hit.kind as Kind) ?? "food", cat: hit.cat ?? "other", unit: hit.unit ?? "個", store: (hit.store as Store) ?? "room" });
+      setF({ code, name: hit.name, kind: (hit.kind as Kind) ?? "food", cat: hit.cat ?? "other", unit: hit.unit ?? "個", store: (hit.store as Store) ?? "room",
+        pack: hit.pack_size ? String(hit.pack_size) : "", packUnit: hit.pack_unit ?? "箱" });
       setCatTouched(true);
       setNote("みんなの辞書の名前です。合っていればそのまま保存してください");
     } else {
@@ -183,7 +206,7 @@ export default function DictApp() {
     if (!validCode(code)) { flash("バーコードの番号は8〜14桁の数字です"); return; }
     if (!name) { nameRef.current?.focus(); return; }
     setBusy(true);
-    const bc = makeEntry(hid, code, name, f.kind, f.cat, f.unit, f.store);
+    const bc = makeEntry(hid, code, name, f.kind, f.cat, f.unit, f.store, packOf(f.pack, f.packUnit));
     const { error } = await supabase.from("dict_entries").upsert(bc);
     setBusy(false);
     if (error) { flash("保存できませんでした:" + error.message); return; }
@@ -200,17 +223,18 @@ export default function DictApp() {
     if (own) return { label: `登録済み:${own.name}`, tone: "known" };
     if (queueRef.current.some((q) => q.code === code)) return { label: "読み取り済み(名前待ち)", tone: "dup" };
     const hit = await lookupShared(code);
-    const item: QItem = { code, photos: photo ? [photo] : [], name: hit?.name ?? "", kind: (hit?.kind as Kind) ?? "food", fromDict: Boolean(hit), at: Date.now() };
+    const item: QItem = { code, photos: photo ? [photo] : [], name: hit?.name ?? "", kind: (hit?.kind as Kind) ?? "food", fromDict: Boolean(hit), at: Date.now(),
+      pack_size: hit?.pack_size ?? null, pack_unit: hit?.pack_unit ?? null };
     setQueue([item, ...queueRef.current]);
     return hit ? { label: `辞書にありました:${hit.name}`, tone: "dict" } : { label: "新しい商品(名前はあとで)", tone: "new" };
   };
   const onExtraPhoto = (code: string, p: string) =>
     setQueue(queueRef.current.map((q) => (q.code === code ? { ...q, photos: [...q.photos, p].slice(-3) } : q)));
-  const registerQ = async (q: QItem, name: string, kind: Kind, cat: string, unit: string, store: Store) => {
+  const registerQ = async (q: QItem, name: string, kind: Kind, cat: string, unit: string, store: Store, pack = "", packUnit = "箱") => {
     if (!hid) return false;
     const n = name.trim().replace(/\s+/g, " ");
     if (!n) return false;
-    const bc = makeEntry(hid, q.code, n, kind, cat, unit, store);
+    const bc = makeEntry(hid, q.code, n, kind, cat, unit, store, packOf(pack, packUnit));
     const { error } = await supabase.from("dict_entries").upsert(bc);
     if (error) { flash("保存できませんでした:" + error.message); return false; }
     setMine((xs) => [bc, ...xs.filter((x) => x.code !== q.code)]);
@@ -394,6 +418,7 @@ export default function DictApp() {
               {!units.includes(f.unit) && <option value="">{f.unit}</option>}
               {units.map((u) => <option key={u} value={u}>{u}</option>)}
             </select></label>
+          <DictPack pack={f.pack} packUnit={f.packUnit} unit={f.unit} onChange={(pack, packUnit) => set({ pack, packUnit })} />
           {f.kind === "food" && (
             <label className="pill-select"><span>保存:{S[f.store]}</span>
               <select value={f.store} onChange={(e) => set({ store: e.target.value as Store })}>
@@ -471,7 +496,7 @@ export default function DictApp() {
 /** 名前待ちの1件:写真を見ながら名前を入れて登録 */
 function QCard({ q, cats, onSave, onDrop }: {
   q: QItem; cats: Category[];
-  onSave: (q: QItem, name: string, kind: Kind, cat: string, unit: string, store: Store) => Promise<boolean>;
+  onSave: (q: QItem, name: string, kind: Kind, cat: string, unit: string, store: Store, pack?: string, packUnit?: string) => Promise<boolean>;
   onDrop: (code: string) => void;
 }) {
   const [name, setName] = useState(q.name);
@@ -481,6 +506,8 @@ function QCard({ q, cats, onSave, onDrop }: {
   const [big, setBig] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [del, setDel] = useState(false);
+  const [pack, setPack] = useState(q.pack_size ? String(q.pack_size) : "");
+  const [packUnit, setPackUnit] = useState(q.pack_unit ?? "箱");
   const upd = (n: string, k: Kind) => { setName(n); setKind(k); if (!touched) setG(guessAll(n, k, cats)); };
   const catList = kind === "daily" ? DAILY_CATS : cats;
   const units = kind === "daily" ? DAILY_UNITS : FOOD_UNITS;
@@ -507,11 +534,12 @@ function QCard({ q, cats, onSave, onDrop }: {
             {!units.includes(g.unit) && <option value="">{g.unit}</option>}
             {units.map((u) => <option key={u} value={u}>{u}</option>)}
           </select></label>
+        <DictPack pack={pack} packUnit={packUnit} unit={g.unit} onChange={(a, b) => { setPack(a); setPackUnit(b); }} />
       </div>
       <div className="qbtns">
         <button className={"dict-del" + (del ? " on" : "")} onClick={() => (del ? onDrop(q.code) : setDel(true))}>{del ? "もう一度で消す" : "消す"}</button>
         <button className="qsave" disabled={!name.trim() || busy}
-          onClick={async () => { setBusy(true); const ok = await onSave(q, name, kind, g.cat, g.unit, g.store); if (!ok) setBusy(false); }}>
+          onClick={async () => { setBusy(true); const ok = await onSave(q, name, kind, g.cat, g.unit, g.store, pack, packUnit); if (!ok) setBusy(false); }}>
           {busy ? "…" : "登録"}
         </button>
       </div>

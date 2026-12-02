@@ -1,7 +1,7 @@
 // 名前からの分類・数量表示などのテスト
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fmtQty, guessFoodCat, hasSpareStyle, sameThing, shopCat } from "../lib/logic";
+import { fmtQty, guessFoodCat, hasSpareStyle, qtyText, sameThing, shopCat } from "../lib/logic";
 import { guessDailyCat } from "../lib/daily";
 
 test("食品名からカテゴリを推測する", () => {
@@ -38,4 +38,14 @@ test("数量の表示", () => {
 test("買い物リスト", () => {
   assert.equal(sameThing("牛乳", "牛乳"), true);
   assert.equal(shopCat("トイレットペーパー"), "d_paper");
+});
+
+test("箱・パック買いの表示", () => {
+  const base = { id: "x", household_id: "h", name: "カイロ", cat: "d_other", store: "room", type: "none", date: "2026-12-02", est: null,
+    unit: "個", memo: "", opened: false, opened_at: null, code: null, frozen_at: null, frozen_days: null, thawed_at: null, kind: "daily",
+    pack_size: 30, pack_unit: "箱", created_at: "" } as const;
+  assert.equal(qtyText({ ...base, qty: 60 }), "60個(30個入り×2箱)");
+  assert.equal(qtyText({ ...base, qty: 30 }), "30個(30個入り×1箱)");
+  assert.equal(qtyText({ ...base, qty: 48 }), "48個");
+  assert.equal(qtyText({ ...base, qty: 9, pack_size: null }), "9個");
 });
