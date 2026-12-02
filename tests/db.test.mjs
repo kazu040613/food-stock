@@ -88,6 +88,15 @@ ok("戻せる", await look(U.X,'4901234567894')==="森永 焼プリン");
 // --- カテゴリ
 const cats=(await as(U.A,"select categories from households where id=$1",[ha]))[0].categories.map(c=>c.id);
 ok("新しい家庭に飲み物カテゴリ", cats.includes("drink") && cats.includes("snack"));
+// --- 箱買い(入数)
+await as(U.A2,"insert into items(household_id,name,cat,qty,unit,pack_size,pack_unit,low_qty,kind,type) values ($1,'カイロ','d_other',60,'個',30,'箱',5,'daily','none')",[ha]);
+const kairo=(await as(U.A2,"select qty,pack_size,pack_unit,low_qty from items where name='カイロ'"))[0];
+ok("入数を保存できる", kairo.pack_size===30 && kairo.pack_unit==="箱" && Number(kairo.low_qty)===5, JSON.stringify(kairo));
+await throws("入数は2以上", ()=>as(U.A2,"insert into items(household_id,name,pack_size) values ($1,'x',1)",[ha]));
+await as(U.A2,"insert into barcodes(household_id,code,name,cat,unit,pack_size,pack_unit) values ($1,'4900000000555','桐灰 はるカイロ 30個入','d_other','個',30,'箱')",[ha]);
+await as(U.B,"insert into dict_entries(household_id,code,name,kind,cat,unit,pack_size,pack_unit) values ($1,'4900000000555','桐灰　はるカイロ 30個入','daily','d_other','個',30,'箱')",[hb]);
+const kl=(await as(U.X,"select * from barcode_lookup('4900000000555')"))[0];
+ok("辞書が入数も返す", kl?.pack_size===30 && kl?.pack_unit==="箱", JSON.stringify(kl));
 // --- 家庭を消すと全部消える
 await db.exec(`delete from households where id='${hb}'`);
 ok("家庭削除で辞書づくりの登録と票も消える", (await db.query(`select count(*)::int n from app_private.barcode_votes where household_id='${hb}'`)).rows[0].n===0);
