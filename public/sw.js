@@ -1,5 +1,5 @@
 // Service Worker:お知らせの受け取り+電波がなくてもアプリを開けるようにする
-const CACHE = "food-stock-v1";
+const CACHE = "food-stock-v2";
 const SHELL = ["/", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png", "/apple-touch-icon.png"];
 const MAX_ASSETS = 150;
 
@@ -72,8 +72,11 @@ self.addEventListener("push", (e) => {
   e.waitUntil(self.registration.showNotification(d.title || "かいおき", {
     body: d.body || "",
     icon: "/icon-192.png",
-    badge: "/icon-192.png",
+    badge: "/badge-96.png", // Android のステータスバー用(白い形だけの画像)
     tag: "food-stock-daily",
+    renotify: true,          // 同じ種類の通知でも、毎回音・振動で知らせる
+    vibrate: [200, 100, 200],
+    silent: false,
     data: { url: d.url || "/" },
   }));
 });
