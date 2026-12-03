@@ -371,8 +371,10 @@ export default function Main({ session, householdId, onLeft }: {
     const merged = { ...it, ...patch };
     const next = { ...merged, due: dueOf(merged) };
     setItems((xs) => xs.map((x) => (x.id === it.id ? next : x)));
-    const { error } = await supabase.from("items").update({ ...patch, due: next.due }).eq("id", it.id);
-    if (error) { setItems((xs) => xs.map((x) => (x.id === it.id ? it : x))); fail(error); return; }
+    const { data, error } = await supabase.from("items").update({ ...patch, due: next.due }).eq("id", it.id).select("id,qty");
+    // 1件も変わらなかったとき(エラーなしで保存されないケース)も失敗として扱う
+    const err = error ?? (!data?.length ? { message: "サーバーに保存されませんでした(対象が見つからない)" } : null);
+    if (err) { setItems((xs) => xs.map((x) => (x.id === it.id ? it : x))); fail(err); loadAll(); return; }
     if (msg) showToast(msg, { kind: "update", before: it });
   };
 
@@ -441,7 +443,9 @@ export default function Main({ session, householdId, onLeft }: {
     if (patch.qty !== undefined && patch.qty <= 0) { checkAction(it, "gone"); return; }
     patch.due = dueOf({ ...it, ...patch });
     setItems((xs) => xs.map((x) => (x.id === it.id ? { ...x, ...patch } : x)));
-    fail((await supabase.from("items").update(patch).eq("id", it.id)).error);
+    const r = await supabase.from("items").update(patch).eq("id", it.id).select("id");
+    const err = r.error ?? (!r.data?.length ? { message: "サーバーに保存されませんでした(対象が見つからない)" } : null);
+    if (err) { fail(err); loadAll(); }
   };
   const checkUndo = async (before: Item, a: CheckAction) => {
     const gone = a === "gone" || (a !== "keep" && a !== "freeze" && a !== "low" && before.qty - (a === "half" ? 0.5 : 1) <= 0);
@@ -529,9 +533,10 @@ export default function Main({ session, householdId, onLeft }: {
     });
     const res = await Promise.all([
       ...(del.length ? [supabase.from("items").delete().in("id", del)] : []),
-      ...ups.map((u) => supabase.from("items").update({ qty: u.qty, ...(u.low ? { low_at: today } : {}) }).eq("id", u.id)),
+      ...ups.map((u) => supabase.from("items").update({ qty: u.qty, ...(u.low ? { low_at: today } : {}) }).eq("id", u.id).select("id")),
     ]);
-    const err = res.find((x) => x.error)?.error ?? null;
+    const err = res.find((x) => x.error)?.error
+      ?? (res.some((x) => Array.isArray(x.data) && x.data.length === 0) ? { message: "サーバーに保存されませんでした(対象が見つからない)" } : null);
     if (err) { loadAll(); fail(err); return; }
     showToast(`${recipeIcon(r, 22)} ${esc(r.n)}を作りました!` + (changes.length ? `<br>${changes.length}品のストックを更新` : "") + (Object.keys(amounts).length ? "<br>✏️ 分量をメモしました" : ""), steps.length ? steps : undefined);
   };
