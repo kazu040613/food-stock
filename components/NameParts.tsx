@@ -39,10 +39,10 @@ const NameParts = forwardRef<HTMLInputElement, { value: string; onChange: (name:
     return (
       <div className={"name-parts" + (compact ? " compact" : "")}>
         <label className="np-f"><span>メーカー</span>
-          <input value={p.maker} placeholder="例:明治" autoComplete="off" onChange={(e) => set({ maker: e.target.value })} />
+          <input ref={ref} value={p.maker} placeholder="例:明治" autoComplete="off" onChange={(e) => set({ maker: e.target.value })} />
         </label>
         <label className="np-f"><span>商品名<em>必須</em></span>
-          <input ref={ref} value={p.product} placeholder="例:おいしい牛乳" autoComplete="off" onChange={(e) => set({ product: e.target.value })} />
+          <input value={p.product} placeholder="例:おいしい牛乳" autoComplete="off" onChange={(e) => set({ product: e.target.value })} />
         </label>
         <label className="np-f"><span>内容量・個数</span>
           <input value={p.size} placeholder="例:1000ml / 60g(数字だけでも可)" autoComplete="off" onChange={(e) => set({ size: e.target.value })} />

@@ -734,3 +734,4 @@ html,body{overflow-x:hidden;max-width:100%}
 .draft-name{margin:10px 0 4px;padding:10px 12px;background:var(--soft);border-radius:14px}
 .draft-name .dn-label{font-size:12px;font-weight:700;color:var(--sub);margin-bottom:6px}
 .draft-name .np-f>span{font-size:11px}
+.nm-empty{color:var(--sub);font-weight:500;font-size:15px}

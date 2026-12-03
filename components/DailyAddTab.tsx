@@ -44,7 +44,9 @@ export default function DailyAddTab(p: Props) {
 
   const [pack, setPack] = useState<Pack>(noPack());   // 箱・パック買い
   const [lowQty, setLowQty] = useState("");          // 残り◯で買い物リストへ
-  const reset = () => { setF(empty(p.defaultPlace)); setPicked(false); setShowCode(false); setPack(noPack()); setLowQty(""); p.setEditing(null); };
+  const [autoName, setAutoName] = useState(false);
+  const draftNameRef = useRef<HTMLInputElement>(null);
+  const reset = () => { setAutoName(false); setF(empty(p.defaultPlace)); setPicked(false); setShowCode(false); setPack(noPack()); setLowQty(""); p.setEditing(null); };
   const scrollToDraft = () => setTimeout(() => draftRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
 
   /** 名前を決めたら、分類・単位・置き場所を前回の内容や名前から入れる */
@@ -92,8 +94,9 @@ export default function DailyAddTab(p: Props) {
         pick(hit.name, { ...hit, kind: "daily" });
         p.toast(`🔍 ${hitLabel(hit)}で見つかりました<br><b>${esc(hit.name)}</b>(名前が違ったら直してね)`);
       } else {
-        p.toast("初めての商品です<br>名前を入れると次から自動で出ます(みんなの辞書にも入ります)");
-        setTimeout(() => nameRef.current?.focus(), 100);
+        p.toast("初めての商品です<br>メーカーから名前を入れてね(次から自動で出ます)");
+        pick(""); setAutoName(true);
+        setTimeout(() => draftNameRef.current?.focus(), 400);
       }
     }
     setF((x) => ({ ...x, code: p.scan!.code }));
@@ -102,7 +105,7 @@ export default function DailyAddTab(p: Props) {
 
   const save = () => {
     const name = f.name.trim();
-    if (!name) { nameRef.current?.focus(); return; }
+    if (!name) { (picked ? draftNameRef : nameRef).current?.focus(); return; }
     const pf = packFields(pack, Math.max(1, Number(f.qty) || 1));
     const draft: ItemDraft = {
       name, cat: f.cat, store: "room", type: f.hasExp ? "shomi" : "none", date: f.hasExp ? f.date || addDays(365) : addDays(0),
@@ -188,12 +191,13 @@ export default function DailyAddTab(p: Props) {
           {editing && <div className="edit-bar"><Ico h={withIcons("✏️", 18)} /> 編集中 <button onClick={reset}>やめる</button></div>}
           <div className="draft-head">
             <div className="big-emoji"><Ico h={dailyIcon(f.name) ? iconOf(f.name, 44) : catIcon(cat, 44)} /></div>
-            <div><div className="nm">{f.name}</div></div>
+            <div><div className="nm">{f.name || <span className="nm-empty">名前を入れてください</span>}</div></div>
           </div>
 
           <div className="draft-name">
             <div className="dn-label">名前(メーカー → 商品名 → 内容量)</div>
-            <NameParts compact noPreview value={f.name} onChange={(v) => set({ name: v })} />
+            <NameParts ref={draftNameRef} compact noPreview value={f.name}
+              onChange={(v) => set(autoName ? { name: v, cat: guessDailyCat(v) ?? f.cat, unit: dailyUnitOf(v) ?? f.unit } : { name: v })} />
           </div>
 
           {!editing && dups.length > 0 && (
@@ -215,7 +219,7 @@ export default function DailyAddTab(p: Props) {
             <div className="block-h"><b>種類</b></div>
             <div className="chips" style={{ marginTop: 6 }}>
               {DAILY_CATS.map((c) => (
-                <button key={c.id} className={"chip" + (f.cat === c.id ? " on" : "")} onClick={() => set({ cat: c.id })}>
+                <button key={c.id} className={"chip" + (f.cat === c.id ? " on" : "")} onClick={() => { setAutoName(false); set({ cat: c.id }); }}>
                   <span className="e"><Ico h={catIcon(c, 18)} /></span>{c.name}
                 </button>
               ))}

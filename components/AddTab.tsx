@@ -56,7 +56,9 @@ export default function AddTab(p: Props) {
 
   const [pack, setPack] = useState<Pack>(noPack());   // 箱・パック買い
   const [lowQty, setLowQty] = useState("");          // 残り◯で買い物リストへ
-  const reset = () => { setF(empty()); setPicked(false); setShowCode(false); setMore(false); setPack(noPack()); setLowQty(""); p.setEditing(null); };
+  const [autoName, setAutoName] = useState(false); // 初めてのバーコード:名前を入れながら分類も自動で決める
+  const draftNameRef = useRef<HTMLInputElement>(null);
+  const reset = () => { setAutoName(false); setF(empty()); setPicked(false); setShowCode(false); setMore(false); setPack(noPack()); setLowQty(""); p.setEditing(null); };
   const scrollToDraft = () => setTimeout(() => draftRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
 
   /** 名前を決めたら、カテゴリ・保存場所などを自動で入れる */
@@ -78,6 +80,15 @@ export default function AddTab(p: Props) {
     setLowQty(known?.low_qty != null ? String(known.low_qty) : "");
     setPicked(true);
     scrollToDraft();
+  };
+
+  /** 登録カードで名前を直したとき(初めてのバーコードなら、カテゴリ・保存場所も名前から決め直す) */
+  const onDraftName = (v: string) => {
+    if (!autoName) { set({ name: v }); return; }
+    const food = lookupFood(v);
+    const guess = guessFoodCat(v);
+    const src = food ? { cat: food.cat, store: food.st, type: food.type, unit: food.unit } : guess ? { cat: guess, store: CAT_STORE[guess] } : null;
+    set(src ? { name: v, cat: pickCat(src.cat, cats), store: src.store as Store, ...(src.type ? { type: src.type as ItemType } : {}), ...(src.unit ? { unit: src.unit } : {}) } : { name: v });
   };
 
   // 編集開始
@@ -108,8 +119,9 @@ export default function AddTab(p: Props) {
         pick(hit.name, hit);
         p.toast(`🔍 ${hitLabel(hit)}で見つかりました<br><b>${esc(hit.name)}</b>(名前が違ったら直してね)`);
       } else {
-        p.toast("初めての商品です<br>名前を入れると次から自動で出ます(みんなの辞書にも入ります)");
-        setTimeout(() => nameRef.current?.focus(), 100);
+        p.toast("初めての商品です<br>メーカーから名前を入れてね(次から自動で出ます)");
+        pick(""); setAutoName(true);
+        setTimeout(() => draftNameRef.current?.focus(), 400);
       }
     }
     setF((x) => ({ ...x, code: p.scan!.code }));
@@ -118,7 +130,7 @@ export default function AddTab(p: Props) {
 
   const save = () => {
     const name = f.name.trim();
-    if (!name) { nameRef.current?.focus(); return; }
+    if (!name) { (picked ? draftNameRef : nameRef).current?.focus(); return; }
     const pf = packFields(pack, Math.max(1, Number(f.qty) || 1));
     const qty = pf.qty;
     const days = Math.max(1, Number(f.frozenDays) || 30);
@@ -235,17 +247,17 @@ export default function AddTab(p: Props) {
           <div className="draft-head">
             <div className="big-emoji"><Ico h={food ? nameIcon(f.name, 44) : catIcon(cat, 44)} /></div>
             <div>
-              <div className="nm">{f.name}</div>
+              <div className="nm">{f.name || <span className="nm-empty">名前を入れてください</span>}</div>
               <div className="pills">
                 <label className="pill-select">
                   <span><Ico h={catIcon(cat, 15)} /> {cat.name}</span>
-                  <select value={f.cat} onChange={(e) => set({ cat: e.target.value })}>
+                  <select value={f.cat} onChange={(e) => { setAutoName(false); set({ cat: e.target.value }); }}>
                     {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                   </select>
                 </label>
                 <label className="pill-select">
                   <span><Ico h={storeIcon(f.store, 15)} /> {S[f.store]}</span>
-                  <select value={f.store} onChange={(e) => set({ store: e.target.value as Store })}>
+                  <select value={f.store} onChange={(e) => { setAutoName(false); set({ store: e.target.value as Store }); }}>
                     {STORES.map((k) => <option key={k} value={k}>{S[k]}</option>)}
                   </select>
                 </label>
@@ -255,7 +267,7 @@ export default function AddTab(p: Props) {
 
           <div className="draft-name">
             <div className="dn-label">名前(メーカー → 商品名 → 内容量)</div>
-            <NameParts compact noPreview value={f.name} onChange={(v) => set({ name: v })} />
+            <NameParts ref={draftNameRef} compact noPreview value={f.name} onChange={onDraftName} />
           </div>
 
           {!editing && dups.length > 0 && (
