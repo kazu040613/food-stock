@@ -1,4 +1,5 @@
 "use client";
+import DateField from "./DateField";
 import { hitLabel } from "@/lib/dict";
 import { withIcons } from "@/lib/icons";
 import Tx from "./Tx";
@@ -254,8 +255,7 @@ export default function DailyAddTab(p: Props) {
                     );
                   })}
                 </div>
-                <div className="date-result"><span>期限</span>
-                  <input type="date" value={f.date} onChange={(e) => set({ date: e.target.value })} /></div>
+                <DateField label="期限" value={f.date} onChange={(v) => set({ date: v })} />
               </>
             )}
           </div>

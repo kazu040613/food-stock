@@ -1,4 +1,5 @@
 "use client";
+import DateField from "./DateField";
 import { hitLabel } from "@/lib/dict";
 import { withIcons } from "@/lib/icons";
 import type { SharedHit } from "@/lib/dict";
@@ -297,11 +298,9 @@ export default function AddTab(p: Props) {
                 );
               })}
             </div>
-            <div className="date-result">
-              <span>{isBought ? "購入日" : "期限"}</span>
-              <input type="date" value={f.date} onChange={(e) => set({ date: e.target.value })} />
-              {isBought && <span>→ {md(addDays(Number(f.est) || 7, f.date || addDays(0)))}ごろまでに</span>}
-            </div>
+            <DateField label={isBought ? "購入日" : f.type === "shohi" ? "消費期限" : "賞味期限"} past={isBought}
+              value={f.date} onChange={(v) => set({ date: v })} />
+            {isBought && <div className="date-after">→ {md(addDays(Number(f.est) || 7, f.date || addDays(0)))}ごろまでに使う目安</div>}
             <div className="hint">{TYPE_HINT[f.type]}</div>
           </div>
 

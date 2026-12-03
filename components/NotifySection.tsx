@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Ico from "./Ico";
 import { iconSvg } from "@/lib/icons";
 import { currentSub, disablePush, enablePush, isIOS, isStandalone, pushSupported, readSetting, setHour, testPush } from "@/lib/push";
 
 type State = "loading" | "unsupported" | "ios-install" | "denied" | "off" | "on";
-const HOURS = Array.from({ length: 18 }, (_, i) => i + 5); // 5時〜22時
+const MIN_H = 5, MAX_H = 22; // 5時〜22時
+const PRESETS: [string, number][] = [["朝", 7], ["昼", 12], ["夕方", 17], ["夜", 21]];
+const period = (h: number) => (h <= 10 ? "朝" : h <= 13 ? "昼" : h <= 16 ? "午後" : h <= 18 ? "夕方" : "夜");
 
 /** 設定画面の「お知らせ」:このスマホで受け取るかどうか */
 export default function NotifySection({ householdId, toast }: { householdId: string; toast: (html: string) => void }) {
@@ -40,10 +42,17 @@ export default function NotifySection({ householdId, toast }: { householdId: str
     setBusy(true);
     try { await disablePush(); setSt("off"); toast("お知らせをオフにしました"); } finally { setBusy(false); }
   };
-  const changeHour = async (h: number) => {
-    setH(h);
-    const sub = await currentSub();
-    if (sub) { await setHour(sub.endpoint, h); toast(`毎日${h}時ごろに届くようにしました`); }
+  // 時間を変えたら、少し待ってから保存(+/−を続けて押しても保存は1回)
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pickHour = (h: number) => {
+    const v = Math.min(MAX_H, Math.max(MIN_H, h));
+    setH(v);
+    if (st !== "on") return;
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(async () => {
+      const sub = await currentSub();
+      if (sub) { await setHour(sub.endpoint, v); toast(`毎日${v}時ごろに届くようにしました`); }
+    }, 700);
   };
   const test = async () => {
     setBusy(true);
@@ -87,12 +96,25 @@ export default function NotifySection({ householdId, toast }: { householdId: str
 
       {(st === "off" || st === "on") && (
         <>
-          <label className="notify-hour">
-            <span>届く時間</span>
-            <select value={hour} onChange={(e) => (st === "on" ? changeHour(Number(e.target.value)) : setH(Number(e.target.value)))}>
-              {HOURS.map((h) => <option key={h} value={h}>{h}:00ごろ</option>)}
-            </select>
-          </label>
+          <div className="notify-time">
+            <div className="nt-label">届く時間</div>
+            <div className="nt-pick">
+              <button className="nt-btn" aria-label="1時間早く" disabled={hour <= MIN_H} onClick={() => pickHour(hour - 1)}>−</button>
+              <div className="nt-val">
+                <small>{period(hour)}</small>
+                <b>{hour}<span>:00</span></b>
+                <small>ごろ</small>
+              </div>
+              <button className="nt-btn" aria-label="1時間遅く" disabled={hour >= MAX_H} onClick={() => pickHour(hour + 1)}>＋</button>
+            </div>
+            <div className="nt-presets">
+              {PRESETS.map(([l, h]) => (
+                <button key={h} className={"nt-chip" + (hour === h ? " on" : "")} onClick={() => pickHour(h)}>
+                  {l}<small>{h}:00</small>
+                </button>
+              ))}
+            </div>
+          </div>
           {st === "off" ? (
             <button className="act primary full" disabled={busy} onClick={turnOn}>
               {busy ? "設定中…" : "このスマホでお知らせを受け取る"}
