@@ -8,7 +8,7 @@ import { iconSvg } from "@/lib/icons";
 import { useEffect, useState } from "react";
 import Sheet from "./Sheet";
 import {
-  addDays, canFreeze, catIcon, catOf, emojiOf, storeIcon, fmtQty, freezeDays, spareCount, freezeTip, isFrozen, longLabel, lookupFood, md, S, SI, status,
+  addDays, canFreeze, catIcon, catOf, emojiOf, storeIcon, fmtQty, freezeDays, spareCount, freezeTip, isFrozen, longLabel, foodOf, md, S, SI, status,
 } from "@/lib/logic";
 import type { Category, Item } from "@/lib/types";
 
@@ -27,7 +27,7 @@ export default function DetailSheet({ item, cats, onClose, onQty, onLowQty, onOp
   let body: React.ReactNode = null;
 
   if (i) {
-    const f = lookupFood(i.name);
+    const f = foodOf(i.name, i.cat);
     const st = status(i);
     const c = catOf(cats, i.cat);
     const frozen = isFrozen(i);

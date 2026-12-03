@@ -1,5 +1,6 @@
 "use client";
 import NameParts from "./NameParts";
+import { qtyOf } from "@/lib/logic";
 import DateField from "./DateField";
 import { hitLabel } from "@/lib/dict";
 import { withIcons } from "@/lib/icons";
@@ -106,7 +107,7 @@ export default function DailyAddTab(p: Props) {
   const save = () => {
     const name = f.name.trim();
     if (!name) { (picked ? draftNameRef : nameRef).current?.focus(); return; }
-    const pf = packFields(pack, Math.max(1, Number(f.qty) || 1));
+    const pf = packFields(pack, qtyOf(f.qty));
     const draft: ItemDraft = {
       name, cat: f.cat, store: "room", type: f.hasExp ? "shomi" : "none", date: f.hasExp ? f.date || addDays(365) : addDays(0),
       est: null, qty: pf.qty, unit: f.unit.trim() || "個", memo: f.memo.trim(),
@@ -206,8 +207,8 @@ export default function DailyAddTab(p: Props) {
               {dups.map((d) => (
                 <div key={d.id} className="dup-row">
                   <span><Ico h={emojiOf(d, [], 18)} /> {d.name}<small><Tx s={d.place ? `📍${d.place}・` : ""} size={14} />{qtyText(d)}<Tx s={d.low_at ? "・🛒残りわずか" : ""} /></small></span>
-                  <button onClick={() => { p.onAddTo(d, packFields(pack, Math.max(1, Number(f.qty) || 1)).qty); reset(); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
-                    これに＋{packFields(pack, Math.max(1, Number(f.qty) || 1)).qty}
+                  <button onClick={() => { p.onAddTo(d, packFields(pack, qtyOf(f.qty)).qty); reset(); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
+                    これに＋{packFields(pack, qtyOf(f.qty)).qty}
                   </button>
                 </div>
               ))}
@@ -233,10 +234,10 @@ export default function DailyAddTab(p: Props) {
 
           {!pack.on && <div className="block row">
             <div className="stepper">
-              <button onClick={() => set({ qty: Math.max(1, f.qty - 1) })}>−</button>
-              <input type="number" min={1} value={f.qty} onChange={(e) => set({ qty: Number(e.target.value) })} />
+              <button onClick={() => set({ qty: f.qty > 1 ? Math.round((f.qty - 1) * 100) / 100 : 0.5 })}>−</button>
+              <input type="number" inputMode="decimal" min={0.5} step="any" value={f.qty} onChange={(e) => set({ qty: Number(e.target.value) })} />
               <span className="unit">{f.unit || "個"}</span>
-              <button onClick={() => set({ qty: f.qty + 1 })}>＋</button>
+              <button onClick={() => set({ qty: Math.round((f.qty + 1) * 100) / 100 })}>＋</button>
             </div>
             <label className="pill-select" style={{ marginLeft: "auto" }}>
               <span>単位:{f.unit}</span>

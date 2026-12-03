@@ -69,9 +69,16 @@ export const catOf = (cats: Category[], id: string): Category =>
   isDailyCat(id) ? dailyCat(id) : cats.find((c) => c.id === id) ?? { id: "other", name: "その他", icon: "📦" };
 export const isDaily = (i: Pick<Item, "kind">) => i.kind === "daily";
 /** アイコンのID(食品・日用品・分類から) */
+/** 加工した物のカテゴリ:名前に素材名が入っていても、その素材として扱わない(例:トマトのハヤシライスソース) */
+const MADE_CATS = new Set(["season", "processed", "snack", "frozen"]);
+/** その物の食品データ(カテゴリが食い違うときは使わない) */
+export const foodOf = (name: string, cat = "") => {
+  const f = lookupFood(name);
+  return f && MADE_CATS.has(cat) && f.cat !== cat ? null : f;
+};
 export function iconIdOf(name: string, cat = "", kind?: string): string | undefined {
   if (kind === "daily" || isDailyCat(cat)) return dailyIcon(name) ?? CAT_ICON[cat] ?? "box";
-  const f = lookupFood(name);
+  const f = foodOf(name, cat);
   if (f) return FOOD_ICON[f.k[0]];
   return dailyIcon(name) ?? CAT_ICON[cat];
 }
@@ -103,7 +110,8 @@ export const freezeDays = (name: string): number => {
 export const freezeTip = (name: string) => { const f = lookupFood(name); return f ? FREEZE_TIP[f.k[0]] : undefined; };
 /** 「冷凍した」を出せるか(もともと冷凍食品のものや、冷凍に向かないものは出さない) */
 export const canFreeze = (i: Pick<Item, "name" | "store" | "frozen_at" | "cat">) =>
-  !i.frozen_at && i.store !== "freezer" && i.cat !== "frozen" && freezeDays(i.name) > 0;
+  !i.frozen_at && i.store !== "freezer" && i.cat !== "frozen" && freezeDays(i.name) > 0
+  && !(MADE_CATS.has(i.cat) && !foodOf(i.name, i.cat)); // 「トマトの〜ソース」などは素材の冷凍の目安を使わない
 export const isFrozen = (i: Pick<Item, "frozen_at" | "thawed_at">) => Boolean(i.frozen_at && !i.thawed_at);
 
 /* ---------- 期限 ---------- */
@@ -162,6 +170,8 @@ export const fmtQty = (n: number) => {
   if (r === 0.75) return w ? `${w}¾` : "¾";
   return String(v);
 };
+/** 入力された数(½などの小数もそのまま。0以下・空は1) */
+export const qtyOf = (v: number | string) => { const n = Number(v); return n > 0 ? Math.round(n * 100) / 100 : 1; };
 /** DB(リアルタイム含む)から来た行の数量を数値にそろえる */
 export const normItem = (x: Item): Item => ({ ...x, qty: Number(x.qty) });
 

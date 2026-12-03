@@ -60,3 +60,12 @@ test("辞書の名前を3つに分ける", () => {
   assert.equal(joinName({ maker: " 花王", product: "アタック  詰め替え", size: "1.6kg" }), "花王 アタック 詰め替え 1.6kg");
   assert.equal(joinName({ maker: "", product: "もやし", size: "" }), "もやし");
 });
+
+import { foodOf, canFreeze, qtyOf } from "../lib/logic";
+test("加工品は名前の素材として扱わない・½を保存できる", () => {
+  assert.equal(foodOf("ハウス 完熟トマトのハヤシライスソース", "season"), null);
+  assert.ok(foodOf("トマト", "veg"));
+  assert.ok(foodOf("牛乳", "drink")); // 飲み物カテゴリに入れた牛乳は牛乳のまま
+  assert.equal(canFreeze({ name: "完熟トマトのハヤシライスソース", store: "room", frozen_at: null, cat: "season" }), false);
+  assert.equal(qtyOf(0.5), 0.5); assert.equal(qtyOf("1.5"), 1.5); assert.equal(qtyOf(0), 1); assert.equal(qtyOf(""), 1);
+});
