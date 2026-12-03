@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 
 const APP_HOST = "kaioki.mj-works.jp";
 // 新しいドメインがつながったら true にする(先に true にすると、つながる前にアプリが開けなくなる)
-const REDIRECT_TO_APP_HOST = false;
+const REDIRECT_TO_APP_HOST = true;
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
