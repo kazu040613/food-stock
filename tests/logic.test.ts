@@ -69,3 +69,11 @@ test("加工品は名前の素材として扱わない・½を保存できる", 
   assert.equal(canFreeze({ name: "完熟トマトのハヤシライスソース", store: "room", frozen_at: null, cat: "season" }), false);
   assert.equal(qtyOf(0.5), 0.5); assert.equal(qtyOf("1.5"), 1.5); assert.equal(qtyOf(0), 1); assert.equal(qtyOf(""), 1);
 });
+
+test("ルー・〇〇の素は調味料、レトルトは加工品", () => {
+  for (const n of ["カレールー", "ハウス バーモントカレー 中辛", "シチューの素", "ハヤシライスの素", "ハウス 完熟トマトのハヤシライスソース", "麻婆豆腐の素", "ウスターソース"])
+    assert.equal(guessFoodCat(n), "season", n);
+  for (const n of ["レトルトカレー", "ボンカレーゴールド 中辛", "トマト缶"]) assert.equal(guessFoodCat(n), "processed", n);
+  assert.notEqual(guessFoodCat("ブルーベリー"), "season");
+  assert.notEqual(guessFoodCat("グレープフルーツ"), "season");
+});

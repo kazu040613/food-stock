@@ -4,7 +4,7 @@ import { withIcons } from "@/lib/icons";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
-import { addDays, dueOf, dueStores, emojiOf, guessFoodCat, isDaily, recipeIcon, storeIcon, esc, fmtQty, sameThing, shopCat, freezeDays, isUrgent, lookupFood, md, normItem, qtyText, S, sameStock, SI, spareCount, type AnyRecipe } from "@/lib/logic";
+import { addDays, dueOf, dueStores, emojiOf, guessFoodCat, isDaily, MADE_NAME_RE, recipeIcon, storeIcon, esc, fmtQty, sameThing, shopCat, freezeDays, isUrgent, lookupFood, md, normItem, qtyText, S, sameStock, SI, spareCount, type AnyRecipe } from "@/lib/logic";
 import type { Barcode, Household, HouseRecipe, Item, ItemDraft, Member, ShoppingItem, Store } from "@/lib/types";
 import AddTab, { type ScanResult } from "./AddTab";
 import { lookupAny } from "@/lib/dict";
@@ -183,13 +183,16 @@ export default function Main({ session, householdId, onLeft }: {
   useEffect(() => {
     if (loading || recatDone.current || !household) return;
     recatDone.current = true;
-    const key = "food-stock-recat-v1-" + householdId;
+    const key = "food-stock-recat-v2-" + householdId; // v2:ルー・〇〇の素は調味料、レトルトは加工品に
     try { if (localStorage.getItem(key)) return; } catch { return; }
     const has = (id: string) => household.categories.some((c) => c.id === id);
     const next = (name: string, unit: string, cat: string) => {
       const g = guessFoodCat(name, unit);
       if (!g || g === cat || !has(g)) return null;
-      return cat === "other" || (cat === "snack" && g === "drink") ? g : null;
+      if (cat === "other" || (cat === "snack" && g === "drink")) return g;
+      // ルー・〇〇の素・ソース・レトルト:前の分け方で加工品・野菜などに入っていたものを直す
+      if ((g === "season" || g === "processed") && MADE_NAME_RE.test(name.normalize("NFKC")) && ["processed", "season", "veg", "meat"].includes(cat)) return g;
+      return null;
     };
     const its = items.filter((i) => !isDaily(i)).map((i) => ({ i, g: next(i.name, i.unit, i.cat) })).filter((x) => x.g);
     const bcs = barcodes.filter((b) => (b.kind ?? "food") === "food").map((b) => ({ b, g: next(b.name, b.unit, b.cat) })).filter((x) => x.g);
