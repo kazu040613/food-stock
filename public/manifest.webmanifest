@@ -1,6 +1,6 @@
 {
-  "name": "おうち食品ストック",
-  "short_name": "食品ストック",
+  "name": "かいおき",
+  "short_name": "かいおき",
   "description": "家族で使える食品の期限・ストック管理",
   "start_url": "/",
   "display": "standalone",

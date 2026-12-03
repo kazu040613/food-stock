@@ -53,7 +53,7 @@ export default function Auth({ hasInvite, title, lead }: { hasInvite: boolean; t
     <div className="center">
       <form className="card auth" onSubmit={submit}>
         <div className="logo"><Ico h={iconSvg("can", 56)} /></div>
-        <h1>{title ?? "おうち食品ストック"}</h1>
+        <h1>{title ?? "かいおき"}</h1>
         <p className="lead">{lead ?? (hasInvite ? "家族から招待されています。\nアカウントを作ると同じストックを使えます。" : "家族みんなで、食品の期限とストックを管理")}</p>
         <div className="seg">
           <button type="button" className={mode === "login" ? "on" : ""} onClick={() => { setMode("login"); setErr(""); setInfo(""); }}>ログイン</button>

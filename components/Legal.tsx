@@ -2,10 +2,10 @@ import type { ReactNode } from "react";
 
 /** 利用規約・プライバシーポリシーの共通レイアウト */
 export const SITE = {
-  name: "おうち食品ストック",
-  operator: "おうち食品ストック 運営者(個人)",
+  name: "かいおき",
+  operator: "MJ Works(個人)",
   contact: "", // 公開前に問い合わせ先(メールアドレスなど)を入れる
-  updated: "2026年12月2日",
+  updated: "2026年12月3日",
 };
 
 export default function Legal({ title, children }: { title: string; children: ReactNode }) {

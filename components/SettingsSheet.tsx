@@ -31,10 +31,10 @@ export default function SettingsSheet({ session, household, members, simple, onS
     try { await navigator.clipboard.writeText(text); toast(`${what}をコピーしました`); }
     catch { toast("コピーできませんでした。長押ししてコピーしてください"); }
   };
-  const message = `「${household.name}」の食品ストックに参加してね\n招待コード:${code}\n${link}`;
+  const message = `「${household.name}」のかいおきに参加してね\n招待コード:${code}\n${link}`;
   const share = async () => {
     if (navigator.share) {
-      try { await navigator.share({ title: "おうち食品ストックへの招待", text: message }); } catch {}
+      try { await navigator.share({ title: "かいおきへの招待", text: message }); } catch {}
     } else copy(message, "招待メッセージ");
   };
   const regen = async () => {

@@ -2,10 +2,10 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "おうち食品ストック",
+  title: "かいおき",
   description: "家族で使える食品の期限・ストック管理",
   manifest: "/manifest.webmanifest",
-  appleWebApp: { capable: true, title: "食品ストック", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "かいおき", statusBarStyle: "default" },
   icons: { icon: "/icon-192.png", apple: "/apple-touch-icon.png" },
 };
 

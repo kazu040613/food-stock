@@ -1,5 +1,5 @@
 {
-  "name": "バーコード辞書づくり",
+  "name": "かいおき 辞書づくり",
   "short_name": "辞書づくり",
   "description": "商品のバーコードと名前を登録して、みんなの辞書を育てる",
   "start_url": "/touroku",
