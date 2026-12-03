@@ -1,9 +1,9 @@
-# 本番の定期チェック:毎日 朝9時17分(日本時間)。失敗すると GitHub からメールが届く
+# 本番の定期チェック:毎日 夜中3時17分(日本時間)。失敗すると GitHub からメールが届く
 name: 本番の定期チェック
 
 on:
   schedule:
-    - cron: "17 0 * * *"
+    - cron: "17 18 * * *"
   workflow_dispatch:
 
 permissions:
