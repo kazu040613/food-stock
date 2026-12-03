@@ -1,4 +1,5 @@
 "use client";
+import NameParts from "./NameParts";
 import { useEffect, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { isConfigured, supabase } from "@/lib/supabase";
@@ -30,6 +31,20 @@ const STORES: Store[] = ["room", "fridge", "freezer", "vege"];
 const INVITE_KEY = "food-stock-dict-invite";
 type Status = { role: "admin" | "contributor" | "stopped" | "none"; code: string | null; listed: number; mine: number };
 type Contributor = { user_id: string; name: string; invited_by_name: string; active: boolean; is_admin: boolean; votes: number };
+
+function NameRule() {
+  return (
+    <div className="name-rule">
+      <b>名前は3つに分けて入れます</b>
+      <ol>
+        <li><span>メーカー</span>パッケージのメーカー・ブランド名<small>明治、サントリー、花王</small></li>
+        <li><span>商品名</span>いちばん大きく書いてある名前。味・種類も入れる<small>おいしい牛乳、ポテトチップス うすしお味、アタック 詰め替え</small></li>
+        <li><span>内容量・個数</span>パッケージの表記のまま。数字を入れて単位ボタン<small>1000ml、60g、3個パック</small></li>
+      </ol>
+      <p>「いつもの」「大きいほう」のような自分だけのメモは書かないでください。</p>
+    </div>
+  );
+}
 
 /** 名前から、カテゴリ・単位・保存場所のおすすめ */
 function guessAll(name: string, kind: Kind, cats: Category[]) {
@@ -340,15 +355,17 @@ export default function DictApp() {
         <p>下の「1つずつ登録する」を開くと、1商品ずつ読み取って、その場で名前まで入れられます。バーコードが読めないときは、バーコードの下の数字(13桁など)を手で入れられます。</p>
 
         <h4>名前の書き方(いちばん大事)</h4>
-        <p>ほかの人と<b>同じ書き方</b>になるほど、辞書に早く載ります。</p>
-        <ul>
-          <li><b>メーカー → 商品名 → 容量・個数</b>の順に、間はスペース</li>
-          <li>容量や個数は<b>パッケージに書いてある表記のまま</b>(1Lなら「1L」、1000mlなら「1000ml」)</li>
-          <li>味や種類があるものは入れる(うすしお味、カレー味 など)</li>
-          <li>「いつもの」「〇〇用」のような<b>自分だけのメモは書かない</b></li>
-        </ul>
+        <p>ほかの人と<b>同じ書き方</b>になるほど、辞書に早く載ります。名前は<b>「メーカー」「商品名」「内容量・個数」の3つの欄</b>に分けて入れます。つなげた名前は自動で作られます。</p>
         <table className="dict-ex">
-          <thead><tr><th>○ よい例</th><th>✕ よくない例</th></tr></thead>
+          <thead><tr><th>欄</th><th>書くこと</th><th>例</th></tr></thead>
+          <tbody>
+            <tr><td><b>メーカー</b></td><td>メーカー名かブランド名。わからなければ空でOK</td><td>明治 / サントリー / 花王</td></tr>
+            <tr><td><b>商品名</b>(必須)</td><td>パッケージでいちばん大きい名前。<b>味・種類・詰め替え</b>なども入れる</td><td>おいしい牛乳 / ポテトチップス うすしお味 / アタック 詰め替え</td></tr>
+            <tr><td><b>内容量・個数</b></td><td><b>表記のまま</b>。1Lなら「1L」、1000mlなら「1000ml」。数字を入れて単位ボタンを押すと楽</td><td>1000ml / 60g / 3個パック / 12ロール</td></tr>
+          </tbody>
+        </table>
+        <table className="dict-ex">
+          <thead><tr><th>○ できあがる名前</th><th>✕ よくない例</th></tr></thead>
           <tbody>
             <tr><td>サントリー 天然水 550ml</td><td>水</td></tr>
             <tr><td>森永 焼プリン 3個パック</td><td>プリン</td></tr>
@@ -357,6 +374,11 @@ export default function DictApp() {
             <tr><td>花王 アタック 詰め替え 1.6kg</td><td>洗剤 いつもの</td></tr>
           </tbody>
         </table>
+        <ul>
+          <li>同じ商品でも<b>容量が違えば別の商品</b>です(500mlと2Lは別のバーコード)。容量は必ず入れてください</li>
+          <li>「いつもの」「〇〇用」のような<b>自分だけのメモは書かない</b></li>
+          <li>自動で名前が入ったときも、<b>3つの欄が正しいか確認</b>してから登録してください</li>
+        </ul>
         <p className="dict-small">全角・半角、大文字・小文字、スペースの数の違いは気にしなくて大丈夫です(同じ名前として数えます)。</p>
 
         <h4>単位について</h4>
@@ -388,6 +410,7 @@ export default function DictApp() {
       {queue.length > 0 && (
         <div className="dict-queue">
           <h3>名前を入れる({queue.length}件)</h3>
+          <NameRule />
           <p className="dict-tip">💡 iPhoneは名前の欄をもう一度タップ →「テキストをスキャン」で、パッケージの文字をそのまま入れられます</p>
           {queue.map((q) => <QCard key={q.code} q={q} cats={catList0} onSave={registerQ} onDrop={dropQ} />)}
         </div>
@@ -406,8 +429,8 @@ export default function DictApp() {
           <input inputMode="numeric" value={f.code} placeholder="読み取ると自動で入ります"
             onChange={(e) => set({ code: e.target.value.replace(/[^0-9]/g, "") })}
             onBlur={() => { if (validCode(f.code) && !f.name) load(f.code); }} /></div>
-        <div className="f"><label>商品名(メーカー 商品名 容量)</label>
-          <input ref={nameRef} value={f.name} placeholder="例:サントリー 天然水 550ml" onChange={(e) => onName(e.target.value)} /></div>
+        <NameRule />
+        <NameParts ref={nameRef} value={f.name} onChange={onName} />
         <div className="dict-row">
           <label className="pill-select"><span>カテゴリ:{catList.find((c) => c.id === f.cat)?.name ?? "その他"}</span>
             <select value={f.cat} onChange={(e) => { set({ cat: e.target.value }); setCatTouched(true); }}>
@@ -520,7 +543,7 @@ function QCard({ q, cats, onSave, onDrop }: {
       </div>
       {big && <img className="qbig" src={big} alt="" onClick={() => setBig(null)} />}
       <div className="qmeta">{q.code}{q.fromDict ? "・自動で入った名前" : ""}</div>
-      <input className="qname" value={name} placeholder="メーカー 商品名 容量" onChange={(e) => upd(e.target.value, kind)} />
+      <NameParts compact value={name} onChange={(v) => upd(v, kind)} />
       <div className="dict-row">
         <span className="seg mini">
           <button className={kind === "food" ? "on" : ""} onClick={() => upd(name, "food")}>食品</button>

@@ -49,3 +49,14 @@ test("箱・パック買いの表示", () => {
   assert.equal(qtyText({ ...base, qty: 48 }), "48個");
   assert.equal(qtyText({ ...base, qty: 9, pack_size: null }), "9個");
 });
+
+import { splitName, joinName } from "../components/NameParts";
+test("辞書の名前を3つに分ける", () => {
+  assert.deepEqual(splitName("明治 おいしい牛乳 1000ml"), { maker: "明治", product: "おいしい牛乳", size: "1000ml" });
+  assert.deepEqual(splitName("カルビー ポテトチップス うすしお味 60g"), { maker: "カルビー", product: "ポテトチップス うすしお味", size: "60g" });
+  assert.deepEqual(splitName("森永 焼プリン 3個パック"), { maker: "森永", product: "焼プリン", size: "3個パック" });
+  assert.deepEqual(splitName("キャベツ"), { maker: "", product: "キャベツ", size: "" });
+  assert.deepEqual(splitName("天然水 2L"), { maker: "", product: "天然水", size: "2L" });
+  assert.equal(joinName({ maker: " 花王", product: "アタック  詰め替え", size: "1.6kg" }), "花王 アタック 詰め替え 1.6kg");
+  assert.equal(joinName({ maker: "", product: "もやし", size: "" }), "もやし");
+});
