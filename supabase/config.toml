@@ -4,3 +4,6 @@ project_id = "food-stock"
 
 [functions.notify]
 verify_jwt = false
+
+[functions.jan]
+verify_jwt = false

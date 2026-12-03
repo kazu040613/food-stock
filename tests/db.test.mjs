@@ -97,6 +97,17 @@ await as(U.A2,"insert into barcodes(household_id,code,name,cat,unit,pack_size,pa
 await as(U.B,"insert into dict_entries(household_id,code,name,kind,cat,unit,pack_size,pack_unit) values ($1,'4900000000555','桐灰　はるカイロ 30個入','daily','d_other','個',30,'箱')",[hb]);
 const kl=(await as(U.X,"select * from barcode_lookup('4900000000555')"))[0];
 ok("辞書が入数も返す", kl?.pack_size===30 && kl?.pack_unit==="箱", JSON.stringify(kl));
+// --- 商品情報APIの保存(サーバー専用)
+await throws("利用者はAPIの保存データを読めない", ()=>as(U.A,"select * from jan_cache_get('4901085141434')"));
+await throws("利用者はAPIの保存データを書けない", ()=>as(U.A,"select jan_cache_put('4901085141434',true,'x','x','x','x')"));
+await db.exec("reset role; set role service_role;");
+try {
+  await db.query("select jan_cache_put('4901085141434',true,'カルビー ポテトチップス うすしお','ポテトチップス うすしお','カルビー','菓子')");
+  const jc=(await db.query("select * from jan_cache_get('4901085141434')")).rows[0];
+  ok("サーバーは保存データを使える", jc?.display_name==="カルビー ポテトチップス うすしお", JSON.stringify(jc));
+  let okCount=0; for (let i=0;i<4;i++){ if((await db.query(`select jan_rate_ok('${U.A}',3) ok`)).rows[0].ok) okCount++; }
+  ok("1分の回数制限", okCount===3, okCount);
+} finally { await db.exec("reset role"); }
 // --- 家庭を消すと全部消える
 await db.exec(`delete from households where id='${hb}'`);
 ok("家庭削除で辞書づくりの登録と票も消える", (await db.query(`select count(*)::int n from app_private.barcode_votes where household_id='${hb}'`)).rows[0].n===0);
