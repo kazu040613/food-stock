@@ -42,6 +42,7 @@ export default function Page() {
         <li>Supabase(データベース、ログイン、お知らせの送信処理)</li>
         <li>Vercel(アプリの配信)</li>
         <li>Apple・Google などの通知サービス(お知らせを端末に届けるため)</li>
+        <li>TanaHaru Networks の商品情報API(バーコードから商品名を調べるため。送るのはバーコードの番号だけで、あなたの情報は送りません)</li>
       </ul>
 
       <h2>6. 保存期間と削除</h2>

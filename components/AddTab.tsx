@@ -1,4 +1,5 @@
 "use client";
+import { hitLabel } from "@/lib/dict";
 import { withIcons } from "@/lib/icons";
 import type { SharedHit } from "@/lib/dict";
 import { CAT_STORE, FOOD_UNITS, guessFoodCat, pickCat } from "@/lib/logic";
@@ -103,7 +104,7 @@ export default function AddTab(p: Props) {
       const hit = p.scan.hit;
       if (hit) {
         pick(hit.name, hit);
-        p.toast(`🔍 みんなの辞書で見つかりました<br><b>${esc(hit.name)}</b>(名前が違ったら直してね)`);
+        p.toast(`🔍 ${hitLabel(hit)}で見つかりました<br><b>${esc(hit.name)}</b>(名前が違ったら直してね)`);
       } else {
         p.toast("初めての商品です<br>名前を入れると次から自動で出ます(みんなの辞書にも入ります)");
         setTimeout(() => nameRef.current?.focus(), 100);

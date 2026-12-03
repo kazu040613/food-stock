@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { isConfigured, supabase } from "@/lib/supabase";
 import { iconSvg } from "@/lib/icons";
-import { lookupShared } from "@/lib/dict";
+import { hitLabel, lookupAny } from "@/lib/dict";
 import { CAT_STORE, FOOD_UNITS, S, guessFoodCat, lookupFood, pickCat } from "@/lib/logic";
 import { DAILY_CATS, DAILY_UNITS, dailyUnitOf, guessDailyCat } from "@/lib/daily";
 import type { Barcode, Category, Kind, Store } from "@/lib/types";
@@ -187,12 +187,12 @@ export default function DictApp() {
       setNote("登録済みの商品です。直して保存できます");
       return;
     }
-    const hit = await lookupShared(code);
+    const hit = await lookupAny(code);
     if (hit) {
       setF({ code, name: hit.name, kind: (hit.kind as Kind) ?? "food", cat: hit.cat ?? "other", unit: hit.unit ?? "個", store: (hit.store as Store) ?? "room",
         pack: hit.pack_size ? String(hit.pack_size) : "", packUnit: hit.pack_unit ?? "箱" });
       setCatTouched(true);
-      setNote("みんなの辞書の名前です。合っていればそのまま保存してください");
+      setNote(`${hitLabel(hit)}の名前です。合っていればそのまま保存してください`);
     } else {
       setF((o) => ({ ...empty(o.kind), code }));
       setNote("初めての商品です。名前を入れてください");
@@ -222,11 +222,11 @@ export default function DictApp() {
     const own = mine.find((b) => b.code === code);
     if (own) return { label: `登録済み:${own.name}`, tone: "known" };
     if (queueRef.current.some((q) => q.code === code)) return { label: "読み取り済み(名前待ち)", tone: "dup" };
-    const hit = await lookupShared(code);
+    const hit = await lookupAny(code);
     const item: QItem = { code, photos: photo ? [photo] : [], name: hit?.name ?? "", kind: (hit?.kind as Kind) ?? "food", fromDict: Boolean(hit), at: Date.now(),
       pack_size: hit?.pack_size ?? null, pack_unit: hit?.pack_unit ?? null };
     setQueue([item, ...queueRef.current]);
-    return hit ? { label: `辞書にありました:${hit.name}`, tone: "dict" } : { label: "新しい商品(名前はあとで)", tone: "new" };
+    return hit ? { label: `${hitLabel(hit)}:${hit.name}`, tone: "dict" } : { label: "新しい商品(名前はあとで)", tone: "new" };
   };
   const onExtraPhoto = (code: string, p: string) =>
     setQueue(queueRef.current.map((q) => (q.code === code ? { ...q, photos: [...q.photos, p].slice(-3) } : q)));
@@ -480,6 +480,7 @@ export default function DictApp() {
         <p className="dict-small">{session.user.email}</p>
         <DeleteAccount />
         <p className="auth-links"><a href="/terms" target="_blank" rel="noopener">利用規約</a>・<a href="/privacy" target="_blank" rel="noopener">プライバシーポリシー</a></p>
+        <p className="credit">商品情報:TanaHaru Networks</p>
       </details>
 
       <div className={"toast" + (msg ? " show" : "")}>{msg}</div>
@@ -518,7 +519,7 @@ function QCard({ q, cats, onSave, onDrop }: {
           : <div className="qnophoto">写真なし</div>}
       </div>
       {big && <img className="qbig" src={big} alt="" onClick={() => setBig(null)} />}
-      <div className="qmeta">{q.code}{q.fromDict ? "・辞書の名前" : ""}</div>
+      <div className="qmeta">{q.code}{q.fromDict ? "・自動で入った名前" : ""}</div>
       <input className="qname" value={name} placeholder="メーカー 商品名 容量" onChange={(e) => upd(e.target.value, kind)} />
       <div className="dict-row">
         <span className="seg mini">

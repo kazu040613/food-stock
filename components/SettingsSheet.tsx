@@ -173,6 +173,7 @@ export default function SettingsSheet({ session, household, members, simple, onS
         </div>
         <DeleteAccount alone={members.length <= 1} />
         <p className="auth-links"><a href="/terms" target="_blank" rel="noopener">利用規約</a>・<a href="/privacy" target="_blank" rel="noopener">プライバシーポリシー</a></p>
+        <p className="credit">商品情報:TanaHaru Networks</p>
         <button className="del" style={{ color: "var(--sub)" }} onClick={close}>閉じる</button>
     </Sheet>
   );

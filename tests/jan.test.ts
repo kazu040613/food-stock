@@ -29,3 +29,15 @@ test("応答の変換", () => {
   assert.deepEqual(fromApiError(429, "rate_limited"), { found: false, reason: "rate_limited" });
   assert.deepEqual(fromApiError(401, "unauthorized"), { found: false, reason: "error" });
 });
+
+test("商品データベースの結果から分類を決める", async () => {
+  const { apiHitFrom } = await import("../lib/dict");
+  const a = apiHitFrom("カルビー ポテトチップス うすしお", "菓子");
+  assert.equal(a.kind, "food"); assert.equal(a.cat, "snack"); assert.equal(a.source, "api");
+  const b = apiHitFrom("サントリー 天然水 550ml", "飲料");
+  assert.equal(b.cat, "drink"); assert.equal(b.unit, "本");
+  const c = apiHitFrom("花王 アタック 詰め替え 1.6kg", "洗剤");
+  assert.equal(c.kind, "daily"); assert.equal(c.cat, "d_clean");
+  const d = apiHitFrom("キッコーマン 特選丸大豆しょうゆ 1L", "");
+  assert.equal(d.kind, "food"); assert.equal(d.cat, "season");
+});

@@ -661,3 +661,4 @@ html,body{overflow-x:hidden;max-width:100%}
 .dict-pack{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--sub);flex-basis:100%}
 .dict-pack select{padding:5px 8px;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:13px}
 .dict-pack input{width:56px;padding:5px 8px;border:1px solid var(--line);border-radius:10px;font-size:16px;text-align:center}
+.credit{font-size:11px;color:var(--sub);text-align:center;margin:4px 0 0}
