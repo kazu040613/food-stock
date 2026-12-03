@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Ico from "./Ico";
 import { iconSvg } from "@/lib/icons";
-import { currentSub, disablePush, enablePush, isIOS, isStandalone, pushSupported, readSetting, setHour, testPush } from "@/lib/push";
+import { currentSub, disablePush, enablePush, isIOS, isStandalone, listMySubs, pushSupported, readSetting, removeSub, setHour, tagDevice, testPush, type MySub } from "@/lib/push";
 
 type State = "loading" | "unsupported" | "ios-install" | "denied" | "off" | "on";
 const MIN_H = 5, MAX_H = 22; // 5時〜22時
@@ -15,6 +15,10 @@ export default function NotifySection({ householdId, toast }: { householdId: str
   const [st, setSt] = useState<State>("loading");
   const [hour, setH] = useState(7);
   const [busy, setBusy] = useState(false);
+  const [subs, setSubs] = useState<MySub[]>([]);
+  const [myEp, setMyEp] = useState("");
+  const [delId, setDelId] = useState("");
+  const loadSubs = async () => { try { setSubs(await listMySubs()); } catch {} };
 
   useEffect(() => {
     (async () => {
@@ -23,7 +27,9 @@ export default function NotifySection({ householdId, toast }: { householdId: str
       if (Notification.permission === "denied") return setSt("denied");
       const sub = await currentSub();
       const row = sub ? await readSetting(sub.endpoint) : null;
-      if (sub && row?.enabled) { setH(row.hour); setSt("on"); } else setSt("off");
+      if (sub) setMyEp(sub.endpoint);
+      if (sub && row?.enabled) { setH(row.hour); setSt("on"); await tagDevice(sub.endpoint); } else setSt("off");
+      loadSubs();
     })();
   }, []);
 
@@ -31,7 +37,7 @@ export default function NotifySection({ householdId, toast }: { householdId: str
     setBusy(true);
     try {
       await enablePush(householdId, hour);
-      setSt("on");
+      setSt("on"); const s2 = await currentSub(); if (s2) setMyEp(s2.endpoint); loadSubs();
       toast(`🔔 お知らせをオンにしました<br>毎日${hour}時ごろに届きます`);
     } catch (e) {
       if ((e as Error).message === "denied") { setSt("denied"); toast("通知が許可されませんでした"); }
@@ -40,7 +46,7 @@ export default function NotifySection({ householdId, toast }: { householdId: str
   };
   const turnOff = async () => {
     setBusy(true);
-    try { await disablePush(); setSt("off"); toast("お知らせをオフにしました"); } finally { setBusy(false); }
+    try { await disablePush(); setSt("off"); toast("お知らせをオフにしました"); loadSubs(); } finally { setBusy(false); }
   };
   // 時間を変えたら、少し待ってから保存(+/−を続けて押しても保存は1回)
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -126,6 +132,31 @@ export default function NotifySection({ householdId, toast }: { householdId: str
             </div>
           )}
           {st === "on" && <div className="hint">このスマホで受け取り中です。家族はそれぞれのスマホでオンにしてください。</div>}
+          {subs.length > 0 && (
+            <div className="sub-list">
+              <div className="sub-head">このアカウントの受け取り先<span>{subs.length}件</span></div>
+              {subs.map((x) => {
+                const mine = x.endpoint === myEp;
+                const name = x.device ?? (x.endpoint.includes("apple.com") ? "iPhone/iPad/Mac(以前の登録)" : "Android/パソコン(以前の登録)");
+                const d = new Date(x.created_at);
+                return (
+                  <div key={x.id} className={"sub-row" + (mine ? " mine" : "")}>
+                    <div className="sub-main">
+                      <b>{name}</b>
+                      <small>{d.getMonth() + 1}/{d.getDate()}に登録・{x.hour}時ごろ</small>
+                    </div>
+                    {mine ? <span className="sub-me">この端末</span> : (
+                      <button className={"sub-del" + (delId === x.id ? " sure" : "")} disabled={busy} onClick={async () => {
+                        if (delId !== x.id) { setDelId(x.id); return; }
+                        setBusy(true); await removeSub(x.id); setDelId(""); await loadSubs(); setBusy(false); toast("受け取り先を消しました");
+                      }}>{delId === x.id ? "本当に消す" : "消す"}</button>
+                    )}
+                  </div>
+                );
+              })}
+              <div className="hint">使っていない端末や、古いURLのアプリの登録は消してください。消しても、その端末でもう一度オンにすれば戻せます。</div>
+            </div>
+          )}
         </>
       )}
     </div>

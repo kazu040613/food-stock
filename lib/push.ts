@@ -18,6 +18,26 @@ const toU8 = (b64u: string) => {
   return Uint8Array.from(s, (c) => c.charCodeAt(0));
 };
 
+/** この端末の見分け用の名前(例:iPhone・kaioki.mj-works.jp) */
+export function deviceLabel() {
+  if (typeof navigator === "undefined") return null;
+  const ua = navigator.userAgent;
+  const os = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1) ? "iPad"
+    : /Android/.test(ua) ? "Android" : /Mac/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : "その他";
+  return `${os}・${location.host}`;
+}
+
+export type MySub = { id: string; endpoint: string; device: string | null; hour: number; created_at: string; last_sent: string | null };
+/** 自分の受け取り先の一覧 */
+export async function listMySubs() {
+  const { data } = await supabase.from("push_subscriptions").select("id,endpoint,device,hour,created_at,last_sent").eq("enabled", true).order("created_at");
+  return (data ?? []) as MySub[];
+}
+export const removeSub = (id: string) => supabase.from("push_subscriptions").delete().eq("id", id);
+/** 名前がまだ入っていない登録に、この端末の名前を入れる */
+export const tagDevice = (endpoint: string) =>
+  supabase.from("push_subscriptions").update({ device: deviceLabel() }).eq("endpoint", endpoint).is("device", null);
+
 /** このスマホの登録(なければ null) */
 export async function currentSub() {
   if (!pushSupported()) return null;
@@ -39,7 +59,7 @@ export async function enablePush(householdId: string, hour: number) {
   }
   const j = sub.toJSON();
   const { error } = await supabase.from("push_subscriptions").upsert(
-    { household_id: householdId, endpoint: sub.endpoint, p256dh: j.keys!.p256dh, auth: j.keys!.auth, hour, enabled: true },
+    { household_id: householdId, endpoint: sub.endpoint, p256dh: j.keys!.p256dh, auth: j.keys!.auth, hour, enabled: true, device: deviceLabel() },
     { onConflict: "endpoint" },
   );
   if (error) throw error;

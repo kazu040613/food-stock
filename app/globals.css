@@ -716,3 +716,16 @@ html,body{overflow-x:hidden;max-width:100%}
 .np-preview small{display:block;font-size:11px;color:var(--sub)}
 .np-preview b{font-size:15px;word-break:break-all}
 .name-parts.compact .np-f input{padding:8px 10px}
+
+/* 通知の受け取り先一覧 */
+.sub-list{margin-top:12px;background:#fff;border-radius:14px;padding:10px 12px}
+.sub-head{font-size:13px;font-weight:700;color:var(--sub);display:flex;align-items:center;gap:6px;margin-bottom:4px}
+.sub-head span{font-size:11px;background:var(--soft);border-radius:99px;padding:1px 8px}
+.sub-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.sub-row:first-of-type{border-top:none}
+.sub-main{display:flex;flex-direction:column;min-width:0;flex:1}
+.sub-main b{font-size:14px;word-break:break-all}
+.sub-main small{font-size:12px;color:var(--sub)}
+.sub-me{font-size:11px;font-weight:700;color:var(--accent);background:var(--accent-soft);border-radius:99px;padding:3px 10px;white-space:nowrap}
+.sub-del{font-size:12px;font-weight:700;color:var(--red);border:1.5px solid var(--red-soft);background:#fff;border-radius:99px;padding:4px 12px;white-space:nowrap}
+.sub-del.sure{background:var(--red);color:#fff;border-color:var(--red)}
