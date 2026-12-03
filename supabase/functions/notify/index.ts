@@ -2,6 +2,7 @@
 // - action "pubkey": ブラウザがお知らせを登録するための公開鍵を返す(はじめて呼ばれたときに鍵を作る)
 // - action "cron"  : 毎時0分に呼ばれ、その時間に届けたいスマホへ送る(合言葉が必要)
 // - action "test"  : ログイン中の人のスマホに、いますぐ送る
+// - action "health": 定期チェック用。毎時のお知らせが動いているか(個人のデータは返さない)
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { generateRequestDetails, generateVAPIDKeys } from "npm:web-push-neo@0.1.2";
 import { buildDigest, jstNow, type DigestItem } from "./core.ts";
@@ -64,6 +65,12 @@ Deno.serve(async (req) => {
     if (action === "pubkey") {
       const k = await getKeys(cfg);
       return json({ publicKey: k.publicKey });
+    }
+
+    if (action === "health") {
+      const { data, error } = await admin.rpc("app_health");
+      if (error) return json({ ok: false, error: error.message }, 500);
+      return json({ ok: true, ...(data as Record<string, unknown>), vapid: Boolean(cfg.vapid_public) });
     }
 
     if (action === "test") {

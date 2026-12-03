@@ -26,6 +26,7 @@
     "@types/node": "^22",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "playwright": "^1.65.2",
     "tsx": "^4.23.15",
     "typescript": "^5",
     "wrangler": "^4.170.0"

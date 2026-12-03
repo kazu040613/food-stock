@@ -1,0 +1,28 @@
+# 本番の定期チェック:毎日 朝9時17分(日本時間)。失敗すると GitHub からメールが届く
+name: 本番の定期チェック
+
+on:
+  schedule:
+    - cron: "17 0 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  health:
+    name: 本番チェック
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: 本番をチェック
+        run: node scripts/health.mjs
+      - name: テスト(データベース・分類・お知らせ)
+        run: npm test
