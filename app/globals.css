@@ -42,8 +42,8 @@
   .search-box.has .clear{display:block}
   .code-row{display:none;margin-top:8px;gap:8px}
   .code-row.show{display:flex}
-  .code-row input{flex:1;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:#fff;letter-spacing:.08em}
-  .code-row button{padding:0 16px;border-radius:14px;background:var(--ink);color:#fff;font-weight:700}
+  .code-row input{flex:1;min-width:0;width:100%;font-size:16px;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:#fff;letter-spacing:.08em}
+  .code-row button{flex:none;min-width:72px;min-height:48px;white-space:nowrap;padding:0 16px;border-radius:14px;background:var(--ink);color:#fff;font-weight:700}
   .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
   .chip{display:inline-flex;align-items:center;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:7px 12px;font-size:13px}
   .chip:active{transform:scale(.97)}

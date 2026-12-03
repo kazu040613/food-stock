@@ -22,7 +22,7 @@ export type ScanResult = { code: string; nonce: number; hit?: SharedHit | null }
 type Props = {
   cats: Category[]; items: Item[]; barcodes: Barcode[]; recent: string[]; recipes: HouseRecipe[];
   editing: Item | null; setEditing: (i: Item | null) => void; scan: ScanResult | null;
-  onScan: () => void; onSave: (d: ItemDraft[], editingId?: string) => void; onDelete: (i: Item) => void;
+  onScan: () => void; onCode: (code: string) => void; onSave: (d: ItemDraft[], editingId?: string) => void; onDelete: (i: Item) => void;
   onDetail: (i: Item) => void; onGo: (t: "stock" | "recipe", place?: string) => void; toast: (html: string) => void;
   due: Store[]; onCheck: (place: Store) => void; onAddTo: (it: Item, n: number) => void;
 };
@@ -187,14 +187,16 @@ export default function AddTab(p: Props) {
         <button className="key-btn" onClick={() => setShowCode((s) => !s)}><span><Ico h={withIcons("⌨️", 18)} /></span>番号</button>
       </div>
       {showCode && (
-        <div className="code-row show">
-          <input inputMode="numeric" placeholder="JANコード(13桁)" value={f.code}
+        <form className="code-row show" onSubmit={(e) => {
+          e.preventDefault();
+          if (f.code.length < 8) { p.toast("バーコードの数字(8桁か13桁)を入れてください"); return; }
+          (document.activeElement as HTMLElement | null)?.blur();
+          setShowCode(false); p.onCode(f.code);
+        }}>
+          <input inputMode="numeric" enterKeyHint="search" placeholder="JANコード(13桁)" value={f.code}
             onChange={(e) => set({ code: e.target.value.replace(/\D/g, "") })} />
-          <button onClick={() => {
-            const k = barcodes.find((b) => b.code === f.code);
-            if (k) pick(k.name, k); else { p.toast("初めての商品です<br>名前を入れてください"); nameRef.current?.focus(); }
-          }}>反映</button>
-        </div>
+          <button type="submit">反映</button>
+        </form>
       )}
 
       <div className={"search-box" + (q ? " has" : "")}>

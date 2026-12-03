@@ -610,6 +610,16 @@ export default function Main({ session, householdId, onLeft }: {
   const urgent = mode === "daily" ? daily.filter((i) => i.type !== "none" && isUrgent(i)) : foods.filter(isUrgent);
   const isDailyDetail = detail?.kind === "daily";
 
+  // バーコード番号が決まったとき(カメラ・番号入力の共通):わが家 → みんなの辞書 → 商品データベースの順にひく
+  const handleCode = async (code: string) => {
+    setTab("add");
+    const bc = barcodes.find((b) => b.code === code);
+    const hit = bc ? null : await lookupAny(code);
+    const kind = bc?.kind ?? hit?.kind;
+    if (kind) setMode(kind === "daily" ? "daily" : "food");
+    setScan({ code, nonce: Date.now(), hit });
+  };
+
   return (
     <>
       <div className="app">
@@ -638,7 +648,7 @@ export default function Main({ session, householdId, onLeft }: {
           <DailyAddTab items={daily} barcodes={barcodes} places={places} defaultPlace={addPreset}
             onSaved={addPreset ? () => goTab("stock") : undefined}
             editing={editing} setEditing={setEditing} scan={scan}
-            onScan={() => setScanning(true)} onSave={saveItem} onDelete={(it) => removeItem(it, "削除しました")}
+            onScan={() => setScanning(true)} onCode={handleCode} onSave={saveItem} onDelete={(it) => removeItem(it, "削除しました")}
             onDetail={setDetail} onAddTo={addToExisting} onAddPlace={addPlace} toast={showToast} />
         )}
         {mode === "daily" && tab === "stock" && (
@@ -650,7 +660,7 @@ export default function Main({ session, householdId, onLeft }: {
           <AddTab
             cats={cats} items={foods} barcodes={barcodes} recent={recent} recipes={recipes}
             editing={editing} setEditing={setEditing} scan={scan}
-            onScan={() => setScanning(true)} onSave={saveItem}
+            onScan={() => setScanning(true)} onCode={handleCode} onSave={saveItem}
             onDelete={(it) => removeItem(it, "削除しました")}
             onDetail={setDetail} onGo={goTab} toast={showToast}
             due={dueStores(household, foods)} onCheck={(p) => setChecking({ place: p })} onAddTo={addToExisting}
@@ -721,15 +731,7 @@ export default function Main({ session, householdId, onLeft }: {
       {scanning && (
         <Scanner
           onClose={() => setScanning(false)}
-          onResult={async (code) => {
-            setScanning(false); setTab("add");
-            const bc = barcodes.find((b) => b.code === code);
-            // わが家で未登録なら、みんなの辞書 → 商品データベースの順にひく
-            const hit = bc ? null : await lookupAny(code);
-            const kind = bc?.kind ?? hit?.kind;
-            if (kind) setMode(kind === "daily" ? "daily" : "food");
-            setScan({ code, nonce: Date.now(), hit });
-          }}
+          onResult={(code) => { setScanning(false); handleCode(code); }}
         />
       )}
 

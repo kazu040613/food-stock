@@ -17,7 +17,7 @@ import PlacePicker from "./PlacePicker";
 type Props = {
   items: Item[]; barcodes: Barcode[]; places: string[]; defaultPlace?: string; onSaved?: () => void;
   editing: Item | null; setEditing: (i: Item | null) => void; scan: ScanResult | null;
-  onScan: () => void; onSave: (d: ItemDraft[], editingId?: string) => void; onDelete: (i: Item) => void;
+  onScan: () => void; onCode: (code: string) => void; onSave: (d: ItemDraft[], editingId?: string) => void; onDelete: (i: Item) => void;
   onDetail: (i: Item) => void; onAddTo: (it: Item, n: number) => void; onAddPlace: (name: string) => void;
   toast: (html: string) => void;
 };
@@ -145,14 +145,16 @@ export default function DailyAddTab(p: Props) {
         <button className="key-btn" onClick={() => setShowCode((s) => !s)}><span><Ico h={withIcons("⌨️", 18)} /></span>番号</button>
       </div>
       {showCode && (
-        <div className="code-row show">
-          <input inputMode="numeric" placeholder="JANコード(13桁)" value={f.code}
+        <form className="code-row show" onSubmit={(e) => {
+          e.preventDefault();
+          if (f.code.length < 8) { p.toast("バーコードの数字(8桁か13桁)を入れてください"); return; }
+          (document.activeElement as HTMLElement | null)?.blur();
+          setShowCode(false); p.onCode(f.code);
+        }}>
+          <input inputMode="numeric" enterKeyHint="search" placeholder="JANコード(13桁)" value={f.code}
             onChange={(e) => set({ code: e.target.value.replace(/\D/g, "") })} />
-          <button onClick={() => {
-            const k = barcodes.find((b) => b.code === f.code);
-            if (k) pick(k.name, k); else { p.toast("初めての商品です<br>名前を入れてください"); nameRef.current?.focus(); }
-          }}>反映</button>
-        </div>
+          <button type="submit">反映</button>
+        </form>
       )}
 
       {p.defaultPlace && !editing && <div className="preset-bar"><Tx s={`📍「${p.defaultPlace}」に追加します`} size={16} /></div>}
