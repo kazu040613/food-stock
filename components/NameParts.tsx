@@ -22,8 +22,8 @@ export function splitName(name: string): Parts {
 const UNITS = ["ml", "L", "g", "kg", "個", "枚", "本", "個パック"];
 
 /** 商品名を「メーカー/商品名/内容量・個数」に分けて入れる欄。結果は1つの名前にまとめて返す */
-const NameParts = forwardRef<HTMLInputElement, { value: string; onChange: (name: string) => void; compact?: boolean }>(
-  function NameParts({ value, onChange, compact }, ref) {
+const NameParts = forwardRef<HTMLInputElement, { value: string; onChange: (name: string) => void; compact?: boolean; noPreview?: boolean }>(
+  function NameParts({ value, onChange, compact, noPreview }, ref) {
     const [p, setP] = useState<Parts>(() => splitName(value));
     const last = useRef(value);
     // 外から名前が入ったとき(辞書・商品DBから自動で入った など)は分け直す
@@ -45,18 +45,18 @@ const NameParts = forwardRef<HTMLInputElement, { value: string; onChange: (name:
           <input ref={ref} value={p.product} placeholder="例:おいしい牛乳" autoComplete="off" onChange={(e) => set({ product: e.target.value })} />
         </label>
         <label className="np-f"><span>内容量・個数</span>
-          <input value={p.size} placeholder="例:1000ml / 60g / 3個パック" autoComplete="off" onChange={(e) => set({ size: e.target.value })} />
+          <input value={p.size} placeholder="例:1000ml / 60g(数字だけでも可)" autoComplete="off" onChange={(e) => set({ size: e.target.value })} />
         </label>
-        <div className="np-units">
+        {/^[\d０-９.．]+$/.test(p.size.trim()) && <div className="np-units">
           {UNITS.map((u) => (
             <button key={u} type="button" disabled={!num} className={num && p.size === num + u ? "on" : ""}
               onClick={() => set({ size: num + u })}>{num || "◯"}{u}</button>
           ))}
-        </div>
-        <div className="np-preview">
+        </div>}
+        {!noPreview && <div className="np-preview">
           <small>登録される名前</small>
           <b>{preview || "—"}</b>
-        </div>
+        </div>}
       </div>
     );
   });

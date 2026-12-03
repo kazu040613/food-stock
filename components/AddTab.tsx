@@ -1,4 +1,5 @@
 "use client";
+import NameParts from "./NameParts";
 import DateField from "./DateField";
 import { hitLabel } from "@/lib/dict";
 import { withIcons } from "@/lib/icons";
@@ -250,6 +251,11 @@ export default function AddTab(p: Props) {
                 </label>
               </div>
             </div>
+          </div>
+
+          <div className="draft-name">
+            <div className="dn-label">名前(メーカー → 商品名 → 内容量)</div>
+            <NameParts compact noPreview value={f.name} onChange={(v) => set({ name: v })} />
           </div>
 
           {!editing && dups.length > 0 && (

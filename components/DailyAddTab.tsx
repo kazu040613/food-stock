@@ -1,4 +1,5 @@
 "use client";
+import NameParts from "./NameParts";
 import DateField from "./DateField";
 import { hitLabel } from "@/lib/dict";
 import { withIcons } from "@/lib/icons";
@@ -188,6 +189,11 @@ export default function DailyAddTab(p: Props) {
           <div className="draft-head">
             <div className="big-emoji"><Ico h={dailyIcon(f.name) ? iconOf(f.name, 44) : catIcon(cat, 44)} /></div>
             <div><div className="nm">{f.name}</div></div>
+          </div>
+
+          <div className="draft-name">
+            <div className="dn-label">名前(メーカー → 商品名 → 内容量)</div>
+            <NameParts compact noPreview value={f.name} onChange={(v) => set({ name: v })} />
           </div>
 
           {!editing && dups.length > 0 && (
