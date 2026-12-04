@@ -169,12 +169,8 @@ export default function AddTab(p: Props) {
   );
   const q = f.name.trim();
   const cands = !picked && q ? known.filter((n) => n.includes(q) || q.includes(n)).slice(0, 5) : [];
-  const suggest = useMemo(() => {
-    const freq: Record<string, number> = {};
-    items.forEach((i) => { freq[i.name] = (freq[i.name] || 0) + 1; });
-    const base = ["キャベツ", "玉ねぎ", "にんじん", "卵", "牛乳", "豆腐", "鶏肉", "豚肉", "もやし", "食パン", "納豆", "バナナ"];
-    return [...new Set([...Object.keys(freq).sort((a, b) => freq[b] - freq[a]), ...base])].slice(0, 12);
-  }, [items]);
+  // よく買う野菜と肉だけを固定で出す(登録済みの物は候補に出さない)
+  const suggest = ["キャベツ", "玉ねぎ", "にんじん", "じゃがいも", "もやし", "長ねぎ", "トマト", "きゅうり", "鶏肉", "豚肉", "牛肉", "ひき肉"];
 
   const food = lookupFood(f.name);
   const cat = catOf(cats, f.cat);

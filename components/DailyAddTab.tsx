@@ -128,11 +128,8 @@ export default function DailyAddTab(p: Props) {
   );
   const q = f.name.trim();
   const cands = !picked && q ? known.filter((n) => n.includes(q) || q.includes(n)).slice(0, 5) : [];
-  const suggest = useMemo(() => {
-    const freq: Record<string, number> = {};
-    items.forEach((i) => { freq[i.name] = (freq[i.name] || 0) + 1; });
-    return [...new Set([...Object.keys(freq).sort((a, b) => freq[b] - freq[a]), ...DAILY_SUGGEST.map(([n]) => n)])].slice(0, 12);
-  }, [items]);
+  // よく使う日用品を固定で出す(登録済みの物は候補に出さない)
+  const suggest = DAILY_SUGGEST.map(([n]) => n);
   const iconOf = (n: string, size = 20) => iconSvg(dailyIcon(n) ?? catIconId(items.find((i) => i.name === n)?.cat ?? guessDailyCat(n) ?? "d_other"), size);
 
   const cat = dailyCat(f.cat);
