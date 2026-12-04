@@ -6,7 +6,7 @@ import Ico from "./Ico";
 import { useMemo, useState } from "react";
 import SwipeRow from "./SwipeRow";
 import { FOODS } from "@/lib/foods";
-import { catIcon, catOf, emojiOf, lookupFood, sameThing, SHOP_ORDER, spareCount } from "@/lib/logic";
+import { catIcon, catOf, emojiOf, guessFoodCat, lookupFood, sameThing, SHOP_ORDER, spareCount } from "@/lib/logic";
 import { DAILY_SUGGEST, dailyCat, guessDailyCat, isDailyCat } from "@/lib/daily";
 import type { Category, Item, Kind, ShoppingItem } from "@/lib/types";
 
@@ -37,14 +37,12 @@ export default function ShopTab({ list, items, cats, mode, onAdd, onToggle, onDe
     setName(""); setNote("");
   };
 
-  // 候補:ストックに登録したことがある物+定番(リストにある物は除く)
+  // 候補:よく買う物を固定で出す(登録したことがある物は出さない・リストにある物は除く)
   const suggest = useMemo(() => {
     const base = mode === "daily" ? DAILY_SUGGEST.map(([n]) => n)
-      : ["牛乳", "卵", "食パン", "納豆", "豆腐", "キャベツ", "玉ねぎ", "にんじん", "鶏肉", "豚肉", "バナナ", "もやし"];
-    const names: string[] = [];
-    [...items.filter((i) => (i.kind ?? "food") === mode).map((i) => i.name), ...base].forEach((n) => { if (!names.some((m) => sameThing(m, n))) names.push(n); });
-    return names.filter((n) => !list.some((r) => !r.checked && sameThing(r.name, n))).slice(0, 12);
-  }, [items, list, mode]);
+      : ["キャベツ", "玉ねぎ", "にんじん", "じゃがいも", "もやし", "長ねぎ", "トマト", "きゅうり", "鶏肉", "豚肉", "牛肉", "ひき肉"];
+    return base.filter((n) => !list.some((r) => !r.checked && sameThing(r.name, n)));
+  }, [list, mode]);
 
   const q = name.trim();
   const cands = q ? [...new Set([...items.map((i) => i.name), ...FOODS.map((f) => f.k[0]), ...DAILY_SUGGEST.map(([n]) => n)])].filter((n) => n.includes(q) && n !== q).slice(0, 4) : [];
@@ -90,7 +88,7 @@ export default function ShopTab({ list, items, cats, mode, onAdd, onToggle, onDe
         {!q && (
           <div className="chips">
             {suggest.map((n) => (
-              <button key={n} className="chip" onClick={() => add(n)}><span className="e"><Ico h={iconOf(n, items.find((i) => i.name === n)?.cat ?? "other", cats, 20)} /></span>{n}</button>
+              <button key={n} className="chip" onClick={() => add(n)}><span className="e"><Ico h={iconOf(n, mode === "daily" ? (guessDailyCat(n) ?? "d_other") : (guessFoodCat(n) ?? "other"), cats, 20)} /></span>{n}</button>
             ))}
           </div>
         )}
