@@ -184,7 +184,7 @@ export default function Main({ session, householdId, onLeft }: {
   useEffect(() => {
     if (loading || recatDone.current || !household) return;
     recatDone.current = true;
-    const key = "food-stock-recat-v3-" + householdId; // v3:お菓子の「チーズ」「塩味」などを素材と取り違えていたものを直す
+    const key = "food-stock-recat-v4-" + householdId; // v4(ブランド名追加)・v3:お菓子の「チーズ」「塩味」などを素材と取り違えていたものを直す
     try { if (localStorage.getItem(key)) return; } catch { return; }
     const has = (id: string) => household.categories.some((c) => c.id === id);
     const next = (name: string, unit: string, cat: string) => {

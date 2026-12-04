@@ -89,3 +89,15 @@ test("お菓子の味(チーズ・塩)を素材と取り違えない", () => {
   assert.equal(lookupFood("合わせ味噌")?.cat, "season");
   assert.ok(CAT_TIP.snack.includes("湿気"));
 });
+
+test("定番の商品名(ブランド)でカテゴリを当てる", () => {
+  const want: [string, string][] = [
+    ["きのこの山", "snack"], ["カントリーマアム", "snack"], ["ハイチュウ グレープ", "snack"], ["チーズ鱈", "snack"],
+    ["ガリガリ君 ソーダ", "frozen"], ["爽 バニラ", "frozen"], ["スーパーカップ バニラ", "frozen"], ["アイスクリーム", "frozen"],
+    ["爽健美茶", "drink"], ["綾鷹", "drink"], ["午後の紅茶 ミルクティー", "drink"], ["アイスコーヒー", "drink"], ["アサヒスーパードライ", "drink"],
+    ["日清 スーパーカップ1.5倍 豚骨", "staple"], ["カップヌードル シーフード", "staple"], ["サトウのごはん", "staple"], ["超熟 6枚切", "staple"],
+    ["シーチキン", "processed"], ["クノール コーンスープ", "processed"], ["味の素", "season"], ["焼そばソース", "season"],
+    ["R-1", "dairy"], ["6Pチーズ", "dairy"], ["いちご", "veg"], ["トマト", "veg"], ["鶏もも", "meat"],
+  ];
+  for (const [n, c] of want) assert.equal(guessFoodCat(n), c, n);
+});
