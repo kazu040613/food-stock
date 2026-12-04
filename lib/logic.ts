@@ -28,15 +28,33 @@ export const md = (s: string) => {
 
 /* ---------- 食品データ ---------- */
 const KEYS = FOODS.flatMap((f) => f.k.map((k) => ({ k, f }))).sort((a, b) => b.k.length - a.k.length);
-export const lookupFood = (name: string): Food | null =>
-  name ? KEYS.find((x) => name.includes(x.k))?.f ?? null : null;
+/** 「うすしお味」「チーズ味」「のり塩」などの味の表記(素材の名前として扱わない) */
+const FLAVOR_RE = /[^\s]*?(?<!噌)(味|風味|テイスト|フレーバー)(?=\s|$)|のり塩|うすしお|しお味|コンソメパンチ/g;
+/** 名前から食品データ(保存方法など)を探す。お菓子・調味料など、素材とは別物の商品には素材のデータを使わない */
+export function lookupFood(name: string): Food | null {
+  if (!name) return null;
+  const raw = KEYS.find((x) => name.includes(x.k))?.f ?? null;
+  if (!raw) return null;
+  const n = name.normalize("NFKC");
+  const strong = strongCat(n);
+  if (strong && raw.cat !== strong) {
+    // 例:「じゃがりこ チーズ」→ お菓子(チーズではない)、「せんべい 塩味」→ お菓子(塩ではない)
+    const rest = n.replace(FLAVOR_RE, " ").trim();
+    const f2 = KEYS.find((x) => rest.includes(x.k))?.f ?? null;
+    return f2 && f2.cat === strong ? f2 : null;
+  }
+  // 味の表記だけに素材名が入っている(例:「◯◯ チーズ味」)なら、それは素材ではない
+  const rest = n.replace(FLAVOR_RE, " ").trim();
+  if (rest !== n.trim()) return KEYS.find((x) => rest.includes(x.k))?.f ?? null;
+  return raw;
+}
 
 /* ---------- 名前からカテゴリを推測(食品) ---------- */
 // 上から順に調べる。先に当たったものが優先(例:「サバ缶」は肉・魚より加工品、「牛乳」は肉より乳製品)
 const CAT_RULES: [string, RegExp][] = [
   ["frozen", /冷凍|アイス|氷|ハーゲンダッツ|ガリガリ君|パピコ|ピノ|雪見だいふく|スーパーカップ|ジャイアントコーン|爽$/],
   ["processed", /油揚|厚揚|茶漬|がんもどき|レトルト|ボンカレー|カレー.*(パウチ|温めるだけ)/],
-  ["snack", /クッキー|チョコ|グミ|ポテトチップ|チップス|スナック|せんべい|煎餅|おかき|ガム|キャンディ|キャンデー|飴|ビスケット|クラッカー|ポップコーン|プリン|ゼリー|羊羹|ようかん|まんじゅう|饅頭|大福|ドーナツ|ケーキ|シュークリーム|エクレア|和菓子|お菓子|菓子/],
+  ["snack", /じゃがりこ|じゃがビー|Jagabee|ポッキー|プリッツ|トッポ|カール|とんがりコーン|ハッピーターン|柿の種|柿ピー|ばかうけ|歌舞伎揚|うまい棒|ベビースター|きのこの山|たけのこの里|アルフォート|ルマンド|ブラックサンダー|ハイチュウ|ぷっちょ|キットカット|コアラのマーチ|パイの実|ポテロング|ピザポテト|カラムーチョ|ドリトス|プリングルス|チートス|ポリンキー|サッポロポテト|ポテトスティック|かっぱえびせん|えびせん|ミレー|ビスコ|ハーベスト|カントリーマアム|ぽたぽた焼|雪の宿|クッキー|チョコ|グミ|ポテトチップ|チップス|スナック|せんべい|煎餅|おかき|ガム|キャンディ|キャンデー|飴|ビスケット|クラッカー|ポップコーン|プリン|ゼリー|羊羹|ようかん|まんじゅう|饅頭|大福|ドーナツ|ケーキ|シュークリーム|エクレア|和菓子|お菓子|菓子/],
   ["drink", /天然水|ミネラルウォーター|おいしい水|の水(?!煮)|ウォーター|お茶(?!漬)|緑茶|麦茶|ほうじ茶|烏龍茶|ウーロン茶|紅茶|玄米茶|ジャスミン茶|茶$|コーヒー|珈琲|カフェオレ|ラテ|ティー|ジュース|サイダー|コーラ|ソーダ|炭酸|スポーツドリンク|ドリンク|飲料|ポカリ|アクエリアス|ヤクルト|乳酸菌|豆乳|ココア|ビール|発泡酒|ワイン(?!ビネガー)|日本酒|焼酎|チューハイ|サワー(?!クリーム)|ハイボール|梅酒/],
   // ルー・〇〇の素・ソース類(「トマトのハヤシライスソース」が野菜にならないように、素材名より先に見る)
   ["season", /ルウ|ルー(?!ベ|ツ)|の素|のもと|ハヤシ|シチューミクス|ソース/],
@@ -49,11 +67,15 @@ const CAT_RULES: [string, RegExp][] = [
 ];
 /** ルー・〇〇の素・レトルトなど(以前の分類を直す対象) */
 export const MADE_NAME_RE = new RegExp(`${CAT_RULES[1][1].source}|${CAT_RULES[4][1].source}`);
+/** 素材名より先に決まるカテゴリ(冷凍・まぎらわしい加工品・お菓子・飲み物・ルーやソース) */
+export function strongCat(n: string): string | null {
+  return CAT_RULES.slice(0, 5).find(([, re]) => re.test(n))?.[0] ?? null;
+}
 /** 食品名(と単位)からカテゴリを推測。わからなければ null */
 export const guessFoodCat = (name: string, unit = ""): string | null => {
   const n = name.normalize("NFKC").trim();
   if (!n) return null;
-  const strong = CAT_RULES.slice(0, 5).find(([, re]) => re.test(n))?.[0];   // 冷凍・まぎらわしい加工品・お菓子・飲み物・ルーやソースは最優先
+  const strong = strongCat(n);   // 冷凍・まぎらわしい加工品・お菓子・飲み物・ルーやソースは最優先
   if (strong) return strong;
   const food = lookupFood(n);
   if (food) return food.cat;
@@ -73,6 +95,15 @@ export const catOf = (cats: Category[], id: string): Category =>
   isDailyCat(id) ? dailyCat(id) : cats.find((c) => c.id === id) ?? { id: "other", name: "その他", icon: "📦" };
 export const isDaily = (i: Pick<Item, "kind">) => i.kind === "daily";
 /** アイコンのID(食品・日用品・分類から) */
+/** 食品データがないときの、カテゴリごとの保存のコツ */
+export const CAT_TIP: Record<string, string> = {
+  snack: "直射日光・高温多湿を避けて常温で。開けたら袋の口を閉じて(クリップや密閉容器)、湿気る前に早めに。",
+  season: "直射日光・高温を避けて保存。開けたら口をしっかり閉めて、表示に「要冷蔵」とあれば冷蔵庫へ。",
+  processed: "開ける前は表示の保存方法で。開けたら別の容器に移して冷蔵し、早めに使い切る。",
+  drink: "直射日光・高温を避けて保存。開けたら冷蔵して、なるべく早く(ペットボトルは口をつけたら当日中が目安)。",
+  frozen: "−18℃以下で保存。一度とけた物は再冷凍しない。霜がついたら早めに食べる。",
+  staple: "湿気・高温を避けて保存。お米は涼しい所か冷蔵庫の野菜室、パンは食べきれない分を冷凍。",
+};
 /** 加工した物のカテゴリ:名前に素材名が入っていても、その素材として扱わない(例:トマトのハヤシライスソース) */
 const MADE_CATS = new Set(["season", "processed", "snack", "frozen"]);
 /** その物の食品データ(カテゴリが食い違うときは使わない) */

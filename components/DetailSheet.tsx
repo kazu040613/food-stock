@@ -8,7 +8,7 @@ import { iconSvg } from "@/lib/icons";
 import { useEffect, useState } from "react";
 import Sheet from "./Sheet";
 import {
-  addDays, canFreeze, catIcon, catOf, emojiOf, storeIcon, fmtQty, freezeDays, spareCount, freezeTip, isFrozen, longLabel, foodOf, md, S, SI, status,
+  addDays, canFreeze, catIcon, catOf, emojiOf, storeIcon, fmtQty, freezeDays, spareCount, freezeTip, isFrozen, longLabel, foodOf, CAT_TIP, md, S, SI, status,
 } from "@/lib/logic";
 import type { Category, Item } from "@/lib/types";
 
@@ -65,7 +65,7 @@ export default function DetailSheet({ item, cats, onClose, onQty, onLowQty, onOp
           {!frozen && !i.opened && moveTo && <span className="warn">⚠ 開封したら <Ico h={storeIcon(moveTo, 16)} /> {S[moveTo]} へ(目安{f!.od}日)</span>}
           {!frozen && i.opened && i.opened_at && f?.od && <span className="ln">開封日 {md(i.opened_at)}・開封後は{f.od}日が目安</span>}
           {frozen && freezeTip(i.name) && <span className="ln"><Ico h={withIcons("💡", 18)} /> {freezeTip(i.name)}</span>}
-          {!frozen && f?.tip && <span className="ln"><Ico h={withIcons("💡", 18)} /> {f.tip}</span>}
+          {!frozen && (f?.tip ?? CAT_TIP[i.cat]) && <span className="ln"><Ico h={withIcons("💡", 18)} /> {f?.tip ?? CAT_TIP[i.cat]}</span>}
           {!frozen && !i.thawed_at && f && fzDays === 0 && i.cat !== "season" && <span className="ln" style={{ color: "var(--sub)" }}><Ico h={withIcons("❄️", 18)} /> 冷凍には向きません</span>}
           {f && <span className="ln note-src">※日数は目安です。商品の表示を優先してください</span>}
         </div>

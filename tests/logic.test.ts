@@ -77,3 +77,15 @@ test("ルー・〇〇の素は調味料、レトルトは加工品", () => {
   assert.notEqual(guessFoodCat("ブルーベリー"), "season");
   assert.notEqual(guessFoodCat("グレープフルーツ"), "season");
 });
+
+import { lookupFood, CAT_TIP } from "../lib/logic";
+test("お菓子の味(チーズ・塩)を素材と取り違えない", () => {
+  for (const n of ["じゃがりこ チーズ", "じゃがりこチーズ", "せんべい 塩味", "明治 カール チーズあじ", "ハッピーターン", "とんがりコーン"]) {
+    assert.equal(guessFoodCat(n), "snack", n);
+    assert.equal(lookupFood(n), null, n);
+  }
+  assert.equal(lookupFood("雪印 6Pチーズ")?.cat, "dairy");
+  assert.equal(lookupFood("トマト")?.cat, "veg");
+  assert.equal(lookupFood("合わせ味噌")?.cat, "season");
+  assert.ok(CAT_TIP.snack.includes("湿気"));
+});

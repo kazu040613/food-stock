@@ -4,7 +4,8 @@ import { withIcons } from "@/lib/icons";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
-import { addDays, dueOf, dueStores, emojiOf, guessFoodCat, isDaily, MADE_NAME_RE, recipeIcon, storeIcon, esc, fmtQty, sameThing, shopCat, freezeDays, isUrgent, lookupFood, md, normItem, qtyText, S, sameStock, SI, spareCount, type AnyRecipe } from "@/lib/logic";
+import { addDays, dueOf, dueStores, emojiOf, guessFoodCat, isDaily, MADE_NAME_RE, strongCat, recipeIcon, storeIcon, esc, fmtQty, sameThing, shopCat, freezeDays, isUrgent, lookupFood, md, normItem, qtyText, S, sameStock, SI, spareCount, type AnyRecipe } from "@/lib/logic";
+import { guessDailyCat } from "@/lib/daily";
 import type { Barcode, Household, HouseRecipe, Item, ItemDraft, Member, ShoppingItem, Store } from "@/lib/types";
 import AddTab, { type ScanResult } from "./AddTab";
 import { lookupAny } from "@/lib/dict";
@@ -183,7 +184,7 @@ export default function Main({ session, householdId, onLeft }: {
   useEffect(() => {
     if (loading || recatDone.current || !household) return;
     recatDone.current = true;
-    const key = "food-stock-recat-v2-" + householdId; // v2:ルー・〇〇の素は調味料、レトルトは加工品に
+    const key = "food-stock-recat-v3-" + householdId; // v3:お菓子の「チーズ」「塩味」などを素材と取り違えていたものを直す
     try { if (localStorage.getItem(key)) return; } catch { return; }
     const has = (id: string) => household.categories.some((c) => c.id === id);
     const next = (name: string, unit: string, cat: string) => {
@@ -192,9 +193,16 @@ export default function Main({ session, householdId, onLeft }: {
       if (cat === "other" || (cat === "snack" && g === "drink")) return g;
       // ルー・〇〇の素・ソース・レトルト:前の分け方で加工品・野菜などに入っていたものを直す
       if ((g === "season" || g === "processed") && MADE_NAME_RE.test(name.normalize("NFKC")) && ["processed", "season", "veg", "meat"].includes(cat)) return g;
+      // お菓子・飲み物など名前ではっきり決まるのに、素材(チーズ・塩など)のカテゴリに入っているもの
+      const sc = strongCat(name.normalize("NFKC"));
+      if (sc && sc === g && ["dairy", "season", "veg", "meat", "processed", "staple"].includes(cat)) return g;
       return null;
     };
-    const its = items.filter((i) => !isDaily(i)).map((i) => ({ i, g: next(i.name, i.unit, i.cat) })).filter((x) => x.g);
+    const its = [
+      ...items.filter((i) => !isDaily(i)).map((i) => ({ i, g: next(i.name, i.unit, i.cat) })),
+      // 日用品:「その他」に入っているものを名前から分け直す
+      ...items.filter((i) => isDaily(i) && i.cat === "d_other").map((i) => ({ i, g: guessDailyCat(i.name) })),
+    ].filter((x) => x.g);
     const bcs = barcodes.filter((b) => (b.kind ?? "food") === "food").map((b) => ({ b, g: next(b.name, b.unit, b.cat) })).filter((x) => x.g);
     (async () => {
       for (const { i, g } of its) await supabase.from("items").update({ cat: g }).eq("id", i.id);

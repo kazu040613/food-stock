@@ -5,7 +5,7 @@ import DateField from "./DateField";
 import { hitLabel } from "@/lib/dict";
 import { withIcons } from "@/lib/icons";
 import type { SharedHit } from "@/lib/dict";
-import { CAT_STORE, FOOD_UNITS, guessFoodCat, pickCat } from "@/lib/logic";
+import { CAT_STORE, CAT_TIP, FOOD_UNITS, guessFoodCat, pickCat } from "@/lib/logic";
 import PackFields, { lowQtyOf, noPack, packFields, packFrom, type Pack } from "./PackFields";
 import Tx from "./Tx";
 import Ico from "./Ico";
@@ -291,7 +291,7 @@ export default function AddTab(p: Props) {
             {food?.ost && food.ost !== f.store
               ? <span className="warn">⚠ 開封したら <Ico h={storeIcon(food.ost, 16)} /> {S[food.ost]} へ(目安{food.od}日)</span>
               : food?.od ? <>・開封後は{food.od}日くらいで</> : null}
-            {food?.tip && <span className="ln"><Ico h={withIcons("💡", 18)} /> {food.tip}</span>}
+            {(food?.tip ?? CAT_TIP[f.cat]) && <span className="ln"><Ico h={withIcons("💡", 18)} /> {food?.tip ?? CAT_TIP[f.cat]}</span>}
             {food && fzDays === 0 && f.cat !== "season" && <span className="ln" style={{ color: "var(--sub)" }}><Ico h={withIcons("❄️", 18)} /> 冷凍には向きません</span>}
             {!food && <span className="ln" style={{ color: "var(--sub)" }}>保存方法データがない食品です。カテゴリと保存場所をタップして選べます。</span>}
             {food && <span className="ln note-src">※日数は目安です。商品の表示を優先してください</span>}
