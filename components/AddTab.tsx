@@ -42,7 +42,7 @@ const EXP_DATES: [number, string][] = [[3, "3日後"], [7, "1週間"], [14, "2�
 const empty = () => ({
   name: "", cat: "other", store: "fridge" as Store, type: "shomi" as ItemType, date: addDays(7),
   est: 7, qty: 1, unit: "個", memo: "", opened: false, code: "",
-  freeze: false, freezeQty: 1, frozenDays: 30, frozenAt: addDays(0),
+  freeze: false, freezeQty: 1, frozenDays: 30, frozenAt: addDays(0), restStore: "fridge" as Store,
 });
 
 export default function AddTab(p: Props) {
@@ -100,7 +100,7 @@ export default function AddTab(p: Props) {
     setF({ name: editing.name, cat: editing.cat, store: editing.store, type: editing.type, date: editing.date,
       est: editing.est ?? 7, qty: editing.qty, unit: editing.unit, memo: editing.memo, opened: editing.opened, code: editing.code ?? "",
       freeze: Boolean(editing.frozen_at && !editing.thawed_at), freezeQty: editing.qty,
-      frozenDays: editing.frozen_days ?? (freezeDays(editing.name) || 30), frozenAt: editing.frozen_at ?? addDays(0) });
+      frozenDays: editing.frozen_days ?? (freezeDays(editing.name) || 30), frozenAt: editing.frozen_at ?? addDays(0), restStore: "fridge" as Store });
     setPack(packFrom(editing)); setLowQty(editing.low_qty != null ? String(editing.low_qty) : "");
     setPicked(true); setMore(true); setShowCode(Boolean(editing.code));
     scrollToDraft();
@@ -156,7 +156,7 @@ export default function AddTab(p: Props) {
       const n = Math.min(qty, Math.max(1, Number(f.freezeQty) || qty));
       const frozen: ItemDraft = { ...base, qty: n, store: "freezer", opened: false, opened_at: null,
         frozen_at: f.frozenAt || addDays(0), frozen_days: days };
-      p.onSave(n < qty ? [frozen, { ...base, qty: qty - n }] : [frozen]);
+      p.onSave(n < qty ? [frozen, { ...base, qty: qty - n, store: f.restStore === "freezer" ? "fridge" : f.restStore }] : [frozen]);
     } else {
       p.onSave([base]);
     }
@@ -177,38 +177,35 @@ export default function AddTab(p: Props) {
   const food = lookupFood(f.name);
   const cat = catOf(cats, f.cat);
   const fzDays = freezeDays(f.name);
-  const showFreeze = f.freeze || (fzDays > 0 && f.store !== "freezer" && f.cat !== "frozen");
   const fzN = Math.min(f.qty, Math.max(1, Number(f.freezeQty) || f.qty));
   const split = f.freeze && fzN < f.qty;
-  // 肉・魚・野菜は冷凍することが多いので、冷凍の欄を上のほうに出す
-  const freezeFirst = ["meat", "veg"].includes(f.cat);
-  const freezeBox = showFreeze ? (
-            <div className={"freeze-box" + (f.freeze ? " on" : "")}>
-              <label className="toggle" style={{ marginLeft: 0 }}>
-                <input type="checkbox" checked={f.freeze}
-                  onChange={(e) => set({ freeze: e.target.checked, freezeQty: f.qty, ...(e.target.checked ? { opened: false } : {}) })} />
-                <span className="sw" /><Ico h={withIcons("🧊", 18)} /> {editing ? "冷凍中" : "すぐ冷凍する"}
-              </label>
-              {f.freeze && (
-                <>
-                  {!editing && f.qty > 1 && (
-                    <div className="row" style={{ marginTop: 10 }}>
-                      <span style={{ fontSize: 13 }}>冷凍する数</span>
-                      <div className="stepper" style={{ marginLeft: "auto" }}>
-                        <button onClick={() => set({ freezeQty: Math.max(1, fzN - 1) })}>−</button>
-                        <input type="number" min={1} max={f.qty} value={fzN} onChange={(e) => set({ freezeQty: Number(e.target.value) })} />
-                        <span className="unit">/ {f.qty}{f.unit || "個"}</span>
-                        <button onClick={() => set({ freezeQty: Math.min(f.qty, fzN + 1) })}>＋</button>
-                      </div>
-                    </div>
-                  )}
-                  <FreezeDate at={f.frozenAt} days={f.frozenDays} onAt={(v) => set({ frozenAt: v })} onDays={(n) => set({ frozenDays: n })} />
-                  <div className="hint">
-                    {split && <>残り{f.qty - fzN}{f.unit || "個"}は{S[f.store]}で登録します<br /></>}
-                    {freezeTip(f.name) && <><Ico h={withIcons("💡", 18)} /> {freezeTip(f.name)}</>}
+  /** 「冷凍」を選んだとき、冷凍した日を記録するか(冷凍食品・アイスは最初から冷凍なので記録しない) */
+  const freezable = f.cat !== "frozen" && !isIce(f.name);
+  const chooseStore = (k: Store) => {
+    setAutoName(false);
+    if (k === "freezer" && freezable) set({ store: k, freeze: true, freezeQty: f.qty, opened: false, restStore: f.store === "freezer" ? f.restStore : f.store });
+    else set({ store: k, freeze: false });
+  };
+  // 置き場所で「冷凍」を選んだら、冷凍した日と目安を入れる欄を出す
+  const freezeBox = f.freeze ? (
+            <div className="freeze-box on">
+              <b className="pick-h"><Ico h={withIcons("🧊", 18)} /> 冷凍した日と目安</b>
+              {!editing && f.qty > 1 && (
+                <div className="row" style={{ marginTop: 10 }}>
+                  <span style={{ fontSize: 13 }}>冷凍する数</span>
+                  <div className="stepper" style={{ marginLeft: "auto" }}>
+                    <button onClick={() => set({ freezeQty: Math.max(1, fzN - 1) })}>−</button>
+                    <input type="number" min={1} max={f.qty} value={fzN} onChange={(e) => set({ freezeQty: Number(e.target.value) })} />
+                    <span className="unit">/ {f.qty}{f.unit || "個"}</span>
+                    <button onClick={() => set({ freezeQty: Math.min(f.qty, fzN + 1) })}>＋</button>
                   </div>
-                </>
+                </div>
               )}
+              <FreezeDate at={f.frozenAt} days={f.frozenDays} onAt={(v) => set({ frozenAt: v })} onDays={(n) => set({ frozenDays: n })} />
+              <div className="hint">
+                {split && <>残り{f.qty - fzN}{f.unit || "個"}は{S[f.restStore === "freezer" ? "fridge" : f.restStore]}で登録します<br /></>}
+                {freezeTip(f.name) && <><Ico h={withIcons("💡", 18)} /> {freezeTip(f.name)}</>}
+              </div>
             </div>
   ) : null;
   const dups = picked ? sameStock(items, f.name, editing?.id) : [];
@@ -285,22 +282,21 @@ export default function AddTab(p: Props) {
             <b className="pick-h">どこに置く?</b>
             <div className="store-pick">
               {STORES.map((k) => (
-                <button key={k} className={f.store === k ? "on" : ""} onClick={() => { setAutoName(false); set({ store: k }); }}>
+                <button key={k} className={f.store === k ? "on" : ""} onClick={() => chooseStore(k)}>
                   <Ico h={storeIcon(k, 26)} /><span>{S[k]}</span>
                 </button>
               ))}
             </div>
+            {freezeBox}
             <b className="pick-h">種類</b>
             <div className="cat-pick">
               {cats.map((c) => (
-                <button key={c.id} className={f.cat === c.id ? "on" : ""} onClick={() => { setAutoName(false); set({ cat: c.id }); }}>
+                <button key={c.id} className={f.cat === c.id ? "on" : ""} onClick={() => { setAutoName(false); set({ cat: c.id, ...(c.id === "frozen" ? { freeze: false } : {}) }); }}>
                   <Ico h={catIcon(c, 18)} />{c.name}
                 </button>
               ))}
             </div>
           </div>
-
-          {freezeFirst && freezeBox}
 
           <div className="draft-name">
             <div className="dn-label">名前(メーカー → 商品名 → 内容量)</div>
@@ -389,8 +385,6 @@ export default function AddTab(p: Props) {
             <PackFields pack={pack} setPack={setPack} unit={f.unit} units={FOOD_UNITS} setUnit={(u) => set({ unit: u })} lowQty={lowQty} setLowQty={setLowQty} />
           </div>
 
-          {!freezeFirst && freezeBox}
-
           <details className="more" open={more} onToggle={(e) => setMore((e.target as HTMLDetailsElement).open)}>
             <summary>詳しく設定</summary>
             <div className="fields">
@@ -406,7 +400,7 @@ export default function AddTab(p: Props) {
 
           <button className="save" onClick={save}><Tx s={editing ? "更新する"
             : !f.freeze ? `${S[f.store]}に登録する`
-            : split ? `❄️ 冷凍${fzN}・${S[f.store]}${f.qty - fzN}で登録する` : "❄️ 冷凍で登録する"} /></button>
+            : split ? `❄️ 冷凍${fzN}・${S[f.restStore === "freezer" ? "fridge" : f.restStore]}${f.qty - fzN}で登録する` : "❄️ 冷凍で登録する"} /></button>
           {editing && (
             <button className="save" style={{ background: "none", color: "var(--red)", marginTop: 4, padding: 8 }}
               onClick={() => { p.onDelete(editing); reset(); }}>この食品を削除</button>
