@@ -748,3 +748,12 @@ html,body{overflow-x:hidden;max-width:100%}
 .type-seg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0 4px}
 .type-seg button{padding:10px 0;border:2px solid var(--line);border-radius:12px;background:#fff;font-size:13px;font-weight:700;color:var(--ink)}
 .type-seg button.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+/* 冷凍した日・目安 */
+.fz-date{margin-top:10px;display:flex;flex-direction:column;gap:6px}
+.fz-date .fz-h{font-size:13px;font-weight:700}
+.fz-date .date-field{margin-top:0}
+.fz-days{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700}
+.fz-days .stepper{margin-left:auto;background:#fff}
+.fz-until{font-size:13px;color:var(--sub)}
+.fz-until b{color:var(--ink);font-size:15px}
+.actions.freeze-top{margin:0 0 8px}

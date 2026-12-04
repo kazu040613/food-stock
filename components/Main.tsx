@@ -478,12 +478,12 @@ export default function Main({ session, householdId, onLeft }: {
     fail((await supabase.from("households").update({ check_log: log }).eq("id", household.id)).error);
   };
 
-  const freezeItem = async (it: Item, n: number) => {
-    const days = freezeDays(it.name) || 30;
-    const frozen = { store: "freezer" as const, frozen_at: addDays(0), frozen_days: days, thawed_at: null, opened: false, opened_at: null };
+  const freezeItem = async (it: Item, n: number, at = addDays(0), days0?: number) => {
+    const days = days0 || freezeDays(it.name) || 30;
+    const frozen = { store: "freezer" as const, frozen_at: at, frozen_days: days, thawed_at: null, opened: false, opened_at: null };
     const emoji = emojiOf(it, household?.categories ?? []);
     if (n >= it.qty) {
-      patchItem(it, frozen, `${emoji} ${esc(it.name)} を冷凍しました<br>❄️ ${md(addDays(days))}ごろまでが目安`);
+      patchItem(it, frozen, `${emoji} ${esc(it.name)} を冷凍しました<br>❄️ ${md(addDays(days, at))}ごろまでが目安`);
       return;
     }
     // 一部だけ冷凍:元の数を減らして、冷凍分を新しく登録

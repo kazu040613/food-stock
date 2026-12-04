@@ -201,7 +201,7 @@ export function longLabel(i: Item): string {
   if (deadline(i) === NO_DEADLINE) return "期限なし";
   const d = diffDays(deadline(i));
   if (i.thawed_at) return d < 0 ? `解凍から${-d + 1}日たっています` : d === 0 ? "解凍済み・今日中に" : "解凍済み・明日までに";
-  if (isFrozen(i)) return d < 0 ? `冷凍の目安を${-d}日すぎています` : `冷凍中・あと${d}日`;
+  if (isFrozen(i)) return d < 0 ? `${md(i.frozen_at!)}冷凍・目安を${-d}日すぎています` : `${md(i.frozen_at!)}冷凍・あと${d}日`;
   const b = i.type === "bought";
   if (d < 0) return `${-d}日すぎています`;
   if (d === 0) return b ? "今日が使い切り目安" : "今日まで";

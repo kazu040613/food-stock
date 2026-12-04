@@ -7,6 +7,7 @@ import { iconSvg } from "@/lib/icons";
 
 import { useEffect, useState } from "react";
 import Sheet from "./Sheet";
+import FreezeDate from "./FreezeDate";
 import {
   addDays, canFreeze, catIcon, catOf, emojiOf, storeIcon, fmtQty, freezeDays, spareCount, freezeTip, isFrozen, longLabel, foodOf, CAT_TIP, md, S, SI, status,
 } from "@/lib/logic";
@@ -16,11 +17,13 @@ export default function DetailSheet({ item, cats, onClose, onQty, onLowQty, onOp
   item: Item | null; cats: Category[]; onClose: () => void;
   onQty: (i: Item, n: number) => void; onLowQty: (i: Item, n: number | null) => void; onOpen: (i: Item) => void; onDone: (i: Item) => void;
   onEdit: (i: Item) => void; onDelete: (i: Item) => void;
-  onFreeze: (i: Item, n: number) => void; onThaw: (i: Item) => void; onHalf: (i: Item) => void; onLow: (i: Item) => void;
+  onFreeze: (i: Item, n: number, at: string, days: number) => void; onThaw: (i: Item) => void; onHalf: (i: Item) => void; onLow: (i: Item) => void;
 }) {
   const show = Boolean(item);
   const i = item;
-  const [freezing, setFreezing] = useState(false); // 「何個冷凍する?」を表示中
+  const [freezing, setFreezing] = useState(false); // 「何個・いつ冷凍した?」を表示中
+  const [fzAt, setFzAt] = useState(addDays(0));
+  const [fzD, setFzD] = useState(0);
   const [fzN, setFzN] = useState(1);
   useEffect(() => { setFreezing(false); setFzN(item?.qty ?? 1); }, [item?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -44,6 +47,36 @@ export default function DetailSheet({ item, cats, onClose, onQty, onLowQty, onOp
       : i.type === "shomi" ? "賞味期限なので、見た目やにおいで判断を"
       : i.type === "shohi" ? "消費期限切れ。食べないようにしましょう" : "状態を確認してください";
     const n = Math.min(i.qty, Math.max(1, fzN));
+    // 肉・魚・野菜は冷凍することが多いので、「冷凍した」を上のほうに出す
+    const freezeFirst = ["meat", "veg"].includes(i.cat);
+    const freezeUi = (
+      <>
+          {freezable && !freezing && (
+            <button className="act freeze full" onClick={() => { setFzAt(addDays(0)); setFzD(fzDays || 30); setFreezing(true); }}>
+              <Ico h={withIcons("🧊", 18)} /> 冷凍した<small>(目安{fzDays}日 → {md(addDays(fzDays))}ごろまで)</small>
+            </button>
+          )}
+          {freezable && freezing && (
+            <div className="freeze-panel">
+              {i.qty > 1 && <><div className="row">
+                <b style={{ fontSize: 14 }}>何{i.unit}冷凍する?</b>
+                <div className="stepper" style={{ marginLeft: "auto", background: "#fff" }}>
+                  <button onClick={() => setFzN(Math.max(1, n - 1))}>−</button>
+                  <input type="number" value={n} readOnly />
+                  <span className="unit">/ {i.qty}{i.unit}</span>
+                  <button onClick={() => setFzN(Math.min(i.qty, n + 1))}>＋</button>
+                </div>
+              </div>
+              <div className="hint">{n < i.qty ? `残り${i.qty - n}${i.unit}は${S[i.store]}のまま残ります` : "全部冷凍します"}</div></>}
+              <FreezeDate at={fzAt} days={fzD || fzDays || 30} onAt={setFzAt} onDays={setFzD} />
+              <div className="actions" style={{ marginTop: 10 }}>
+                <button className="act" onClick={() => setFreezing(false)}>やめる</button>
+                <button className="act freeze-go" onClick={() => { setFreezing(false); onFreeze(i, n, fzAt, Math.max(1, fzD || fzDays || 30)); }}><Ico h={withIcons("🧊", 18)} /> {n}{i.unit}冷凍する</button>
+              </div>
+            </div>
+          )}
+      </>
+    );
 
     body = (
       <>
@@ -69,6 +102,7 @@ export default function DetailSheet({ item, cats, onClose, onQty, onLowQty, onOp
           {!frozen && !i.thawed_at && f && fzDays === 0 && i.cat !== "season" && <span className="ln" style={{ color: "var(--sub)" }}><Ico h={withIcons("❄️", 18)} /> 冷凍には向きません</span>}
           {f && <span className="ln note-src">※日数は目安です。商品の表示を優先してください</span>}
         </div>
+        {freezeFirst && freezable && <div className="actions freeze-top">{freezeUi}</div>}
         <div className="block row">
           <b style={{ fontSize: 14 }}>残り{spareCount(i) > 0 && <small className="spare-note">(うち予備{spareCount(i)})</small>}</b>
           <button className="half-btn" onClick={() => onHalf(i)}>½使った</button>
@@ -83,29 +117,7 @@ export default function DetailSheet({ item, cats, onClose, onQty, onLowQty, onOp
         <div className="actions">
           {canOpen && <button className="act warn full" onClick={() => onOpen(i)}><Ico h={withIcons("📭", 18)} /> 開封した{moveTo ? `(${S[moveTo]}へ移す)` : ""}</button>}
 
-          {freezable && !freezing && (
-            <button className="act freeze full" onClick={() => (i.qty > 1 ? setFreezing(true) : onFreeze(i, 1))}>
-              <Ico h={withIcons("🧊", 18)} /> 冷凍した<small>(目安{fzDays}日 → {md(addDays(fzDays))}ごろまで)</small>
-            </button>
-          )}
-          {freezable && freezing && (
-            <div className="freeze-panel">
-              <div className="row">
-                <b style={{ fontSize: 14 }}>何{i.unit}冷凍する?</b>
-                <div className="stepper" style={{ marginLeft: "auto", background: "#fff" }}>
-                  <button onClick={() => setFzN(Math.max(1, n - 1))}>−</button>
-                  <input type="number" value={n} readOnly />
-                  <span className="unit">/ {i.qty}{i.unit}</span>
-                  <button onClick={() => setFzN(Math.min(i.qty, n + 1))}>＋</button>
-                </div>
-              </div>
-              <div className="hint">{n < i.qty ? `残り${i.qty - n}${i.unit}は${S[i.store]}のまま残ります` : "全部冷凍します"}</div>
-              <div className="actions" style={{ marginTop: 10 }}>
-                <button className="act" onClick={() => setFreezing(false)}>やめる</button>
-                <button className="act freeze-go" onClick={() => { setFreezing(false); onFreeze(i, n); }}><Ico h={withIcons("🧊", 18)} /> {n}{i.unit}冷凍する</button>
-              </div>
-            </div>
-          )}
+          {!freezeFirst && freezeUi}
           {frozen && <button className="act thaw full" onClick={() => onThaw(i)}><Ico h={withIcons("💧", 18)} /> 解凍した(冷蔵へ・明日までに使う)</button>}
 
           <button className={"act low full" + (i.low_at ? " on" : "")} onClick={() => onLow(i)}>
