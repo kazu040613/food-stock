@@ -37,6 +37,13 @@ await check("商品情報の関数(ログインなしは断る)", async () => {
   if (r.status !== 401) throw new Error(`HTTP ${r.status}(401のはず)`);
 });
 
+await check("商品情報API(キーと接続)", async () => {
+  const r = await fetch(`${FN}/jan`, { method: "POST", headers: { "content-type": "application/json" }, body: '{"selftest":true}', signal: AbortSignal.timeout(30000) });
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.reason ?? `HTTP ${r.status}`);
+  return j.name;
+});
+
 // 3. 毎時のお知らせ(cron)が動いているか
 await check("毎時のお知らせ", async () => {
   const r = await fetch(`${FN}/notify`, { method: "POST", headers: { "content-type": "application/json" }, body: '{"action":"health"}', signal: AbortSignal.timeout(30000) });

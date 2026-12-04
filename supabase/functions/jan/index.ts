@@ -23,13 +23,29 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ error: "method" }, 405);
 
+  let body: Record<string, unknown> = {};
+  try { body = await req.json(); } catch { /* 空のまま */ }
+
+  // 定期チェック用:APIキーとAPIの接続を、テスト用コードで確かめる(ログイン不要・テスト用コード以外は引かない・保存しない)
+  if (body.selftest === true) {
+    const key = Deno.env.get("JAN_API_KEY");
+    if (!key) return json({ ok: false, reason: "no_key" });
+    try {
+      const res = await fetch(`${BASE}/products/2000000000008`, { headers: { "X-API-Key": key }, signal: AbortSignal.timeout(8000) });
+      if (!res.ok) return json({ ok: false, reason: `HTTP ${res.status}` });
+      const r = fromApi((await res.json()) as ApiProduct);
+      return json(r.found ? { ok: true, name: r.name } : { ok: false, reason: "not_found" });
+    } catch (e) {
+      return json({ ok: false, reason: String((e as Error)?.message ?? e).slice(0, 100) });
+    }
+  }
+
   // ログイン中の人だけ
   const token = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
   const { data: u } = token ? await admin.auth.getUser(token) : { data: { user: null } };
   if (!u?.user) return json({ error: "unauthorized" }, 401);
 
-  let code = "";
-  try { code = String((await req.json()).code ?? "").trim(); } catch { /* 空のまま */ }
+  const code = String(body.code ?? "").trim();
   if (!validJan(code)) return json({ found: false, reason: "invalid" } satisfies Result);
   if (isInstore(code)) return json({ found: false, reason: "instore" } satisfies Result);
 
