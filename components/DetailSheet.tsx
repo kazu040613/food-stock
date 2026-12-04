@@ -37,7 +37,7 @@ export default function DetailSheet({ item, cats, onClose, onQty, onLowQty, onOp
     const freezable = canFreeze(i);
     const sub = i.thawed_at ? `解凍日 ${md(i.thawed_at)}`
       : frozen ? `冷凍日 ${md(i.frozen_at!)}・目安${i.frozen_days || fzDays || 30}日`
-      : i.type === "bought" ? `購入日 ${md(i.date)}` : `${i.type === "shohi" ? "消費" : "賞味"}期限 ${md(i.date)}`;
+      : i.type === "bought" ? `購入日 ${md(i.date)}` : i.type === "none" ? "期限表示なし(アイスなど)" : `${i.type === "shohi" ? "消費" : "賞味"}期限 ${md(i.date)}`;
     const note = st !== "expired" ? ""
       : frozen ? "冷凍焼けしていないか確認を"
       : i.thawed_at ? "解凍したものは早めに。状態を確認してください"

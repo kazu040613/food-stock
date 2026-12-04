@@ -13,7 +13,7 @@ import Ico from "./Ico";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FOODS } from "@/lib/foods";
 import {
-  addDays, byDeadline, catIcon, catOf, emojiOf, nameIcon, recipeIcon, storeIcon, esc, freezeDays, PLACE_NAME, qtyText, sameStock, spareCount, freezeTip, isUrgent, longLabel, lookupFood, md, S, SI, scoreRecipes,
+  addDays, byDeadline, catIcon, catOf, emojiOf, isIce, nameIcon, recipeIcon, storeIcon, esc, freezeDays, PLACE_NAME, qtyText, sameStock, spareCount, freezeTip, isUrgent, longLabel, lookupFood, md, S, SI, scoreRecipes,
   status, STORES,
 } from "@/lib/logic";
 import type { Barcode, Category, HouseRecipe, Item, ItemDraft, ItemType, Store } from "@/lib/types";
@@ -33,7 +33,7 @@ const TYPE_HINT: Record<ItemType, string> = {
   shomi: "おいしく食べられる目安。過ぎてもすぐ食べられなくなるわけではありません。",
   shohi: "安全に食べられる期限。過ぎたら食べないようにしましょう。",
   bought: "期限表示がないものは、購入日から使い切り目安を計算します。",
-  none: "",
+  none: "アイスなど、期限の表示がないもの。期限のお知らせは出ません。冷凍庫に入れっぱなしになりやすいので、ストック確認で時々見直しましょう。",
 };
 const BOUGHT_DATES: [number, string][] = [[0, "今日"], [-1, "昨日"], [-2, "2日前"], [-3, "3日前"]];
 const EXP_DATES: [number, string][] = [[3, "3日後"], [7, "1週間"], [14, "2週間"], [30, "1ヶ月"], [90, "3ヶ月"], [180, "半年"], [365, "1年"]];
@@ -70,7 +70,7 @@ export default function AddTab(p: Props) {
     const guess = guessFoodCat(name);
     const src = known ?? (food ? { cat: food.cat, store: food.st, type: food.type, unit: food.unit, est: food.fd ?? null }
       : guess ? { cat: guess, store: CAT_STORE[guess] } : {});
-    const type = (src.type ?? "shomi") as ItemType;
+    const type = (src.type ?? (isIce(name) ? "none" : "shomi")) as ItemType; // アイスは期限の表示がない
     setF((x) => ({
       ...x, name, cat: pickCat(src.cat, cats), store: (src.store ?? "fridge") as Store, type,
       unit: src.unit ?? "個", est: src.est ?? food?.fd ?? 7, date: addDays(type === "bought" ? 0 : 7),
@@ -89,7 +89,8 @@ export default function AddTab(p: Props) {
     const food = lookupFood(v);
     const guess = guessFoodCat(v);
     const src = food ? { cat: food.cat, store: food.st, type: food.type, unit: food.unit } : guess ? { cat: guess, store: CAT_STORE[guess] } : null;
-    set(src ? { name: v, cat: pickCat(src.cat, cats), store: src.store as Store, ...(src.type ? { type: src.type as ItemType } : {}), ...(src.unit ? { unit: src.unit } : {}) } : { name: v });
+    const ice = isIce(v) ? { type: "none" as ItemType } : {};
+    set(src ? { name: v, cat: pickCat(src.cat, cats), store: src.store as Store, ...(src.type ? { type: src.type as ItemType } : {}), ...(src.unit ? { unit: src.unit } : {}), ...ice } : { name: v, ...ice });
   };
 
   // 編集開始
@@ -245,20 +246,25 @@ export default function AddTab(p: Props) {
             <div className="big-emoji"><Ico h={food ? nameIcon(f.name, 44) : catIcon(cat, 44)} /></div>
             <div>
               <div className="nm">{f.name || <span className="nm-empty">名前を入れてください</span>}</div>
-              <div className="pills">
-                <label className="pill-select">
-                  <span><Ico h={catIcon(cat, 15)} /> {cat.name}</span>
-                  <select value={f.cat} onChange={(e) => { setAutoName(false); set({ cat: e.target.value }); }}>
-                    {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                  </select>
-                </label>
-                <label className="pill-select">
-                  <span><Ico h={storeIcon(f.store, 15)} /> {S[f.store]}</span>
-                  <select value={f.store} onChange={(e) => { setAutoName(false); set({ store: e.target.value as Store }); }}>
-                    {STORES.map((k) => <option key={k} value={k}>{S[k]}</option>)}
-                  </select>
-                </label>
-              </div>
+            </div>
+          </div>
+
+          <div className="block pick-block">
+            <b className="pick-h">どこに置く?</b>
+            <div className="store-pick">
+              {STORES.map((k) => (
+                <button key={k} className={f.store === k ? "on" : ""} onClick={() => { setAutoName(false); set({ store: k }); }}>
+                  <Ico h={storeIcon(k, 26)} /><span>{S[k]}</span>
+                </button>
+              ))}
+            </div>
+            <b className="pick-h">種類</b>
+            <div className="cat-pick">
+              {cats.map((c) => (
+                <button key={c.id} className={f.cat === c.id ? "on" : ""} onClick={() => { setAutoName(false); set({ cat: c.id }); }}>
+                  <Ico h={catIcon(c, 18)} />{c.name}
+                </button>
+              ))}
             </div>
           </div>
 
@@ -289,23 +295,23 @@ export default function AddTab(p: Props) {
               : food?.od ? <>・開封後は{food.od}日くらいで</> : null}
             {(food?.tip ?? CAT_TIP[f.cat]) && <span className="ln"><Ico h={withIcons("💡", 18)} /> {food?.tip ?? CAT_TIP[f.cat]}</span>}
             {food && fzDays === 0 && f.cat !== "season" && <span className="ln" style={{ color: "var(--sub)" }}><Ico h={withIcons("❄️", 18)} /> 冷凍には向きません</span>}
-            {!food && <span className="ln" style={{ color: "var(--sub)" }}>保存方法データがない食品です。カテゴリと保存場所をタップして選べます。</span>}
+            {!food && <span className="ln" style={{ color: "var(--sub)" }}>保存方法データがない食品です。置き場所と種類は上で選べます。</span>}
             {food && <span className="ln note-src">※日数は目安です。商品の表示を優先してください</span>}
           </div>
 
           <div className="block">
             <div className="block-h">
-              <b>{isBought ? "いつ買った?" : f.type === "shohi" ? "消費期限は?" : "賞味期限は?"}</b>
-              <div className="seg">
-                {(["shomi", "shohi", "bought"] as ItemType[]).map((t) => (
+              <b>{isBought ? "いつ買った?" : f.type === "shohi" ? "消費期限は?" : f.type === "none" ? "期限の表示なし" : "賞味期限は?"}</b>
+            </div>
+            <div className="type-seg">
+                {(["shomi", "shohi", "bought", "none"] as ItemType[]).map((t) => (
                   <button key={t} className={f.type === t ? "on" : ""}
                     onClick={() => set({ type: t, ...(editing ? {} : { date: addDays(t === "bought" ? 0 : 7) }) })}>
-                    {({ shomi: "賞味", shohi: "消費", bought: "購入日", none: "" } as Record<ItemType, string>)[t]}
+                    {({ shomi: "賞味期限", shohi: "消費期限", bought: "購入日", none: "期限なし" } as Record<ItemType, string>)[t]}
                   </button>
                 ))}
-              </div>
             </div>
-            <div className="dates">
+            {f.type !== "none" && <><div className="dates">
               {dates.map(([n, l]) => {
                 const v = addDays(n);
                 return (
@@ -318,6 +324,7 @@ export default function AddTab(p: Props) {
             <DateField label={isBought ? "購入日" : f.type === "shohi" ? "消費期限" : "賞味期限"} past={isBought}
               value={f.date} onChange={(v) => set({ date: v })} />
             {isBought && <div className="date-after">→ {md(addDays(Number(f.est) || 7, f.date || addDays(0)))}ごろまでに使う目安</div>}
+            </>}
             <div className="hint">{TYPE_HINT[f.type]}</div>
           </div>
 

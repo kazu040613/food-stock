@@ -101,3 +101,13 @@ test("定番の商品名(ブランド)でカテゴリを当てる", () => {
   ];
   for (const [n, c] of want) assert.equal(guessFoodCat(n), c, n);
 });
+
+import { badge, longLabel, status, isIce } from "../lib/logic";
+test("期限なし(アイスなど)は期限切れ扱いにしない", () => {
+  const it = { id: "x", name: "ガリガリ君", cat: "frozen", store: "freezer", type: "none", date: "2020-01-01", qty: 1, unit: "本" } as never;
+  assert.equal(status(it), "ok");
+  assert.equal(longLabel(it), "期限なし");
+  assert.deepEqual(badge(it), ["なし", "期限"]);
+  assert.ok(isIce("ガリガリ君 ソーダ")); assert.ok(isIce("アイスクリーム")); assert.ok(isIce("爽 バニラ"));
+  assert.ok(!isIce("冷凍うどん")); assert.ok(!isIce("アイスコーヒー"));
+});

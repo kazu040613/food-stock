@@ -735,3 +735,16 @@ html,body{overflow-x:hidden;max-width:100%}
 .draft-name .dn-label{font-size:12px;font-weight:700;color:var(--sub);margin-bottom:6px}
 .draft-name .np-f>span{font-size:11px}
 .nm-empty{color:var(--sub);font-weight:500;font-size:15px}
+
+/* 登録:置き場所と種類を大きく選ぶ */
+.pick-block{display:flex;flex-direction:column;gap:8px}
+.pick-h{font-size:14px}
+.store-pick{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.store-pick button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 0;border:2px solid var(--line);border-radius:14px;background:#fff;font-size:13px;font-weight:700;color:var(--ink)}
+.store-pick button.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.cat-pick{display:flex;flex-wrap:wrap;gap:6px}
+.cat-pick button{display:inline-flex;align-items:center;gap:5px;padding:8px 12px;border:2px solid var(--line);border-radius:99px;background:#fff;font-size:14px;font-weight:700;color:var(--ink)}
+.cat-pick button.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.type-seg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0 4px}
+.type-seg button{padding:10px 0;border:2px solid var(--line);border-radius:12px;background:#fff;font-size:13px;font-weight:700;color:var(--ink)}
+.type-seg button.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}

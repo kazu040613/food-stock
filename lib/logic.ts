@@ -1,4 +1,4 @@
-import { anyOf, DAIRY_BRANDS, DRINK_BRANDS, FROZEN_BRANDS, PROCESSED_BRANDS, SEASON_BRANDS, SNACK_BRANDS, STAPLE_BRANDS } from "./brands";
+import { anyOf, ICE_BRANDS, DAIRY_BRANDS, DRINK_BRANDS, FROZEN_BRANDS, PROCESSED_BRANDS, SEASON_BRANDS, SNACK_BRANDS, STAPLE_BRANDS } from "./brands";
 import { FOODS, FREEZE_DAYS, FREEZE_TIP, RECIPES, type Food, type Recipe } from "./foods";
 import { dailyCat, DAILY_CATS, guessDailyCat, isDailyCat } from "./daily";
 import { CAT_ICON, dailyIcon, FOOD_ICON, iconSvg, RECIPE_ICON, STORE_ICON } from "./icons";
@@ -75,6 +75,9 @@ const NORMAL_RULES: [string, RegExp][] = [
 const CAT_RULES: [string, RegExp][] = [...STRONG_RULES, ...NORMAL_RULES];
 /** ルー・〇〇の素・レトルトなど(以前の分類を直す対象) */
 export const MADE_NAME_RE = new RegExp(`${STRONG_RULES[2][1].source}|${STRONG_RULES[5][1].source}`);
+/** アイス(期限の表示がない)か */
+const ICE_RE = new RegExp(`${anyOf(ICE_BRANDS).source}|アイス(?!コーヒー|ティー|カフェ|ラテ|ココア|ミルク)|^爽(\\s|$)`);
+export const isIce = (name: string) => ICE_RE.test(name.normalize("NFKC"));
 /** 素材名より先に決まるカテゴリ(冷凍・まぎらわしい加工品・お菓子・飲み物・ルーやソース) */
 export function strongCat(n: string): string | null {
   return STRONG_RULES.find(([, re]) => re.test(n))?.[0] ?? null;
@@ -158,7 +161,10 @@ export const canFreeze = (i: Pick<Item, "name" | "store" | "frozen_at" | "cat">)
 export const isFrozen = (i: Pick<Item, "frozen_at" | "thawed_at">) => Boolean(i.frozen_at && !i.thawed_at);
 
 /* ---------- 期限 ---------- */
+/** 期限なし(アイスなど)の並び順用:いちばん後ろ */
+const NO_DEADLINE = "9999-12-31";
 export function deadline(i: Item): string {
+  if (i.type === "none" && !i.frozen_at && !i.thawed_at) return NO_DEADLINE;
   if (i.thawed_at) return addDays(1, i.thawed_at); // 解凍したら翌日までに
   if (i.frozen_at) return addDays(i.frozen_days || freezeDays(i.name) || 30, i.frozen_at);
   let d = i.type === "bought" ? addDays(i.est || 7, i.date) : i.date;
@@ -170,12 +176,14 @@ export function deadline(i: Item): string {
   return d;
 }
 export function status(i: Item): Status {
+  if (deadline(i) === NO_DEADLINE) return "ok";
   const d = diffDays(deadline(i));
   return d < 0 ? "expired" : d <= 3 ? "soon" : d <= 7 ? "week" : "ok";
 }
 export const isUrgent = (i: Item) => ["expired", "soon"].includes(status(i));
 export const isHot = (i: Item) => ["expired", "soon", "week"].includes(status(i));
 export function badge(i: Item): [string, string] {
+  if (deadline(i) === NO_DEADLINE) return ["なし", "期限"];
   const d = diffDays(deadline(i));
   if (isFrozen(i)) {
     if (d < 0) return [`${-d}日`, "すぎ"];
@@ -190,6 +198,7 @@ export function badge(i: Item): [string, string] {
   return [`${d}日`, b ? "目安" : "あと"];
 }
 export function longLabel(i: Item): string {
+  if (deadline(i) === NO_DEADLINE) return "期限なし";
   const d = diffDays(deadline(i));
   if (i.thawed_at) return d < 0 ? `解凍から${-d + 1}日たっています` : d === 0 ? "解凍済み・今日中に" : "解凍済み・明日までに";
   if (isFrozen(i)) return d < 0 ? `冷凍の目安を${-d}日すぎています` : `冷凍中・あと${d}日`;
