@@ -136,3 +136,15 @@ test("名前の分け方:寸法を内容量に、知らない語をメーカー�
   assert.deepEqual(splitName("ゴミ袋 45L 30枚入"), { maker: "", product: "ゴミ袋", size: "45L 30枚入" });
   assert.deepEqual(splitName("ポテトチップス うすしお味"), { maker: "", product: "ポテトチップス うすしお味", size: "" });
 });
+
+import { validCode, normCode } from "../lib/dict";
+test("バーコードの番号の検算(8・12・13桁)", () => {
+  assert.ok(validCode("4901234567894"));
+  assert.ok(!validCode("4901234567895"));     // 最後の1桁が違う
+  assert.ok(validCode("2000000000008"));
+  assert.ok(validCode("49123456"));           // 8桁
+  assert.equal(normCode("012345678905"), "0012345678905");
+  assert.ok(validCode("012345678905"));       // 12桁(UPC)
+  assert.ok(!validCode("49012345"));
+  assert.ok(!validCode("12345"));
+});

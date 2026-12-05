@@ -8,7 +8,7 @@ import { addDays, dueOf, dueStores, emojiOf, guessFoodCat, isDaily, MADE_NAME_RE
 import { guessDailyCat } from "@/lib/daily";
 import type { Barcode, Household, HouseRecipe, Item, ItemDraft, Member, ShoppingItem, Store } from "@/lib/types";
 import AddTab, { type ScanResult } from "./AddTab";
-import { lookupAny } from "@/lib/dict";
+import { lookupCode, normCode } from "@/lib/dict";
 import { fmtAt, isNetErr, isOnline, loadPending, loadSnap, saveSnap, setPending } from "@/lib/offline";
 import StockTab from "./StockTab";
 import RecipeTab from "./RecipeTab";
@@ -622,6 +622,7 @@ export default function Main({ session, householdId, onLeft }: {
   const goTab = (t: Tab, place?: string) => { setAddPreset(""); setEditing(null); setScan(null); if (place) setStockPlace(place); setTab(t); window.scrollTo({ top: 0 }); };
 
   /* ---------- 画面 ---------- */
+  const lastScan = useRef(""); // 最後に読み取った番号(探している間に別の番号を読んだら古い結果を捨てる)
   if (loading) return <Spinner />;
   if (loadErr || !household) {
     return (
@@ -640,13 +641,19 @@ export default function Main({ session, householdId, onLeft }: {
   const isDailyDetail = detail?.kind === "daily";
 
   // バーコード番号が決まったとき(カメラ・番号入力の共通):わが家 → みんなの辞書 → 商品データベースの順にひく
-  const handleCode = async (code: string) => {
+  const handleCode = async (raw: string) => {
+    const code = normCode(raw);
     setTab("add");
+    lastScan.current = code;
     const bc = barcodes.find((b) => b.code === code);
-    const hit = bc ? null : await lookupAny(code);
-    const kind = bc?.kind ?? hit?.kind;
-    if (kind) setMode(kind === "daily" ? "daily" : "food");
-    setScan({ code, nonce: Date.now(), hit });
+    const nonce = Date.now();
+    if (bc) { setMode(bc.kind === "daily" ? "daily" : "food"); setScan({ code, nonce }); return; }
+    // 先にカードを開いて、探した結果はあとから入れる
+    setScan({ code, nonce, pending: true });
+    const { hit, offline } = await lookupCode(code);
+    if (lastScan.current !== code) return; // その間に別の番号を読み取った
+    if (hit?.kind) setMode(hit.kind === "daily" ? "daily" : "food");
+    setScan({ code, nonce: nonce + 1, hit, offline, update: true });
   };
 
   return (

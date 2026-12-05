@@ -1,5 +1,6 @@
 "use client";
 import NameParts from "./NameParts";
+import CodeInput from "./CodeInput";
 import FreezeDate from "./FreezeDate";
 import { qtyOf } from "@/lib/logic";
 import DateField from "./DateField";
@@ -20,7 +21,8 @@ import {
 import type { Barcode, Category, HouseRecipe, Item, ItemDraft, ItemType, Store } from "@/lib/types";
 
 /** hit = みんなの辞書で見つかった商品(自分の家で未登録のとき) */
-export type ScanResult = { code: string; nonce: number; hit?: SharedHit | null };
+/** バーコードを読み取ったときの情報。pending=探している途中(カードだけ先に開く)、update=探した結果、offline=電波なしで見つからなかった */
+export type ScanResult = { code: string; nonce: number; hit?: SharedHit | null; pending?: boolean; update?: boolean; offline?: boolean };
 
 type Props = {
   cats: Category[]; items: Item[]; barcodes: Barcode[]; recent: string[]; recipes: HouseRecipe[];
@@ -50,6 +52,7 @@ export default function AddTab(p: Props) {
   const [f, setF] = useState(empty);
   const [picked, setPicked] = useState(false);
   const [showCode, setShowCode] = useState(false);
+  const [looking, setLooking] = useState(false); // 名前を探している途中
   const [more, setMore] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
   const draftRef = useRef<HTMLDivElement>(null);
@@ -111,19 +114,26 @@ export default function AddTab(p: Props) {
     if (!p.scan) return;
     const known = barcodes.find((b) => b.code === p.scan!.code);
     p.setEditing(null);
+    setLooking(Boolean(p.scan.pending));
+    if (p.scan.pending) {
+      // 探している間もカードを開いておく(置き場所や数を先に選べる)
+      setF({ ...empty(), code: p.scan.code }); pick(""); setAutoName(true); setShowCode(true);
+      return;
+    }
     if (known) {
       setF(empty());
       pick(known.name, known);
       p.toast(`${nameIcon(known.name, 22, known.cat)} ${esc(known.name)}<br>期限を選んで登録してね`);
     } else {
-      setF({ ...empty(), name: "" }); setPicked(false);
+      // 探した結果:探している間に入れた名前は、見つかった名前で上書きする
+      if (!p.scan.update) { setF({ ...empty(), name: "" }); setPicked(false); }
       const hit = p.scan.hit;
       if (hit) {
         pick(hit.name, hit);
         p.toast(`🔍 ${hitLabel(hit)}で見つかりました<br><b>${esc(hit.name)}</b>(名前が違ったら直してね)`);
       } else {
-        p.toast("初めての商品です<br>メーカーから名前を入れてね(次から自動で出ます)");
-        pick(""); setAutoName(true);
+        p.toast(p.scan.offline ? "📴 電波がないため探せませんでした<br>名前を入れてください" : "初めての商品です<br>メーカーから名前を入れてね(次から自動で出ます)");
+        if (!p.scan.update) { pick(""); setAutoName(true); }
         setTimeout(() => draftNameRef.current?.focus(), 400);
       }
     }
@@ -247,16 +257,8 @@ export default function AddTab(p: Props) {
         <button className="key-btn" onClick={() => setShowCode((s) => !s)}><span><Ico h={withIcons("⌨️", 18)} /></span>番号</button>
       </div>
       {showCode && (
-        <form className="code-row show" onSubmit={(e) => {
-          e.preventDefault();
-          if (f.code.length < 8) { p.toast("バーコードの数字(8桁か13桁)を入れてください"); return; }
-          (document.activeElement as HTMLElement | null)?.blur();
-          setShowCode(false); p.onCode(f.code);
-        }}>
-          <input inputMode="numeric" enterKeyHint="search" placeholder="JANコード(13桁)" value={f.code}
-            onChange={(e) => set({ code: e.target.value.replace(/\D/g, "") })} />
-          <button type="submit">反映</button>
-        </form>
+        <CodeInput value={f.code} onChange={(v) => set({ code: v })} onLookup={p.onCode}
+          status={looking ? "🔍 探しています…" : undefined} />
       )}
 
       <div className={"search-box" + (q ? " has" : "")}>
@@ -294,7 +296,7 @@ export default function AddTab(p: Props) {
           <div className="draft-head">
             <div className="big-emoji"><Ico h={food ? nameIcon(f.name, 44) : catIcon(cat, 44)} /></div>
             <div>
-              <div className="nm">{f.name || <span className="nm-empty">名前を入れてください</span>}</div>
+              <div className="nm">{f.name || <span className="nm-empty">{looking ? "🔍 探しています…" : "名前を入れてください"}</span>}</div>
             </div>
           </div>
 
@@ -319,7 +321,7 @@ export default function AddTab(p: Props) {
           </div>
 
           <div className="draft-name">
-            <div className="dn-label">{simpleName ? "名前" : "名前(メーカー → 商品名 → 内容量)"}</div>
+            <div className="dn-label">{looking ? "🔍 商品名を探しています…(先に置き場所や数を選べます)" : simpleName ? "名前" : "名前(メーカー → 商品名 → 内容量)"}</div>
             <NameParts ref={draftNameRef} compact noPreview simple={simpleName} value={f.name} onChange={onDraftName} />
           </div>
 

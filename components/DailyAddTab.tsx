@@ -1,5 +1,6 @@
 "use client";
 import NameParts from "./NameParts";
+import CodeInput from "./CodeInput";
 import { qtyOf } from "@/lib/logic";
 import DateField from "./DateField";
 import { hitLabel } from "@/lib/dict";
@@ -38,6 +39,7 @@ export default function DailyAddTab(p: Props) {
   const [f, setF] = useState(() => empty(p.defaultPlace));
   const [picked, setPicked] = useState(false);
   const [showCode, setShowCode] = useState(false);
+  const [looking, setLooking] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
   const draftRef = useRef<HTMLDivElement>(null);
   const editing = p.editing;
@@ -84,7 +86,12 @@ export default function DailyAddTab(p: Props) {
     if (!p.scan) return;
     const known = barcodes.find((b) => b.code === p.scan!.code);
     p.setEditing(null);
-    setF(empty(p.defaultPlace));
+    setLooking(Boolean(p.scan.pending));
+    if (p.scan.pending) {
+      setF({ ...empty(p.defaultPlace), code: p.scan.code }); pick(""); setAutoName(true); setShowCode(true);
+      return;
+    }
+    if (!p.scan.update || known) setF(empty(p.defaultPlace));
     if (known) {
       pick(known.name, known);
       p.toast(`${emojiOf({ ...known, kind: "daily" }, [], 22)} ${esc(known.name)}<br>数を確認して登録してね`);
@@ -95,8 +102,8 @@ export default function DailyAddTab(p: Props) {
         pick(hit.name, { ...hit, kind: "daily" });
         p.toast(`🔍 ${hitLabel(hit)}で見つかりました<br><b>${esc(hit.name)}</b>(名前が違ったら直してね)`);
       } else {
-        p.toast("初めての商品です<br>メーカーから名前を入れてね(次から自動で出ます)");
-        pick(""); setAutoName(true);
+        p.toast(p.scan.offline ? "📴 電波がないため探せませんでした<br>名前を入れてください" : "初めての商品です<br>メーカーから名前を入れてね(次から自動で出ます)");
+        if (!p.scan.update) { pick(""); setAutoName(true); }
         setTimeout(() => draftNameRef.current?.focus(), 400);
       }
     }
@@ -147,16 +154,8 @@ export default function DailyAddTab(p: Props) {
         <button className="key-btn" onClick={() => setShowCode((s) => !s)}><span><Ico h={withIcons("⌨️", 18)} /></span>番号</button>
       </div>
       {showCode && (
-        <form className="code-row show" onSubmit={(e) => {
-          e.preventDefault();
-          if (f.code.length < 8) { p.toast("バーコードの数字(8桁か13桁)を入れてください"); return; }
-          (document.activeElement as HTMLElement | null)?.blur();
-          setShowCode(false); p.onCode(f.code);
-        }}>
-          <input inputMode="numeric" enterKeyHint="search" placeholder="JANコード(13桁)" value={f.code}
-            onChange={(e) => set({ code: e.target.value.replace(/\D/g, "") })} />
-          <button type="submit">反映</button>
-        </form>
+        <CodeInput value={f.code} onChange={(v) => set({ code: v })} onLookup={p.onCode}
+          status={looking ? "🔍 探しています…" : undefined} />
       )}
 
       {p.defaultPlace && !editing && <div className="preset-bar"><Tx s={`📍「${p.defaultPlace}」に追加します`} size={16} /></div>}
@@ -189,7 +188,7 @@ export default function DailyAddTab(p: Props) {
           {editing && <div className="edit-bar"><Ico h={withIcons("✏️", 18)} /> 編集中 <button onClick={reset}>やめる</button></div>}
           <div className="draft-head">
             <div className="big-emoji"><Ico h={dailyIcon(f.name) ? iconOf(f.name, 44) : catIcon(cat, 44)} /></div>
-            <div><div className="nm">{f.name || <span className="nm-empty">名前を入れてください</span>}</div></div>
+            <div><div className="nm">{f.name || <span className="nm-empty">{looking ? "🔍 探しています…" : "名前を入れてください"}</span>}</div></div>
           </div>
 
           <div className="draft-name">

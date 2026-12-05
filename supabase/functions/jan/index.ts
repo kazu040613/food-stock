@@ -2,6 +2,7 @@
 // - API キーはサーバー側(Supabase のシークレット JAN_API_KEY)だけに置き、アプリには見せない
 // - ログイン中の人だけが使える。1人1分20回まで
 // - 結果は保存して使い回す(見つかったもの30日・見つからなかったもの7日)
+// - dict: true のときは、先に「みんなの辞書」を調べ、なかったときだけ API に問い合わせる(スマホからは1往復で済む)
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { fromApi, fromApiError, isInstore, validJan, type ApiProduct, type Result } from "./core.ts";
 
@@ -46,6 +47,18 @@ Deno.serve(async (req) => {
   if (!u?.user) return json({ error: "unauthorized" }, 401);
 
   const code = String(body.code ?? "").trim();
+
+  // みんなの辞書(ログイン中の人の権限で引く。辞書の決まり=2家庭以上の一致などは今まで通り)
+  if (body.dict === true && /^[0-9]{8,14}$/.test(code)) {
+    const userDb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY") ?? SECRET, {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { headers: { Authorization: `Bearer ${token}` } },
+    });
+    const { data: d } = await userDb.rpc("barcode_lookup", { p_code: code });
+    const r = Array.isArray(d) ? d[0] : null;
+    if (r?.name) return json({ found: true, source: "dict", ...r });
+  }
+
   if (!validJan(code)) return json({ found: false, reason: "invalid" } satisfies Result);
   if (isInstore(code)) return json({ found: false, reason: "instore" } satisfies Result);
 
