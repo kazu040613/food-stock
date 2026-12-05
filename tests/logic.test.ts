@@ -114,7 +114,8 @@ test("期限なし(アイスなど)は期限切れ扱いにしない", () => {
 
 test("一覧の期限の表示は、そのまま読める言葉", () => {
   const base = { id: "x", name: "牛乳", cat: "dairy", store: "fridge", qty: 1, unit: "本" };
-  const day = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+  // 端末の時刻での日付にする(toISOString は世界標準時なので、日本時間の0〜9時に1日ずれる)
+  const day = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
   assert.deepEqual(badge({ ...base, type: "shohi", date: day(1) } as never), ["明日まで", "消費期限"]);
   assert.deepEqual(badge({ ...base, type: "shomi", date: day(9) } as never), ["あと9日", "賞味期限"]);
   assert.deepEqual(badge({ ...base, type: "shomi", date: day(-3) } as never), ["3日すぎ", "賞味期限"]);
