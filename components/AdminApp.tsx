@@ -62,17 +62,22 @@ function Bars({ data, color }: { data: Day[]; color?: string }) {
     days.push({ day: d, n: data.find((x) => x.day === d)?.n ?? 0 });
   }
   const max = Math.max(1, ...days.map((d) => d.n));
-  const md = (d: string) => d.slice(5).replace("-", "/").replace(/^0/, "");
+  const md = (d: string) => { const [, m, dd] = d.split("-"); return `${+m}/${+dd}`; };
   return (
     <>
       <div className="adm-bars" style={{ ["--c" as string]: color }} aria-label="直近14日">
         {days.map((d, i) => (
           <div key={d.day} className={`adm-bar${d.n ? "" : " zero"}`} title={`${md(d.day)}:${d.n}件`}>
-            <i style={{ height: `${d.n ? Math.max(8, (d.n / max) * 100) : 3}%`, animationDelay: `${i * 30}ms` }} />
+            {d.n > 0 && <span className="adm-mono">{d.n}</span>}
+            <i style={{ height: `${d.n ? Math.max(8, (d.n / max) * 78) : 3}%`, animationDelay: `${i * 30}ms` }} />
           </div>
         ))}
       </div>
-      <div className="adm-axis adm-mono"><span>{md(days[0].day)}</span><span>今日</span></div>
+      <div className="adm-axis adm-mono">
+        {days.map((d, i) => (
+          <span key={d.day}>{i === 13 ? "今日" : (13 - i) % 2 === 0 ? md(d.day) : ""}</span>
+        ))}
+      </div>
     </>
   );
 }

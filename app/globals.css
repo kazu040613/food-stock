@@ -821,10 +821,12 @@ body:has(.adm-root){background:#070b0e}
 .adm-card-h b{font-size:13px;color:#fff}
 .adm-card-h small{font-size:11px;color:#6f8b80}
 .adm-bars{display:flex;align-items:flex-end;gap:4px;height:80px;margin-top:12px;border-bottom:1px solid rgba(255,255,255,.08)}
-.adm-bar{flex:1;height:100%;display:flex;align-items:flex-end}
+.adm-bar{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;min-width:0}
+.adm-bar span{font-size:10px;color:#d8e6df;margin-bottom:3px;line-height:1}
 .adm-bar i{display:block;width:100%;border-radius:3px 3px 0 0;background:linear-gradient(to top,color-mix(in srgb,var(--c,#2fd08a) 35%,transparent),var(--c,#2fd08a));box-shadow:0 0 10px color-mix(in srgb,var(--c,#2fd08a) 50%,transparent);transform-origin:bottom;animation:admGrow .8s cubic-bezier(.2,.8,.2,1) both}
 .adm-bar.zero i{background:rgba(255,255,255,.12);box-shadow:none}
-.adm-axis{display:flex;justify-content:space-between;font-size:10px;color:#5b7268;margin-top:4px}
+.adm-axis{display:flex;gap:4px;font-size:10px;color:#6f8b80;margin-top:5px}
+.adm-axis span{flex:1;min-width:0;text-align:center;white-space:nowrap;overflow:visible}
 .adm-meter{height:8px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:10px}
 .adm-meter i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#1a7f9c,#2fd08a);box-shadow:0 0 12px rgba(47,208,138,.6);transition:width 1s}
 .adm-log{border-radius:14px;padding:12px 14px;background:#03080a;border:1px solid rgba(125,240,184,.15);font-size:12px;line-height:1.8;color:#9fd8bd;max-height:200px;overflow:auto}
