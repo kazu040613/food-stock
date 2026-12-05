@@ -187,8 +187,14 @@ export default function AddTab(p: Props) {
     else set({ store: k, freeze: false });
   };
   // 置き場所で「冷凍」を選んだら、冷凍した日と目安を入れる欄を出す
-  const freezeBox = f.freeze ? (
+  const freezeBox = f.store === "freezer" && freezable ? (
             <div className="freeze-box on">
+              <label className="pkg-check">
+                <input type="checkbox" checked={!f.freeze}
+                  onChange={(e) => set({ freeze: !e.target.checked, freezeQty: f.qty, ...(e.target.checked && f.type === "none" ? { type: "shomi" as ItemType } : {}) })} />
+                <span>パッケージに期限がある<small>(賞味期限・消費期限で管理する)</small></span>
+              </label>
+              {f.freeze && <>
               <b className="pick-h"><Ico h={withIcons("🧊", 18)} /> 冷凍した日と目安</b>
               {!editing && f.qty > 1 && (
                 <div className="row" style={{ marginTop: 10 }}>
@@ -206,6 +212,7 @@ export default function AddTab(p: Props) {
                 {split && <>残り{f.qty - fzN}{f.unit || "個"}は{S[f.restStore === "freezer" ? "fridge" : f.restStore]}で登録します<br /></>}
                 {freezeTip(f.name) && <><Ico h={withIcons("💡", 18)} /> {freezeTip(f.name)}</>}
               </div>
+              </>}
             </div>
   ) : null;
   const dups = picked ? sameStock(items, f.name, editing?.id) : [];
@@ -329,7 +336,7 @@ export default function AddTab(p: Props) {
             {food && <span className="ln note-src">※日数は目安です。商品の表示を優先してください</span>}
           </div>
 
-          <div className="block">
+          {!f.freeze && <div className="block">
             <div className="block-h">
               <b>{isBought ? "いつ買った?" : f.type === "shohi" ? "消費期限は?" : f.type === "none" ? "期限の表示なし" : "賞味期限は?"}</b>
             </div>
@@ -356,7 +363,7 @@ export default function AddTab(p: Props) {
             {isBought && <div className="date-after">→ {md(addDays(Number(f.est) || 7, f.date || addDays(0)))}ごろまでに使う目安</div>}
             </>}
             <div className="hint">{TYPE_HINT[f.type]}</div>
-          </div>
+          </div>}
 
           <div className="block row">
             {!pack.on && <div className="stepper">
@@ -399,7 +406,7 @@ export default function AddTab(p: Props) {
           </details>
 
           <button className="save" onClick={save}><Tx s={editing ? "更新する"
-            : !f.freeze ? `${S[f.store]}に登録する`
+            : !f.freeze ? `${f.store === "freezer" ? "冷凍庫" : S[f.store]}に登録する`
             : split ? `❄️ 冷凍${fzN}・${S[f.restStore === "freezer" ? "fridge" : f.restStore]}${f.qty - fzN}で登録する` : "❄️ 冷凍で登録する"} /></button>
           {editing && (
             <button className="save" style={{ background: "none", color: "var(--red)", marginTop: 4, padding: 8 }}

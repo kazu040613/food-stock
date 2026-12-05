@@ -763,3 +763,6 @@ html,body{overflow-x:hidden;max-width:100%}
 .shop-group .sg-h{font-size:13px;color:var(--sub);display:flex;align-items:center;gap:4px}
 .shop-group .act{margin:0}
 .pack-ctl.low-only{padding:0;background:none}
+.pkg-check{display:flex;align-items:flex-start;gap:8px;font-size:13px;font-weight:700;margin-bottom:8px;cursor:pointer}
+.pkg-check input{width:18px;height:18px;margin:1px 0 0;accent-color:var(--accent);flex:none}
+.pkg-check small{display:block;font-weight:500;color:var(--sub);font-size:11px}
