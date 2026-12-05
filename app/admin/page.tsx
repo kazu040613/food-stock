@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import AdminApp from "@/components/AdminApp";
 
 export const metadata: Metadata = {
-  title: "かいおき 管理",
-  robots: { index: false, follow: false },
+  title: "404: This page could not be found.",
+  robots: { index: false },
 };
 
 export default function Page() {

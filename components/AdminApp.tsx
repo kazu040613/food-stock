@@ -1,11 +1,11 @@
 "use client";
 // 管理者用ページ:動いているかの確認と、利用状況の数字だけ(見るだけ)
-// 各家庭の中身は見えない。データベース側(admin_stats)で管理者以外は弾く
+// 各家庭の中身は見えない。データベース側(admin_stats)で持ち主以外は弾く
+// 持ち主以外(ログインしていない人も)には、ふつうの「ページが見つかりません」を見せる
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { isConfigured, supabase } from "@/lib/supabase";
-import Auth from "./Auth";
-import Spinner from "./Spinner";
+import FakeNotFound from "./FakeNotFound";
 
 type Day = { day: string; n: number };
 type Health = { cron_active: boolean | null; cron_last_run: string | null; cron_last_status: string | null; http_status: number | null; http_at: string | null; http_error: string | null } | null;
@@ -139,7 +139,7 @@ export default function AdminApp() {
     const { data, error } = await supabase.rpc("admin_stats");
     if (error) {
       if (error.code === "42501" || /admin only/.test(error.message)) setDenied(true);
-      else { setErr("数字を読み込めませんでした"); log("ng", "数字の読み込みに失敗"); }
+      else { setErr("数字を読み込めませんでした"); log("ng", "数字の読み込みに失敗(もう一度「更新」)"); }
       setBusy(false);
       return;
     }
@@ -171,23 +171,11 @@ export default function AdminApp() {
   const logRef = useRef<HTMLDivElement>(null);
   useEffect(() => { logRef.current?.scrollTo({ top: logRef.current.scrollHeight }); }, [logs]);
 
-  if (!isConfigured) return <div className="center"><div className="card auth"><h1>設定がまだです</h1></div></div>;
-  if (session === undefined) return <Spinner />;
-  if (!session) return <Auth hasInvite={false} title="かいおき 管理" lead="管理者だけが見られるページです" />;
-  if (denied) return (
-    <div className="adm-root"><div className="adm-gate"><div className="box">
-      <b className="adm-mono">ACCESS DENIED</b>
-      <h1>管理者だけが見られます</h1>
-      <p>このアカウントには管理者の権限がありません</p>
-      <a className="adm-reload" href="/">アプリに戻る</a>
-    </div></div></div>
-  );
-  if (!stats) return err ? (
-    <div className="adm-root"><div className="adm-gate"><div className="box">
-      <b className="adm-mono">ERROR</b><h1>{err}</h1><p>時間をおいてもう一度試してください</p>
-      <button className="adm-reload" onClick={load}>もう一度</button>
-    </div></div></div>
-  ) : <div className="adm-root"><Spinner /></div>;
+  useEffect(() => { if (stats) document.title = "かいおき 管理"; }, [stats]);
+
+  // 持ち主と確認できるまでは何も見せない。持ち主でなければ 404 と同じ画面
+  if (!isConfigured || session === null || denied || (err && !stats)) return <FakeNotFound />;
+  if (session === undefined || !stats) return null;
 
   const s = stats;
   const cron = cronCheck(s.health);
