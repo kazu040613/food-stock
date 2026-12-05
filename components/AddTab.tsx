@@ -191,11 +191,22 @@ export default function AddTab(p: Props) {
   // 置き場所で「冷凍」を選んだら、冷凍した日と目安を入れる欄を出す
   const freezeBox = f.store === "freezer" && freezable ? (
             <div className="freeze-box on">
-              <label className="pkg-check">
-                <input type="checkbox" checked={!f.freeze}
-                  onChange={(e) => set({ freeze: !e.target.checked, freezeQty: f.qty, ...(e.target.checked && f.type === "none" ? { type: "shomi" as ItemType } : {}) })} />
-                <span>パッケージに期限がある<small>(賞味期限・消費期限で管理する)</small></span>
-              </label>
+              <b className="pick-h">期限の決め方</b>
+              <div className="type-seg fz-mode">
+                {([["date", "冷凍日から"], ["pkg", "パッケージ"], ["none", "期限なし"]] as const).map(([m, l]) => {
+                  const on = m === "date" ? f.freeze : m === "none" ? !f.freeze && f.type === "none" : !f.freeze && f.type !== "none";
+                  return (
+                    <button key={m} type="button" className={on ? "on" : ""} onClick={() => set(
+                      m === "date" ? { freeze: true, freezeQty: f.qty }
+                      : m === "none" ? { freeze: false, type: "none" as ItemType }
+                      : { freeze: false, type: (f.type === "shohi" ? "shohi" : "shomi") as ItemType },
+                    )}>{l}</button>
+                  );
+                })}
+              </div>
+              <div className="hint fz-mode-hint">{f.freeze ? "冷凍した日から、目安の日数で期限を決めます(自分で冷凍した肉・野菜など)"
+                : f.type === "none" ? "期限のお知らせは出ません。冷凍庫の中を時々見直しましょう"
+                : "パッケージの賞味期限・消費期限を、下で入れてください(冷凍で売っていた物など)"}</div>
               {f.freeze && <>
               <b className="pick-h"><Ico h={withIcons("🧊", 18)} /> 冷凍した日と目安</b>
               {!editing && f.qty > 1 && (
@@ -338,12 +349,12 @@ export default function AddTab(p: Props) {
             {food && <span className="ln note-src">※日数は目安です。商品の表示を優先してください</span>}
           </div>
 
-          {!f.freeze && <div className="block">
+          {!f.freeze && !(f.store === "freezer" && freezable && f.type === "none") && <div className="block">
             <div className="block-h">
               <b>{isBought ? "いつ買った?" : f.type === "shohi" ? "消費期限は?" : f.type === "none" ? "期限の表示なし" : "賞味期限は?"}</b>
             </div>
             <div className="type-seg">
-                {(["shomi", "shohi", "bought", "none"] as ItemType[]).map((t) => (
+                {((f.store === "freezer" && freezable ? ["shomi", "shohi"] : ["shomi", "shohi", "bought", "none"]) as ItemType[]).map((t) => (
                   <button key={t} className={f.type === t ? "on" : ""}
                     onClick={() => set({ type: t, ...(editing ? {} : { date: addDays(t === "bought" ? 0 : 7) }) })}>
                     {({ shomi: "賞味期限", shohi: "消費期限", bought: "購入日", none: "期限なし" } as Record<ItemType, string>)[t]}
