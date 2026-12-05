@@ -129,3 +129,10 @@ test("日用品:キッチン用品と電池・日用雑貨を分ける", () => {
   assert.equal(guessDailyCat("袋止めクリップ"), null); // 「リップ」で洗面にしない
   assert.ok(DAILY_CATS.some((c) => c.id === "d_kitchen"));
 });
+
+test("名前の分け方:寸法を内容量に、知らない語をメーカーにしない", () => {
+  assert.deepEqual(splitName("アルミホイル 25cm×15m"), { maker: "", product: "アルミホイル", size: "25cm×15m" });
+  assert.deepEqual(splitName("東洋アルミ アルミホイル 25cm×15m"), { maker: "東洋アルミ", product: "アルミホイル", size: "25cm×15m" });
+  assert.deepEqual(splitName("ゴミ袋 45L 30枚入"), { maker: "", product: "ゴミ袋", size: "45L 30枚入" });
+  assert.deepEqual(splitName("ポテトチップス うすしお味"), { maker: "", product: "ポテトチップス うすしお味", size: "" });
+});
