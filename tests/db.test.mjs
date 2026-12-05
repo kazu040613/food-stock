@@ -54,6 +54,12 @@ for (const q of ["select * from app_private.barcode_votes","select * from app_pr
 // --- 招待制の辞書
 const sa=(await as(U.A,"select dict_status() s"))[0].s;
 ok("最初の家庭の作成者が管理者", sa.role==="admin", sa.role);
+// --- 管理者用のまとめ
+const st=(await as(U.A,"select admin_stats() s"))[0].s;
+ok("管理者はまとめを見られる", st && st.households>=1 && typeof st.items_food==="number", JSON.stringify(st).slice(0,120));
+ok("まとめに家庭の名前・食品名は入らない", !JSON.stringify(st).includes("わが家") && !JSON.stringify(st).includes("醤油"));
+await throws("管理者以外はまとめを見られない", ()=>as(U.X,"select admin_stats()"));
+await throws("ログインなしではまとめを見られない", ()=>as(null,"select admin_stats()"));
 ok("家族(A2)は協力者ではない", (await as(U.A2,"select dict_status() s"))[0].s.role==="none");
 await as(U.B,"select dict_join($1)",[sa.code]);
 const sb=(await as(U.B,"select dict_status() s"))[0].s; ok("招待で協力者になる", sb.role==="contributor");

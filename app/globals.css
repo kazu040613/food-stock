@@ -772,3 +772,37 @@ html,body{overflow-x:hidden;max-width:100%}
 /* バーコード番号の欄(自動で探す) */
 .code-row.show{flex-direction:column;gap:4px}
 .code-status{font-size:12px;color:var(--sub);padding-left:4px}
+
+/* 管理者用ページ */
+.adm{max-width:640px;margin:0 auto;padding:16px 16px 48px}
+.adm-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.adm-head b{display:block;font-size:20px}
+.adm-head small{color:var(--sub);font-size:12px}
+.adm-reload{border:1px solid var(--line,#ddd);background:var(--card,#fff);border-radius:999px;padding:8px 16px;font-size:14px;color:inherit}
+.adm-sum{border-radius:14px;padding:14px 16px;font-weight:700;font-size:15px}
+.adm-sum.ok{background:#e8f6ee;color:#1d6b3f}
+.adm-sum.ng{background:#fdecec;color:#a12a2a}
+.adm-h{font-size:14px;color:var(--sub);margin:22px 4px 8px;font-weight:700}
+.adm-list{display:grid;gap:8px}
+.adm-status{display:flex;align-items:center;gap:12px;background:var(--card,#fff);border-radius:12px;padding:12px 14px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.adm-status b{display:block;font-size:15px}
+.adm-status small{color:var(--sub);font-size:13px}
+.adm-dot{width:12px;height:12px;border-radius:50%;flex:none;background:#bbb}
+.adm-status.ok .adm-dot{background:#2fa463}
+.adm-status.ng .adm-dot{background:#d64545}
+.adm-status.wait .adm-dot{background:#e0b030}
+.adm-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.adm-num{background:var(--card,#fff);border-radius:12px;padding:12px 14px;box-shadow:0 1px 2px rgba(0,0,0,.05);min-width:0}
+.adm-num small{display:block;color:var(--sub);font-size:12px}
+.adm-num b{display:block;font-size:26px;line-height:1.2;margin-top:2px}
+.adm-num em{display:block;font-style:normal;color:var(--sub);font-size:11px;margin-top:2px}
+.adm-card{background:var(--card,#fff);border-radius:12px;padding:12px 14px;margin-top:8px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.adm-card-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.adm-card-h b{font-size:14px}
+.adm-card-h small{color:var(--sub);font-size:12px}
+.adm-bars{display:flex;align-items:flex-end;gap:4px;height:64px;margin-top:10px}
+.adm-bar{flex:1;height:100%;display:flex;align-items:flex-end}
+.adm-bar i{display:block;width:100%;background:var(--accent,#2f7d5b);border-radius:3px 3px 0 0;opacity:.85}
+.adm-links{display:flex;flex-wrap:wrap;gap:8px}
+.adm-links a{background:var(--card,#fff);border-radius:999px;padding:8px 14px;font-size:14px;color:inherit;text-decoration:none;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.adm-note{color:var(--sub);font-size:12px;margin-top:18px;text-align:center}
