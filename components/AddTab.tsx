@@ -181,6 +181,8 @@ export default function AddTab(p: Props) {
   const split = f.freeze && fzN < f.qty;
   /** 「冷凍」を選んだとき、冷凍した日を記録するか(冷凍食品・アイスは最初から冷凍なので記録しない) */
   const freezable = f.cat !== "frozen" && !isIce(f.name);
+  /** 肉・魚・野菜(バーコードなし)は、名前だけで十分 */
+  const simpleName = ["meat", "veg"].includes(f.cat) && !f.code;
   const chooseStore = (k: Store) => {
     setAutoName(false);
     if (k === "freezer" && freezable) set({ store: k, freeze: true, freezeQty: f.qty, opened: false, restStore: f.store === "freezer" ? f.restStore : f.store });
@@ -306,8 +308,8 @@ export default function AddTab(p: Props) {
           </div>
 
           <div className="draft-name">
-            <div className="dn-label">名前(メーカー → 商品名 → 内容量)</div>
-            <NameParts ref={draftNameRef} compact noPreview value={f.name} onChange={onDraftName} />
+            <div className="dn-label">{simpleName ? "名前" : "名前(メーカー → 商品名 → 内容量)"}</div>
+            <NameParts ref={draftNameRef} compact noPreview simple={simpleName} value={f.name} onChange={onDraftName} />
           </div>
 
           {!editing && dups.length > 0 && (

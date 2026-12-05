@@ -742,8 +742,8 @@ html,body{overflow-x:hidden;max-width:100%}
 .store-pick{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .store-pick button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 0;border:2px solid var(--line);border-radius:14px;background:#fff;font-size:13px;font-weight:700;color:var(--ink)}
 .store-pick button.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
-.cat-pick{display:flex;flex-wrap:wrap;gap:6px}
-.cat-pick button{display:inline-flex;align-items:center;gap:5px;padding:8px 12px;border:2px solid var(--line);border-radius:99px;background:#fff;font-size:14px;font-weight:700;color:var(--ink)}
+.cat-pick{display:flex;flex-wrap:wrap;gap:5px}
+.cat-pick button{display:inline-flex;align-items:center;gap:3px;padding:5px 9px;border:1.5px solid var(--line);border-radius:99px;background:#fff;font-size:12.5px;font-weight:700;color:var(--ink)}
 .cat-pick button.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
 .type-seg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0 4px}
 .type-seg button{padding:10px 0;border:2px solid var(--line);border-radius:12px;background:#fff;font-size:13px;font-weight:700;color:var(--ink)}
@@ -766,3 +766,4 @@ html,body{overflow-x:hidden;max-width:100%}
 .pkg-check{display:flex;align-items:flex-start;gap:8px;font-size:13px;font-weight:700;margin-bottom:8px;cursor:pointer}
 .pkg-check input{width:18px;height:18px;margin:1px 0 0;accent-color:var(--accent);flex:none}
 .pkg-check small{display:block;font-weight:500;color:var(--sub);font-size:11px}
+.np-more{align-self:flex-start;font-size:12px;color:var(--accent);background:none;border:none;padding:2px 0;font-weight:700}
