@@ -27,18 +27,29 @@ Deno.serve(async (req) => {
   let body: Record<string, unknown> = {};
   try { body = await req.json(); } catch { /* 空のまま */ }
 
-  // 定期チェック用:APIキーとAPIの接続を、テスト用コードで確かめる(ログイン不要・テスト用コード以外は引かない・保存しない)
+  // 接続確認:テスト用コードでAPIにつながるか確かめる(ログイン不要・テスト用コード以外は引かない)
+  // ・結果は30分覚えておき、その間はAPIに問い合わせない。force(更新ボタン・夜間チェック)でも1分に1回まで
   if (body.selftest === true) {
     const key = Deno.env.get("JAN_API_KEY");
     if (!key) return json({ ok: false, reason: "no_key" });
+    const { data: claim, error: ce } = await admin.rpc("jan_selftest_claim", { p_force: body.force === true });
+    const c = Array.isArray(claim) ? claim[0] : claim;
+    if (!ce && c && !c.check_now && c.ok !== null) {
+      return json(c.ok ? { ok: true, name: c.info, checked_at: c.checked_at, cached: true } : { ok: false, reason: c.info, checked_at: c.checked_at, cached: true });
+    }
+    let out: { ok: boolean; name?: string; reason?: string };
     try {
       const res = await fetch(`${BASE}/products/2000000000008`, { headers: { "X-API-Key": key }, signal: AbortSignal.timeout(8000) });
-      if (!res.ok) return json({ ok: false, reason: `HTTP ${res.status}` });
-      const r = fromApi((await res.json()) as ApiProduct);
-      return json(r.found ? { ok: true, name: r.name } : { ok: false, reason: "not_found" });
+      if (!res.ok) out = { ok: false, reason: `HTTP ${res.status}` };
+      else {
+        const r = fromApi((await res.json()) as ApiProduct);
+        out = r.found ? { ok: true, name: r.name } : { ok: false, reason: "not_found" };
+      }
     } catch (e) {
-      return json({ ok: false, reason: String((e as Error)?.message ?? e).slice(0, 100) });
+      out = { ok: false, reason: String((e as Error)?.message ?? e).slice(0, 100) };
     }
+    await admin.rpc("jan_selftest_put", { p_ok: out.ok, p_info: out.ok ? out.name ?? "" : out.reason ?? "" });
+    return json({ ...out, checked_at: new Date().toISOString(), cached: false });
   }
 
   // ログイン中の人だけ

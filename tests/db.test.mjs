@@ -117,7 +117,20 @@ try {
   ok("サーバーは保存データを使える", jc?.display_name==="カルビー ポテトチップス うすしお", JSON.stringify(jc));
   let okCount=0; for (let i=0;i<4;i++){ if((await db.query(`select jan_rate_ok('${U.A}',3) ok`)).rows[0].ok) okCount++; }
   ok("1分の回数制限", okCount===3, okCount);
+  const cl=async(f)=>(await db.query(`select * from jan_selftest_claim(${f})`)).rows[0];
+  ok("接続確認:初回はAPIに問い合わせる", (await cl(false)).check_now===true);
+  await db.query("select jan_selftest_put(true,'テスト商品')");
+  const c2=await cl(false);
+  ok("接続確認:30分以内は前の結果を使う", c2.check_now===false && c2.ok===true && c2.info==="テスト商品", JSON.stringify(c2));
+  ok("接続確認:更新ボタンでも1分以内は前の結果", (await cl(true)).check_now===false);
+  await db.exec("reset role; update app_private.jan_selftest set checked_at=now()-interval '2 minutes'; set role service_role;");
+  ok("接続確認:更新ボタンは1分すぎたら問い合わせる", (await cl(true)).check_now===true);
+  await db.exec("reset role; update app_private.jan_selftest set checked_at=now()-interval '10 minutes'; set role service_role;");
+  ok("接続確認:ふつうは10分前の結果を使う", (await cl(false)).check_now===false);
+  await db.exec("reset role; update app_private.jan_selftest set checked_at=now()-interval '31 minutes'; set role service_role;");
+  ok("接続確認:30分すぎたら問い合わせる", (await cl(false)).check_now===true);
 } finally { await db.exec("reset role"); }
+await throws("利用者は接続確認の記録を使えない", ()=>as(U.A,"select * from jan_selftest_claim(true)"));
 // --- 家庭を消すと全部消える
 await db.exec(`delete from households where id='${hb}'`);
 ok("家庭削除で辞書づくりの登録と票も消える", (await db.query(`select count(*)::int n from app_private.barcode_votes where household_id='${hb}'`)).rows[0].n===0);

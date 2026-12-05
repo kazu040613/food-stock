@@ -151,7 +151,23 @@ export default function AdminApp() {
     return () => data.subscription.unsubscribe();
   }, []);
 
-  const load = useCallback(async () => {
+  // 商品情報APIの確認は、開いたとき・「更新」ボタン・30分ごとだけ(サーバー側でも30分覚えている)
+  const apiAt = useRef(0);
+  const [apiChecked, setApiChecked] = useState<string | null>(null);
+  const checkApi = useCallback((force: boolean) => {
+    apiAt.current = Date.now();
+    setApi((a) => (a.state === "ok" || a.state === "ng" ? a : { state: "wait", text: "" }));
+    supabase.functions.invoke("jan", { body: { selftest: true, force } })
+      .then(({ data: d, error: e }) => {
+        const ok = !e && d?.ok;
+        setApi(ok ? { state: "ok", text: "つながっています" } : { state: "ng", text: "つながりません" });
+        setApiChecked(d?.checked_at ?? new Date().toISOString());
+        log(ok ? "ok" : "ng", `商品情報API:${ok ? "応答あり" : "応答なし"}${d?.cached ? `(${ago(d.checked_at)}の結果)` : ""}`);
+      })
+      .catch(() => { setApi({ state: "ng", text: "つながりません" }); log("ng", "商品情報API:応答なし"); });
+  }, [log]);
+
+  const load = useCallback(async (opts?: { manual?: boolean }) => {
     setBusy(true); setErr("");
     log("wait", "データを読み込み中…");
     const { data, error } = await supabase.rpc("admin_stats");
@@ -168,16 +184,14 @@ export default function AdminApp() {
     const c = cronCheck(st.health);
     log(c.state, `毎時のお知らせ:${c.text}`);
     log("ok", `家庭 ${st.households}・品物 ${st.items_food + st.items_daily}・辞書 ${st.dict_listed}`);
-    setApi({ state: "wait", text: "" });
-    supabase.functions.invoke("jan", { body: { selftest: true } })
-      .then(({ data: d, error: e }) => { const ok = !e && d?.ok; setApi(ok ? { state: "ok", text: "つながっています" } : { state: "ng", text: "つながりません" }); log(ok ? "ok" : "ng", `商品情報API:${ok ? "応答あり" : "応答なし"}`); })
-      .catch(() => { setApi({ state: "ng", text: "つながりません" }); log("ng", "商品情報API:応答なし"); });
+    if (opts?.manual) checkApi(true);
+    else if (Date.now() - apiAt.current >= 30 * 60000) checkApi(false);
     setSite({ state: "wait", text: "" });
     const t0 = performance.now();
     fetch("/sw.js", { cache: "no-store" })
       .then((r) => { const ms = Math.round(performance.now() - t0); setSite(r.ok ? { state: "ok", text: `開けます(${ms}ms)` } : { state: "ng", text: `エラー(${r.status})` }); log(r.ok ? "ok" : "ng", `アプリの画面:${r.ok ? `${ms}ms` : r.status}`); })
       .catch(() => { setSite({ state: "ng", text: "開けません" }); log("ng", "アプリの画面:開けません"); });
-  }, [log]);
+  }, [log, checkApi]);
 
   useEffect(() => { if (session) load(); }, [session, load]);
   // 60秒ごとに自動で更新(画面を見ている間だけ)
@@ -210,7 +224,7 @@ export default function AdminApp() {
           <div className="adm-logo">か</div>
           <div className="adm-title"><b>かいおき 管理</b><small className="adm-mono">CONTROL ROOM</small></div>
           <span className="adm-live adm-mono"><i />LIVE</span>
-          <button className="adm-reload adm-mono" onClick={load} disabled={busy}>{busy ? "SYNC…" : "↻ 更新"}</button>
+          <button className="adm-reload adm-mono" onClick={() => load({ manual: true })} disabled={busy}>{busy ? "SYNC…" : "↻ 更新"}</button>
         </header>
 
         <section className={`adm-hero ${ng ? "ng" : "ok"}`}>
@@ -226,7 +240,7 @@ export default function AdminApp() {
         <h2 className="adm-h adm-mono">SYSTEM STATUS</h2>
         <div className="adm-sys">
           <Status title="アプリの画面" c={site} />
-          <Status title="商品情報API" c={api} />
+          <Status title="商品情報API" c={api} extra={apiChecked ? `${ago(apiChecked)}に確認・30分ごと` : undefined} />
           <Status title="毎時のお知らせ" c={cron} extra={`${fmt(s.push_subs)}台に登録・今日 ${fmt(s.push_sent_today)}件 送信`} />
         </div>
 
