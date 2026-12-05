@@ -26,10 +26,10 @@ export default function FreezeDate({ at, days, onAt, onDays }: {
       <div className="fz-days">
         <span>冷凍の目安</span>
         <div className="stepper">
-          <button type="button" onClick={() => onDays(Math.max(1, d - 7))}>−</button>
+          <button type="button" onClick={() => onDays(Math.max(1, d - 1))}>−</button>
           <input type="number" min={1} value={d} onChange={(e) => onDays(Number(e.target.value))} />
           <span className="unit">日</span>
-          <button type="button" onClick={() => onDays(d + 7)}>＋</button>
+          <button type="button" onClick={() => onDays(d + 1)}>＋</button>
         </div>
       </div>
       <div className="fz-until">→ <b>{md(addDays(d, at || addDays(0)))}</b>ごろまでに食べる目安</div>
