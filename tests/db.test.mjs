@@ -57,6 +57,7 @@ ok("最初の家庭の作成者が管理者", sa.role==="admin", sa.role);
 // --- 管理者用のまとめ
 const st=(await as(U.A,"select admin_stats() s"))[0].s;
 ok("管理者はまとめを見られる", st && st.households>=1 && typeof st.items_food==="number", JSON.stringify(st).slice(0,120));
+ok("買い物リストを使った家庭が数えられる", (st.features30?.shopping??0)>=1, JSON.stringify(st.features30));
 ok("まとめに家庭の名前・食品名は入らない", !JSON.stringify(st).includes("わが家") && !JSON.stringify(st).includes("醤油"));
 await throws("管理者以外はまとめを見られない", ()=>as(U.X,"select admin_stats()"));
 await db.exec(`insert into app_private.dict_contributors(user_id,is_admin) values ('${U.B}',true) on conflict (user_id) do update set is_admin=true, active=true`);

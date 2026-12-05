@@ -829,6 +829,14 @@ body:has(.adm-root){background:#070b0e}
 .adm-axis span{flex:1;min-width:0;text-align:center;white-space:nowrap;overflow:visible}
 .adm-meter{height:8px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:10px}
 .adm-meter i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#1a7f9c,#2fd08a);box-shadow:0 0 12px rgba(47,208,138,.6);transition:width 1s}
+.adm-extra{color:#6f8b80!important;margin-top:6px!important;padding-top:6px;border-top:1px solid rgba(255,255,255,.06)}
+.adm-feats{display:grid;gap:12px;margin-top:12px}
+.adm-feat{display:grid;grid-template-columns:7.5em 1fr auto;align-items:center;gap:10px}
+.adm-feat span{font-size:12px;color:#d8e6df;white-space:nowrap}
+.adm-feat .adm-meter{margin-top:0}
+.adm-feat .adm-meter i{background:var(--c);box-shadow:0 0 10px color-mix(in srgb,var(--c) 60%,transparent)}
+.adm-feat b{font-size:15px;color:#fff;min-width:6.5em;text-align:right}
+.adm-feat b small{font-size:10px;color:#6f8b80;margin-left:4px}
 .adm-log{border-radius:14px;padding:12px 14px;background:#03080a;border:1px solid rgba(125,240,184,.15);font-size:12px;line-height:1.8;color:#9fd8bd;max-height:200px;overflow:auto}
 .adm-log .t{color:#4d6a5e;margin-right:8px}.adm-log .ok{color:#7df0b8}.adm-log .ng{color:#ff8a8a}.adm-log .wait{color:#ffd36b}
 .adm-log .cur{display:inline-block;width:7px;height:13px;background:#7df0b8;vertical-align:-2px;animation:admBlink 1s steps(1) infinite}

@@ -14,6 +14,7 @@ type Stats = {
   items_food: number; items_daily: number; items_new7: number; items_new14: Day[]; shopping_open: number;
   barcodes: number; dict_codes: number; dict_listed: number; dict_entries: number; contributors: number;
   push_subs: number; push_sent_today: number; jan_found: number; jan_not_found: number; jan_calls24: number;
+  households_using: number; push_households: number; features30: Partial<Record<"shopping" | "cook" | "daily" | "freeze", number>>;
   health: Health; now: string;
 };
 type Check = { state: "ok" | "ng" | "wait"; text: string };
@@ -93,14 +94,26 @@ function Num({ label, value, sub, color }: { label: string; value: number | null
   );
 }
 
+function Feat({ label, n, total, color }: { label: string; n: number; total: number; color: string }) {
+  const pct = total ? Math.round((n / total) * 100) : 0;
+  return (
+    <div className="adm-feat" style={{ ["--c" as string]: color }}>
+      <span>{label}</span>
+      <div className="adm-meter"><i style={{ width: `${pct}%` }} /></div>
+      <b className="adm-mono">{n}<small>家庭・{pct}%</small></b>
+    </div>
+  );
+}
+
 const TAG = { ok: "ONLINE", ng: "ALERT", wait: "CHECKING" } as const;
-function Status({ title, c }: { title: string; c: Check }) {
+function Status({ title, c, extra }: { title: string; c: Check; extra?: string }) {
   return (
     <div className={`adm-status ${c.state}`}>
       <span className="adm-dot" />
       <span className="adm-tag adm-mono">{TAG[c.state]}</span>
       <b>{title}</b>
       <small>{c.state === "wait" ? "確認中…" : c.text}</small>
+      {extra && <small className="adm-extra">{extra}</small>}
     </div>
   );
 }
@@ -214,17 +227,15 @@ export default function AdminApp() {
         <div className="adm-sys">
           <Status title="アプリの画面" c={site} />
           <Status title="商品情報API" c={api} />
-          <Status title="毎時のお知らせ" c={cron} />
+          <Status title="毎時のお知らせ" c={cron} extra={`${fmt(s.push_subs)}台に登録・今日 ${fmt(s.push_sent_today)}件 送信`} />
         </div>
 
         <h2 className="adm-h adm-mono">USAGE</h2>
-        <div className="adm-grid six">
+        <div className="adm-grid">
           <Num label="家庭" value={s.households} sub={`7日以内に動きあり ${fmt(s.households_active7)}`} color="#2fd08a" />
           <Num label="利用者" value={s.users ?? s.members} sub={`家庭メンバー ${fmt(s.members)}`} color="#3fc6ff" />
           <Num label="食品" value={s.items_food} sub={`7日で＋${fmt(s.items_new7)}`} color="#ffb547" />
           <Num label="日用品" value={s.items_daily} color="#c58bff" />
-          <Num label="お知らせ登録" value={s.push_subs} sub={`今日送った ${fmt(s.push_sent_today)}`} color="#ff7aa8" />
-          <Num label="買い物リスト(未購入)" value={s.shopping_open} color="#7df0b8" />
         </div>
         <div className="adm-charts">
           <div className="adm-card">
@@ -234,6 +245,22 @@ export default function AdminApp() {
           <div className="adm-card">
             <div className="adm-card-h"><b>新しい利用者</b><small className="adm-mono">14 DAYS</small></div>
             <Bars data={s.users_new14} color="#3fc6ff" />
+          </div>
+        </div>
+
+        <h2 className="adm-h adm-mono">FEATURES</h2>
+        <div className="adm-card">
+          <div className="adm-card-h"><b>機能ごとの利用家庭</b><small className="adm-mono">30 DAYS / {fmt(s.households_using)}家庭中</small></div>
+          <div className="adm-feats">
+            {([
+              ["買い物リスト", s.features30.shopping, "#7df0b8"],
+              ["日用品の登録", s.features30.daily, "#c58bff"],
+              ["冷凍", s.features30.freeze, "#3fc6ff"],
+              ["「作った!」", s.features30.cook, "#ffb547"],
+              ["お知らせ(今オン)", s.push_households, "#ff7aa8"],
+            ] as [string, number | undefined, string][]).map(([label, n, c]) => (
+              <Feat key={label} label={label} n={n ?? 0} total={s.households_using} color={c} />
+            ))}
           </div>
         </div>
 
