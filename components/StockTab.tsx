@@ -71,7 +71,7 @@ export default function StockTab({ cats, items, place, setPlace, onDetail, onEdi
       )}
 
       {!list.length ? (
-        <div className="empty"><span className="e">🧺</span>{items.length ? "該当する食品はありません" : "まだ何もありません。登録タブから追加しましょう"}</div>
+        <div className="empty"><span className="e">🧺</span>{items.length ? "該当する食品はありません" : "まだ何もありません。ホームのバーコードか食品名から登録しましょう"}</div>
       ) : GROUPS.map(([k, label, color]) => {
         const g = list.filter((i) => status(i) === k);
         if (!g.length) return null;

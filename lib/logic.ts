@@ -182,20 +182,25 @@ export function status(i: Item): Status {
 }
 export const isUrgent = (i: Item) => ["expired", "soon"].includes(status(i));
 export const isHot = (i: Item) => ["expired", "soon", "week"].includes(status(i));
+/** 一覧の右の表示:[大きい文字(そのまま読める言葉), 小さい文字(何の期限か)] */
 export function badge(i: Item): [string, string] {
-  if (deadline(i) === NO_DEADLINE) return ["なし", "期限"];
+  if (deadline(i) === NO_DEADLINE) return ["期限なし", ""];
   const d = diffDays(deadline(i));
-  if (isFrozen(i)) {
-    if (d < 0) return [`${-d}日`, "すぎ"];
-    if (d > 90) return [`${Math.round(d / 30)}ヶ月`, "冷凍"];
-    return [`${d}日`, "冷凍"];
+  const span = (n: number) => (n > 90 ? `${Math.round(n / 30)}ヶ月` : `${n}日`);
+  if (i.thawed_at) return d < 0 ? [`${span(-d)}すぎ`, "解凍済み"] : d === 0 ? ["今日中", "解凍済み"] : ["明日まで", "解凍済み"];
+  if (isFrozen(i)) return d < 0 ? [`${span(-d)}すぎ`, "冷凍の目安"] : [`あと${span(d)}`, "冷凍"];
+  if (i.type === "bought") {
+    // 購入日からの目安
+    if (d < 0) return [`${span(-d)}すぎ`, "目安"];
+    if (d === 0) return ["今日ごろ", "使い切り目安"];
+    if (d === 1) return ["明日ごろ", "使い切り目安"];
+    return [`あと${span(d)}`, "目安"];
   }
-  const b = i.type === "bought" || Boolean(i.thawed_at);
-  if (d < 0) return [`${-d}日`, "すぎ"];
-  if (d === 0) return ["今日", b ? "目安" : "まで"];
-  if (d === 1) return ["明日", b ? "目安" : "まで"];
-  if (d > 90) return [`${Math.round(d / 30)}ヶ月`, ""];
-  return [`${d}日`, b ? "目安" : "あと"];
+  const kind = i.type === "shohi" ? "消費期限" : "賞味期限";
+  if (d < 0) return [`${span(-d)}すぎ`, kind];
+  if (d === 0) return ["今日まで", kind];
+  if (d === 1) return ["明日まで", kind];
+  return [`あと${span(d)}`, kind];
 }
 export function longLabel(i: Item): string {
   if (deadline(i) === NO_DEADLINE) return "期限なし";

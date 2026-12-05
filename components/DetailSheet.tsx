@@ -53,7 +53,7 @@ export default function DetailSheet({ item, cats, onClose, onQty, onLowQty, onOp
       <>
           {freezable && !freezing && (
             <button className="act freeze full" onClick={() => { setFzAt(addDays(0)); setFzD(fzDays || 30); setFreezing(true); }}>
-              <Ico h={withIcons("🧊", 18)} /> 冷凍した<small>(目安{fzDays}日 → {md(addDays(fzDays))}ごろまで)</small>
+              <Ico h={withIcons("🧊", 18)} /> 冷凍した<small>目安{fzDays}日</small>
             </button>
           )}
           {freezable && freezing && (
@@ -113,17 +113,22 @@ export default function DetailSheet({ item, cats, onClose, onQty, onLowQty, onOp
             <button onClick={() => onQty(i, Math.round((i.qty + 1) * 100) / 100)}>＋</button>
           </div>
         </div>
-        <PackControls i={i} onQty={onQty} onLowQty={onLowQty} />
+        <PackControls i={i} onQty={onQty} onLowQty={onLowQty} part="pack" />
+        {/* 買い物リスト関係は1か所に */}
+        <div className="block shop-group">
+          <b className="sg-h"><Ico h={withIcons("🛒", 16)} /> 買い物リスト</b>
+          <button className={"act low full" + (i.low_at ? " on" : "")} onClick={() => onLow(i)}>
+            <Tx s={i.low_at ? "残りわずか(タップで解除)" : "そろそろなくなる → リストに入れる"} />
+            {!i.low_at && spareCount(i) > 0 && <small>予備{spareCount(i)}{i.unit}あり</small>}
+          </button>
+          <PackControls i={i} onQty={onQty} onLowQty={onLowQty} part="low" />
+        </div>
         <div className="actions">
           {canOpen && <button className="act warn full" onClick={() => onOpen(i)}><Ico h={withIcons("📭", 18)} /> 開封した{moveTo ? `(${S[moveTo]}へ移す)` : ""}</button>}
 
           {!freezeFirst && freezeUi}
           {frozen && <button className="act thaw full" onClick={() => onThaw(i)}><Ico h={withIcons("💧", 18)} /> 解凍した(冷蔵へ・明日までに使う)</button>}
 
-          <button className={"act low full" + (i.low_at ? " on" : "")} onClick={() => onLow(i)}>
-            <Tx s={i.low_at ? "🛒 残りわずか(タップで解除)" : "🛒 そろそろなくなる"} />
-            {!i.low_at && spareCount(i) > 0 && <small>予備{spareCount(i)}{i.unit}あり</small>}
-          </button>
           <button className="act primary" onClick={() => onDone(i)}>✓ 使い切った</button>
           <button className="act" onClick={() => onEdit(i)}><Ico h={withIcons("✏️", 18)} /> 編集</button>
         </div>

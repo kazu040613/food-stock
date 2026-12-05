@@ -152,9 +152,9 @@
   .item .meta{font-size:12px;color:var(--sub);margin-top:2px}
   .tag{font-size:10px;padding:2px 6px;border-radius:6px;font-weight:700;flex:none}
   .tag.opened{background:var(--warn-soft);color:var(--warn)}
-  .badge{flex:none;text-align:center;min-width:56px;border-radius:12px;padding:6px 8px;background:var(--soft)}
-  .badge b{display:block;font-size:16px;font-weight:900;line-height:1.1}
-  .badge small{font-size:10px;color:var(--sub)}
+  .badge{flex:none;text-align:center;min-width:72px;border-radius:12px;padding:6px 8px;background:var(--soft)}
+  .badge b{display:block;font-size:15px;font-weight:900;line-height:1.2;white-space:nowrap}
+  .badge small{display:block;font-size:10px;color:var(--sub);white-space:nowrap;margin-top:1px}
   .badge.expired{background:var(--red-soft);color:var(--red)}
   .badge.soon{background:var(--orange-soft);color:var(--orange)}
   .badge.week{background:var(--yellow-soft);color:var(--yellow)}
@@ -277,7 +277,7 @@
   .tag.thawed{background:var(--orange-soft);color:var(--orange)}
   .freeze-panel{grid-column:1/-1;background:#e8f1fb;border-radius:14px;padding:12px}
   .dl.frozen{background:#e8f1fb;color:var(--blue)}
-  .act.freeze{background:#e8f1fb;color:var(--blue);flex-direction:column;gap:2px}
+  .act.freeze{background:#e8f1fb;color:var(--blue);flex-direction:row;gap:6px;padding-top:10px;padding-bottom:10px}
   .act.freeze small{font-weight:500;font-size:11px;opacity:.8}
   .act.freeze-go{background:var(--blue);color:#fff}
   .act.thaw{background:var(--orange-soft);color:var(--orange)}
@@ -757,3 +757,9 @@ html,body{overflow-x:hidden;max-width:100%}
 .fz-until{font-size:13px;color:var(--sub)}
 .fz-until b{color:var(--ink);font-size:15px}
 .actions.freeze-top{margin:0 0 8px}
+
+/* 商品の画面:買い物リストのまとまり */
+.shop-group{display:flex;flex-direction:column;gap:8px}
+.shop-group .sg-h{font-size:13px;color:var(--sub);display:flex;align-items:center;gap:4px}
+.shop-group .act{margin:0}
+.pack-ctl.low-only{padding:0;background:none}

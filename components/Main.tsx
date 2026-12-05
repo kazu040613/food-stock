@@ -700,7 +700,7 @@ export default function Main({ session, householdId, onLeft }: {
       </div>
 
       <nav className="tabbar">
-        <button className={tab === "add" ? "on" : ""} onClick={() => goTab("add")}><span className="i"><Ico h={iconSvg("tab_add", 26, "#f5f1ea")} /></span>登録</button>
+        <button className={tab === "add" ? "on" : ""} onClick={() => goTab("add")}><span className="i"><Ico h={iconSvg("home", 26, "#f5f1ea")} /></span>ホーム</button>
         <button className={tab === "stock" ? "on" : ""} onClick={() => goTab("stock")}>
           <span className="i"><Ico h={iconSvg("tab_stock", 26, "#f5f1ea")} /></span>ストック{urgent.length > 0 && <span className="b">{urgent.length}</span>}
         </button>
