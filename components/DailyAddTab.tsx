@@ -20,7 +20,7 @@ type Props = {
   items: Item[]; barcodes: Barcode[]; places: string[]; defaultPlace?: string; onSaved?: () => void;
   editing: Item | null; setEditing: (i: Item | null) => void; scan: ScanResult | null;
   onScan: () => void; onCode: (code: string) => void; onSave: (d: ItemDraft[], editingId?: string) => void; onDelete: (i: Item) => void;
-  onDetail: (i: Item) => void; onAddTo: (it: Item, n: number) => void; onAddPlace: (name: string) => void;
+  onDetail: (i: Item) => void; onAddTo: (it: Item, n: number, code?: string | null) => void; onAddPlace: (name: string) => void;
   toast: (html: string) => void;
 };
 
@@ -204,7 +204,7 @@ export default function DailyAddTab(p: Props) {
               {dups.map((d) => (
                 <div key={d.id} className="dup-row">
                   <span><Ico h={emojiOf(d, [], 18)} /> {d.name}<small><Tx s={d.place ? `📍${d.place}・` : ""} size={14} />{qtyText(d)}<Tx s={d.low_at ? "・🛒残りわずか" : ""} /></small></span>
-                  <button onClick={() => { p.onAddTo(d, packFields(pack, qtyOf(f.qty)).qty); reset(); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
+                  <button onClick={() => { p.onAddTo(d, packFields(pack, qtyOf(f.qty)).qty, f.code.trim() || null); reset(); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
                     これに＋{packFields(pack, qtyOf(f.qty)).qty}
                   </button>
                 </div>

@@ -27,7 +27,7 @@ type Props = {
   editing: Item | null; setEditing: (i: Item | null) => void; scan: ScanResult | null;
   onScan: () => void; onCode: (code: string) => void; onSave: (d: ItemDraft[], editingId?: string) => void; onDelete: (i: Item) => void;
   onDetail: (i: Item) => void; onGo: (t: "stock" | "recipe", place?: string) => void; toast: (html: string) => void;
-  due: Store[]; onCheck: (place: Store) => void; onAddTo: (it: Item, n: number) => void;
+  due: Store[]; onCheck: (place: Store) => void; onAddTo: (it: Item, n: number, code?: string | null) => void;
 };
 
 const TYPE_HINT: Record<ItemType, string> = {
@@ -329,7 +329,7 @@ export default function AddTab(p: Props) {
               {dups.map((d) => (
                 <div key={d.id} className="dup-row">
                   <span><Ico h={emojiOf(d, cats, 18)} /> {d.name}<small>{S[d.store]}・{qtyText(d)}<Tx s={d.low_at ? "・🛒残りわずか" : ""} /></small></span>
-                  <button onClick={() => { p.onAddTo(d, packFields(pack, qtyOf(f.qty)).qty); reset(); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
+                  <button onClick={() => { p.onAddTo(d, packFields(pack, qtyOf(f.qty)).qty, f.code.trim() || null); reset(); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
                     これに＋{packFields(pack, qtyOf(f.qty)).qty}
                   </button>
                 </div>

@@ -307,9 +307,15 @@ export default function Main({ session, householdId, onLeft }: {
       const bc: Barcode = { household_id: householdId, code: draft.code, name: draft.name, cat: draft.cat,
         store: base.store, type: draft.type, unit: draft.unit, est: draft.est, kind: draft.kind ?? "food", place: draft.place ?? null,
         pack_size: draft.pack_size ?? null, pack_unit: draft.pack_unit ?? null, low_qty: draft.low_qty ?? null };
-      setBarcodes((xs) => [...xs.filter((x) => x.code !== bc.code), bc]);
-      await supabase.from("barcodes").upsert(bc);
+      await rememberBarcode(bc);
     }
+  };
+
+  /** バーコードと商品を覚える(次に読み取ったとき自動で出す)。失敗したら知らせる */
+  const rememberBarcode = async (bc: Barcode) => {
+    setBarcodes((xs) => [...xs.filter((x) => x.code !== bc.code), bc]);
+    const { error } = await supabase.from("barcodes").upsert(bc);
+    if (error) showToast("⚠️ バーコードを覚えられませんでした。もう一度読み取って登録してください");
   };
 
   const removeItem = async (it: Item, msg: string) => {
@@ -431,7 +437,13 @@ export default function Main({ session, householdId, onLeft }: {
     if (now) addShopping(it.name, { source: "low", item_id: it.id, cat: it.cat, silent: true });
   };
   /** 登録の代わりに、今あるものに足す */
-  const addToExisting = (it: Item, n: number) => {
+  const addToExisting = (it: Item, n: number, code?: string | null) => {
+    // バーコードを読み取ってから「これに＋」したときも、そのバーコードを覚える
+    if (code && householdId) {
+      void rememberBarcode({ household_id: householdId, code, name: it.name, cat: it.cat, store: it.store, type: it.type, unit: it.unit,
+        est: it.est, kind: isDaily(it) ? "daily" : "food", place: it.place ?? null,
+        pack_size: it.pack_size ?? null, pack_unit: it.pack_unit ?? null, low_qty: it.low_qty ?? null });
+    }
     const next = { ...it, qty: Math.round((it.qty + n) * 100) / 100, low_at: null };
     if (it.low_at) removeLowRows([it.id]);
     patchItem(it, { qty: next.qty, low_at: null },
