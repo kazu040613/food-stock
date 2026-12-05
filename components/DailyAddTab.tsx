@@ -31,7 +31,7 @@ const empty = (place = "") => ({
   hasExp: false, date: addDays(365),
 });
 
-const catIconId = (id: string) => ({ d_clean: "spray", d_paper: "toiletpaper", d_bath: "shampoo", d_med: "medicine", d_supply: "battery" } as Record<string, string>)[id] ?? "box";
+const catIconId = (id: string) => ({ d_clean: "spray", d_paper: "toiletpaper", d_bath: "shampoo", d_med: "medicine", d_kitchen: "wrap", d_supply: "battery" } as Record<string, string>)[id] ?? "box";
 
 export default function DailyAddTab(p: Props) {
   const { items, barcodes } = p;

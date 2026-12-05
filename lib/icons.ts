@@ -241,7 +241,7 @@ export const DAILY_ICON_WORDS: [string, string[]][] = [
 /** 分類 → アイコン */
 export const CAT_ICON: Record<string, string> = {
   veg: "carrot", meat: "beef", dairy: "milk", season: "soysauce", staple: "rice", frozen: "snow", processed: "tomatocan", snack: "cookie", drink: "juice", other: "box",
-  d_clean: "spray", d_paper: "toiletpaper", d_bath: "shampoo", d_med: "medicine", d_supply: "battery", d_other: "box",
+  d_clean: "spray", d_paper: "toiletpaper", d_bath: "shampoo", d_med: "medicine", d_kitchen: "wrap", d_supply: "battery", d_other: "box",
 };
 /** 保存場所 → アイコン */
 export const STORE_ICON: Record<string, string> = { fridge: "fridge", vege: "vegdrawer", freezer: "freezer", room: "roomshelf" };

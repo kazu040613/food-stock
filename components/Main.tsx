@@ -184,7 +184,7 @@ export default function Main({ session, householdId, onLeft }: {
   useEffect(() => {
     if (loading || recatDone.current || !household) return;
     recatDone.current = true;
-    const key = "food-stock-recat-v4-" + householdId; // v4(ブランド名追加)・v3:お菓子の「チーズ」「塩味」などを素材と取り違えていたものを直す
+    const key = "food-stock-recat-v5-" + householdId; // v5:キッチン用品を分ける // v4(ブランド名追加)・v3:お菓子の「チーズ」「塩味」などを素材と取り違えていたものを直す
     try { if (localStorage.getItem(key)) return; } catch { return; }
     const has = (id: string) => household.categories.some((c) => c.id === id);
     const next = (name: string, unit: string, cat: string) => {
@@ -200,8 +200,9 @@ export default function Main({ session, householdId, onLeft }: {
     };
     const its = [
       ...items.filter((i) => !isDaily(i)).map((i) => ({ i, g: next(i.name, i.unit, i.cat) })),
-      // 日用品:「その他」に入っているものを名前から分け直す
+      // 日用品:「その他」に入っているもの・「電池・消耗品」に入っていた台所用品を名前から分け直す
       ...items.filter((i) => isDaily(i) && i.cat === "d_other").map((i) => ({ i, g: guessDailyCat(i.name) })),
+      ...items.filter((i) => isDaily(i) && i.cat === "d_supply" && guessDailyCat(i.name) === "d_kitchen").map((i) => ({ i, g: "d_kitchen" })),
     ].filter((x) => x.g);
     const bcs = barcodes.filter((b) => (b.kind ?? "food") === "food").map((b) => ({ b, g: next(b.name, b.unit, b.cat) })).filter((x) => x.g);
     (async () => {

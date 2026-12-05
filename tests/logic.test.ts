@@ -119,3 +119,13 @@ test("一覧の期限の表示は、そのまま読める言葉", () => {
   assert.deepEqual(badge({ ...base, type: "shomi", date: day(9) } as never), ["あと9日", "賞味期限"]);
   assert.deepEqual(badge({ ...base, type: "shomi", date: day(-3) } as never), ["3日すぎ", "賞味期限"]);
 });
+
+import { DAILY_CATS } from "../lib/daily";
+test("日用品:キッチン用品と電池・日用雑貨を分ける", () => {
+  for (const n of ["サランラップ", "アルミホイル", "ゴミ袋 45L", "ジップロック", "割り箸", "紙コップ", "クッキングシート", "コーヒーフィルター"]) assert.equal(guessDailyCat(n), "d_kitchen", n);
+  for (const n of ["乾電池 単3", "LED電球", "カイロ", "保冷剤", "ムシューダ"]) assert.equal(guessDailyCat(n), "d_supply", n);
+  assert.equal(guessDailyCat("キッチンペーパー"), "d_paper");
+  assert.equal(guessDailyCat("リップクリーム"), "d_bath");
+  assert.equal(guessDailyCat("袋止めクリップ"), null); // 「リップ」で洗面にしない
+  assert.ok(DAILY_CATS.some((c) => c.id === "d_kitchen"));
+});

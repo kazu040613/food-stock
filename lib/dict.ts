@@ -17,10 +17,11 @@ export async function lookupShared(code: string): Promise<SharedHit | null> {
 /* ---------- 商品データベース(TanaHaru Networks の商品情報API。サーバー経由) ---------- */
 const DAILY_GENRE = /日用品|洗剤|掃除|衛生|化粧|コスメ|ヘルスケア|医薬|薬|ペット|文具|雑貨|紙|ティッシュ|家庭用品|台所用品|洗濯|オーラル|ヘアケア|ボディケア|ベビー用品|電池/;
 const DAILY_GENRE_CAT: [RegExp, string][] = [
-  [/洗剤|掃除|洗濯|台所/, "d_clean"],
+  [/洗剤|掃除|洗濯|台所用洗剤/, "d_clean"],
   [/紙|ティッシュ/, "d_paper"],
   [/化粧|コスメ|ヘアケア|ボディケア|オーラル|衛生|ベビー/, "d_bath"],
   [/医薬|薬|ヘルスケア/, "d_med"],
+  [/ラップ|ホイル|保存袋|ポリ袋|ゴミ袋|ごみ袋|キッチン用品|台所用品|割り箸|紙コップ|紙皿/, "d_kitchen"],
   [/電池|文具|雑貨|家庭用品|ペット/, "d_supply"],
 ];
 const FOOD_GENRE: [RegExp, string][] = [
