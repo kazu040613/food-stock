@@ -8,7 +8,7 @@ import { addDays, dueOf, dueStores, emojiOf, guessFoodCat, isDaily, MADE_NAME_RE
 import { guessDailyCat } from "@/lib/daily";
 import type { Barcode, Household, HouseRecipe, Item, ItemDraft, Member, ShoppingItem, Store } from "@/lib/types";
 import AddTab, { type ScanResult } from "./AddTab";
-import { lookupCode, normCode } from "@/lib/dict";
+import { cacheDrop, lookupCode, lookupRetry, normCode } from "@/lib/dict";
 import { fmtAt, isNetErr, isOnline, loadPending, loadSnap, saveSnap, setPending } from "@/lib/offline";
 import StockTab from "./StockTab";
 import RecipeTab from "./RecipeTab";
@@ -314,6 +314,7 @@ export default function Main({ session, householdId, onLeft }: {
   /** バーコードと商品を覚える(次に読み取ったとき自動で出す)。失敗したら知らせる */
   const rememberBarcode = async (bc: Barcode) => {
     setBarcodes((xs) => [...xs.filter((x) => x.code !== bc.code), bc]);
+    cacheDrop(bc.code); // わが家で登録した名前を優先する
     const { error } = await supabase.from("barcodes").upsert(bc);
     if (error) showToast("⚠️ バーコードを覚えられませんでした。もう一度読み取って登録してください");
   };
@@ -650,10 +651,16 @@ export default function Main({ session, householdId, onLeft }: {
     if (bc) { setMode(bc.kind === "daily" ? "daily" : "food"); setScan({ code, nonce }); return; }
     // 先にカードを開いて、探した結果はあとから入れる
     setScan({ code, nonce, pending: true });
-    const { hit, offline } = await lookupCode(code);
+    const { hit, offline, slow } = await lookupCode(code);
     if (lastScan.current !== code) return; // その間に別の番号を読み取った
     if (hit?.kind) setMode(hit.kind === "daily" ? "daily" : "food");
-    setScan({ code, nonce: nonce + 1, hit, offline, update: true });
+    setScan({ code, nonce: nonce + 1, hit, offline, slow, update: true });
+    if (!slow) return;
+    // 時間がかかって答えが来なかった:少し待って自動で調べ直す(見つかったら名前を入れる)
+    const late = await lookupRetry(code);
+    if (!late || lastScan.current !== code) return;
+    if (late.kind) setMode(late.kind === "daily" ? "daily" : "food");
+    setScan({ code, nonce: nonce + 2, hit: late, update: true, late: true });
   };
 
   return (

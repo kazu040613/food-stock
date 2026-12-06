@@ -7,7 +7,7 @@ const NUM = "(約)?[\\d０-９.．]+";
 const SIZE_RE = new RegExp(`^${NUM}\\s*(${UNIT})([×xX*][\\d０-９.．]+\\s*(${UNIT})?)*$`);
 
 /** よく見るメーカー・ブランド名(先頭にあればメーカーとして扱う) */
-const MAKERS = new Set([
+export const MAKERS = new Set([
   "明治", "森永", "雪印", "メグミルク", "雪印メグミルク", "よつ葉", "タカナシ", "グリコ", "江崎グリコ", "ロッテ", "カルビー", "湖池屋", "亀田", "亀田製菓", "ブルボン",
   "不二家", "東ハト", "ヤマザキ", "山崎", "山崎製パン", "敷島", "Pasco", "パスコ", "フジパン", "日清", "日清食品", "日清製粉", "日清オイリオ", "マルちゃん", "東洋水産",
   "サンヨー食品", "明星", "エースコック", "ハウス", "ハウス食品", "エスビー", "S&B", "ヱスビー", "味の素", "キッコーマン", "ヤマサ", "ミツカン", "キユーピー", "キューピー",
@@ -25,6 +25,12 @@ export const joinName = (p: Parts) =>
   [p.maker, p.product, p.size].map((s) => s.trim().replace(/\s+/g, " ")).filter(Boolean).join(" ");
 
 /** 「明治 おいしい牛乳 1000ml」→ メーカー・商品名・容量 に分ける(だいたいで十分。分け方がずれても、つなげた名前は同じ) */
+/** 商品データベースが教えてくれたメーカー名を覚える(名前を分けるときに使う) */
+export function learnMaker(maker?: string | null) {
+  const m = (maker ?? "").trim().normalize("NFKC");
+  if (m && m.length <= 20 && !/\s/.test(m)) MAKERS.add(m);
+}
+
 export function splitName(name: string): Parts {
   const t = name.trim().split(/\s+/).filter(Boolean);
   if (!t.length) return { maker: "", product: "", size: "" };

@@ -70,7 +70,7 @@ const sb=(await as(U.B,"select dict_status() s"))[0].s; ok("招待で協力者�
 await as(U.C,"select dict_join($1)",[sb.code]); ok("協力者の招待で参加", (await as(U.C,"select dict_status() s"))[0].s.role==="contributor");
 await throws("間違った招待コード", ()=>as(U.X,"select dict_join('AAAAAAAAAA')"));
 const look=(u,c)=>as(u,"select name from barcode_lookup($1)",[c]).then(r=>r[0]?.name??null);
-ok("1家庭だけなら辞書に出ない", await look(U.X,'4901234567894')===null);
+ok("家庭のアプリの登録は1家庭だけなら辞書に出ない", await look(U.X,'4901234567894')===null);
 await as(U.X,"insert into barcodes(household_id,code,name,cat) values ($1,'4901234567894','森永 焼プリン','snack')",[hx]);
 ok("招待されていない家庭の票は数えない", await look(U.C,'4901234567894')===null);
 await as(U.B,"insert into dict_entries(household_id,code,name,cat) values ($1,'4901234567894','森永　焼ﾌﾟﾘﾝ','snack')",[hb]);
@@ -78,7 +78,7 @@ ok("管理者の家庭+協力者の辞書づくり(表記ゆれ)で出る", awai
 ok("辞書づくりの登録は家庭のbarcodesに入らない", (await as(U.B,"select count(*)::int n from barcodes"))[0].n===0);
 await as(U.A2,"insert into dict_entries(household_id,code,name,cat) values ($1,'4900000000002','カルビー ポテトチップス','snack')",[ha]);
 await as(U.A,"insert into barcodes(household_id,code,name,cat) values ($1,'4900000000002','カルビー ポテトチップス','snack')",[ha]);
-ok("同じ家庭の本体+辞書づくりは1票", await look(U.C,'4900000000002')===null);
+ok("協力者が辞書づくりで登録した物は1人でもすぐ出る", await look(U.C,'4900000000002')==="カルビー ポテトチップス");
 await as(U.A2,"delete from dict_entries where household_id=$1",[ha]);
 ok("辞書づくりで消しても本体の記憶は残る", (await as(U.A,"select count(*)::int n from barcodes where code='4900000000002'"))[0].n===1);
 ok("本体の置き場所はそのまま", (await as(U.A,"select place from barcodes where code='4901234567894'"))[0].place==="冷蔵庫");
@@ -92,7 +92,10 @@ ok("管理者は一覧を見られる", (await as(U.A,"select * from dict_contri
 const listed=(await as(U.A,"select dict_status() s"))[0].s.listed; ok("載った件数", listed===1, listed);
 await as(U.A,"select dict_set_active($1,false,true)",[U.B]);
 ok("止めると招待した人も止まる", (await as(U.C,"select dict_status() s"))[0].s.role==="stopped");
-ok("止めた人の票は消える", await look(U.X,'4901234567894')===null);
+ok("止めた人の票は消える", await look(U.C,'4901234567894')===null);
+ok("自分の家庭の登録は自分にはすぐ出る(協力者でなくても)", await look(U.X,'4901234567894')==="森永 焼プリン");
+await as(U.X,"insert into barcodes(household_id,code,name,cat) values ($1,'4909999999997','X家の手作りジャム','season')",[hx]);
+ok("自分の家庭だけの登録は、ほかの人には出ない", await look(U.A,'4909999999997')===null && await look(U.X,'4909999999997')==="X家の手作りジャム");
 await as(U.A,"select dict_set_active($1,true)",[U.B]);
 ok("戻せる", await look(U.X,'4901234567894')==="森永 焼プリン");
 // --- カテゴリ

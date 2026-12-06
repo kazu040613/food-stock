@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { isConfigured, supabase } from "@/lib/supabase";
 import { iconSvg } from "@/lib/icons";
-import { hitLabel, lookupAny } from "@/lib/dict";
+import { cacheDrop, hitLabel, lookupCode, lookupRetry } from "@/lib/dict";
 import { CAT_STORE, FOOD_UNITS, S, guessFoodCat, lookupFood, pickCat } from "@/lib/logic";
 import { DAILY_CATS, DAILY_UNITS, dailyUnitOf, guessDailyCat } from "@/lib/daily";
 import type { Barcode, Category, Kind, Store } from "@/lib/types";
@@ -81,6 +81,8 @@ export default function DictApp() {
   const [cats, setCats] = useState<Category[]>([]);
   const [mine, setMine] = useState<DictEntry[]>([]);
   const [f, setF] = useState<Form>(empty());
+  const fRef = useRef(f); fRef.current = f;
+  const loadingCode = useRef("");
   const [catTouched, setCatTouched] = useState(false);
   const [note, setNote] = useState("");
   const [msg, setMsg] = useState("");
@@ -202,15 +204,24 @@ export default function DictApp() {
       setNote("登録済みの商品です。直して保存できます");
       return;
     }
-    const hit = await lookupAny(code);
+    loadingCode.current = code;
+    let { hit, slow } = await lookupCode(code);
+    if (!hit && slow) {
+      setF((o) => ({ ...empty(o.kind), code }));
+      setNote("⏳ 商品データベースの返事が遅れています。自動で調べ直しています…(先に名前を入れてもOK)");
+      hit = await lookupRetry(code);
+      if (loadingCode.current !== code) return;
+      if (hit && fRef.current.name.trim()) { setNote(`${hitLabel(hit)}では「${hit.name}」でした。入れた名前のままでも大丈夫です`); return; }
+      slow = !hit;
+    }
     if (hit) {
       setF({ code, name: hit.name, kind: (hit.kind as Kind) ?? "food", cat: hit.cat ?? "other", unit: hit.unit ?? "個", store: (hit.store as Store) ?? "room",
         pack: hit.pack_size ? String(hit.pack_size) : "", packUnit: hit.pack_unit ?? "箱" });
       setCatTouched(true);
       setNote(`${hitLabel(hit)}の名前です。合っていればそのまま保存してください`);
     } else {
-      setF((o) => ({ ...empty(o.kind), code }));
-      setNote("初めての商品です。名前を入れてください");
+      setF((o) => (slow && o.code === code ? o : { ...empty(o.kind), code }));
+      setNote(slow ? "商品データベースから返事がありませんでした。名前を入れてください" : "初めての商品です。名前を入れてください");
       setTimeout(() => nameRef.current?.focus(), 100);
     }
   };
@@ -224,6 +235,7 @@ export default function DictApp() {
     const bc = makeEntry(hid, code, name, f.kind, f.cat, f.unit, f.store, packOf(f.pack, f.packUnit));
     const { error } = await supabase.from("dict_entries").upsert(bc);
     setBusy(false);
+    if (!error) cacheDrop(code);
     if (error) { flash("保存できませんでした:" + error.message); return; }
     setMine((xs) => [bc, ...xs.filter((x) => x.code !== code)]);
     flash(`「${name}」を登録しました` + (f.cat === "d_med" ? "(薬はみんなの辞書には載りません)" : ""));
@@ -237,10 +249,19 @@ export default function DictApp() {
     const own = mine.find((b) => b.code === code);
     if (own) return { label: `登録済み:${own.name}`, tone: "known" };
     if (queueRef.current.some((q) => q.code === code)) return { label: "読み取り済み(名前待ち)", tone: "dup" };
-    const hit = await lookupAny(code);
+    const { hit, slow } = await lookupCode(code);
     const item: QItem = { code, photos: photo ? [photo] : [], name: hit?.name ?? "", kind: (hit?.kind as Kind) ?? "food", fromDict: Boolean(hit), at: Date.now(),
       pack_size: hit?.pack_size ?? null, pack_unit: hit?.pack_unit ?? null };
     setQueue([item, ...queueRef.current]);
+    if (!hit && slow) {
+      // 返事が遅かった:裏で調べ直して、見つかったら名前を入れておく
+      lookupRetry(code).then((h) => {
+        if (!h) return;
+        setQueue(queueRef.current.map((q) => (q.code === code && !q.name
+          ? { ...q, name: h.name, kind: (h.kind as Kind) ?? q.kind, fromDict: true, pack_size: h.pack_size ?? null, pack_unit: h.pack_unit ?? null } : q)));
+      });
+      return { label: "名前を調べています(見つかったら自動で入ります)", tone: "new" };
+    }
     return hit ? { label: `${hitLabel(hit)}:${hit.name}`, tone: "dict" } : { label: "新しい商品(名前はあとで)", tone: "new" };
   };
   const onExtraPhoto = (code: string, p: string) =>
@@ -252,6 +273,7 @@ export default function DictApp() {
     const bc = makeEntry(hid, q.code, n, kind, cat, unit, store, packOf(pack, packUnit));
     const { error } = await supabase.from("dict_entries").upsert(bc);
     if (error) { flash("保存できませんでした:" + error.message); return false; }
+    cacheDrop(q.code);
     setMine((xs) => [bc, ...xs.filter((x) => x.code !== q.code)]);
     setQueue(queueRef.current.filter((x) => x.code !== q.code));
     flash(`「${n}」を登録しました`);

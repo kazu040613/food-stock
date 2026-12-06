@@ -98,11 +98,17 @@ export default function DailyAddTab(p: Props) {
     } else {
       setPicked(false);
       const hit = p.scan.hit;
-      if (hit) {
+      if (hit && p.scan.late && f.name.trim()) {
+        // 待っている間に名前を入れていたら、上書きせずに知らせるだけ
+        p.toast(`🔍 ${hitLabel(hit)}では<br><b>${esc(hit.name)}</b> でした(入れた名前のままでも大丈夫)`);
+        return;
+      } else if (hit) {
         pick(hit.name, { ...hit, kind: "daily" });
         p.toast(`🔍 ${hitLabel(hit)}で見つかりました<br><b>${esc(hit.name)}</b>(名前が違ったら直してね)`);
       } else {
-        p.toast(p.scan.offline ? "📴 電波がないため探せませんでした<br>名前を入れてください" : "初めての商品です<br>メーカーから名前を入れてね(次から自動で出ます)");
+        p.toast(p.scan.offline ? "📴 電波がないため探せませんでした<br>名前を入れてください"
+          : p.scan.slow ? "⏳ 商品データベースの返事が遅れています<br>自動で調べ直します(そのまま待つか、名前を入れてね)"
+          : "初めての商品です<br>メーカーから名前を入れてね(次から自動で出ます)");
         if (!p.scan.update) { pick(""); setAutoName(true); }
         setTimeout(() => draftNameRef.current?.focus(), 400);
       }

@@ -148,3 +148,15 @@ test("バーコードの番号の検算(8・12・13桁)", () => {
   assert.ok(!validCode("49012345"));
   assert.ok(!validCode("12345"));
 });
+
+import { learnMaker } from "../components/NameParts";
+import { apiHitFrom } from "../lib/dict";
+test("商品データベースのメーカー名で名前を分ける", () => {
+  assert.equal(splitName("アサヒ飲料 特濃グレープスカッシュ 500ml").maker, "");
+  const h = apiHitFrom("アサヒ飲料 特濃グレープスカッシュ 500ml", "", "アサヒ飲料");
+  assert.equal(h.cat, "drink");
+  assert.equal(h.maker, "アサヒ飲料");
+  assert.deepEqual(splitName("アサヒ飲料 特濃グレープスカッシュ 500ml"), { maker: "アサヒ飲料", product: "特濃グレープスカッシュ", size: "500ml" });
+  learnMaker("A B"); // 空白を含むものは覚えない
+  assert.equal(splitName("A B 商品").maker, "A"); // 3語なので先頭がメーカー(従来どおり)
+});

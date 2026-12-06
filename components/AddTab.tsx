@@ -22,7 +22,8 @@ import type { Barcode, Category, HouseRecipe, Item, ItemDraft, ItemType, Store }
 
 /** hit = みんなの辞書で見つかった商品(自分の家で未登録のとき) */
 /** バーコードを読み取ったときの情報。pending=探している途中(カードだけ先に開く)、update=探した結果、offline=電波なしで見つからなかった */
-export type ScanResult = { code: string; nonce: number; hit?: SharedHit | null; pending?: boolean; update?: boolean; offline?: boolean };
+export type ScanResult = { code: string; nonce: number; hit?: SharedHit | null; pending?: boolean; update?: boolean; offline?: boolean;
+  /** slow=答えが遅くて今は見つからない(自動で調べ直す)、late=調べ直して見つかった */ slow?: boolean; late?: boolean };
 
 type Props = {
   cats: Category[]; items: Item[]; barcodes: Barcode[]; recent: string[]; recipes: HouseRecipe[];
@@ -76,7 +77,8 @@ export default function AddTab(p: Props) {
       : guess ? { cat: guess, store: CAT_STORE[guess] } : {});
     const type = (src.type ?? (isIce(name) ? "none" : "shomi")) as ItemType; // アイスは期限の表示がない
     setF((x) => ({
-      ...x, name, cat: pickCat(src.cat, cats), store: (src.store ?? "fridge") as Store, type,
+      // 覚えている分類が「その他」でも、名前から分かるときはそちらを使う(例:前に「その他」で登録した飲み物)
+      ...x, name, cat: pickCat(src.cat === "other" && guess ? guess : src.cat, cats), store: (src.store ?? "fridge") as Store, type,
       unit: src.unit ?? "個", est: src.est ?? food?.fd ?? 7, date: addDays(type === "bought" ? 0 : 7),
       freeze: false, freezeQty: x.qty, frozenDays: freezeDays(name) || 30, frozenAt: addDays(0),
     }));
@@ -128,11 +130,17 @@ export default function AddTab(p: Props) {
       // 探した結果:探している間に入れた名前は、見つかった名前で上書きする
       if (!p.scan.update) { setF({ ...empty(), name: "" }); setPicked(false); }
       const hit = p.scan.hit;
-      if (hit) {
+      if (hit && p.scan.late && f.name.trim()) {
+        // 待っている間に名前を入れていたら、上書きせずに知らせるだけ
+        p.toast(`🔍 ${hitLabel(hit)}では<br><b>${esc(hit.name)}</b> でした(入れた名前のままでも大丈夫)`);
+        return;
+      } else if (hit) {
         pick(hit.name, hit);
         p.toast(`🔍 ${hitLabel(hit)}で見つかりました<br><b>${esc(hit.name)}</b>(名前が違ったら直してね)`);
       } else {
-        p.toast(p.scan.offline ? "📴 電波がないため探せませんでした<br>名前を入れてください" : "初めての商品です<br>メーカーから名前を入れてね(次から自動で出ます)");
+        p.toast(p.scan.offline ? "📴 電波がないため探せませんでした<br>名前を入れてください"
+          : p.scan.slow ? "⏳ 商品データベースの返事が遅れています<br>自動で調べ直します(そのまま待つか、名前を入れてね)"
+          : "初めての商品です<br>メーカーから名前を入れてね(次から自動で出ます)");
         if (!p.scan.update) { pick(""); setAutoName(true); }
         setTimeout(() => draftNameRef.current?.focus(), 400);
       }

@@ -2,9 +2,10 @@ import { supabase } from "./supabase";
 import type { Barcode, Kind, Store } from "./types";
 import { CAT_STORE, guessFoodCat, lookupFood } from "./logic";
 import { dailyUnitOf, guessDailyCat } from "./daily";
+import { learnMaker } from "@/components/NameParts";
 
 /** バーコードから見つかった商品。source = みんなの辞書 / 商品データベース(外部API) */
-export type SharedHit = Partial<Barcode> & { name: string; source?: "dict" | "api" };
+export type SharedHit = Partial<Barcode> & { name: string; source?: "dict" | "api"; maker?: string };
 
 /** みんなで育てるバーコード辞書をひく。見つからなければ null */
 export async function lookupShared(code: string): Promise<SharedHit | null> {
@@ -37,15 +38,16 @@ const FOOD_GENRE: [RegExp, string][] = [
 ];
 
 /** 商品名とジャンルから、食品/日用品・カテゴリ・単位・保存場所を決める */
-export function apiHitFrom(name: string, genre = ""): SharedHit {
+export function apiHitFrom(name: string, genre = "", maker = ""): SharedHit {
+  learnMaker(maker);
   const daily = DAILY_GENRE.test(genre) || (!genre && guessDailyCat(name) !== null && guessFoodCat(name) === null);
   if (daily) {
-    return { name, kind: "daily", cat: guessDailyCat(name) ?? DAILY_GENRE_CAT.find(([re]) => re.test(genre))?.[1] ?? "d_other", unit: dailyUnitOf(name) ?? "個", store: "room", type: "none", source: "api" };
+    return { name, maker, kind: "daily", cat: guessDailyCat(name) ?? DAILY_GENRE_CAT.find(([re]) => re.test(genre))?.[1] ?? "d_other", unit: dailyUnitOf(name) ?? "個", store: "room", type: "none", source: "api" };
   }
   const cat = FOOD_GENRE.find(([re]) => re.test(genre))?.[1] ?? guessFoodCat(name) ?? "other";
   const food = lookupFood(name);
   return {
-    name, kind: "food" as Kind, cat,
+    name, maker, kind: "food" as Kind, cat,
     unit: food?.unit ?? (cat === "drink" ? "本" : "個"),
     store: (food?.st ?? CAT_STORE[cat] ?? "room") as Store, type: food?.type ?? "shomi", source: "api",
   };
@@ -61,6 +63,10 @@ function readCache(): Record<string, CacheRow> {
 function cacheGet(code: string): SharedHit | null {
   const r = readCache()[code];
   return r && Date.now() - r.at < CACHE_DAYS * 864e5 ? r.hit : null;
+}
+/** 家庭や辞書で名前を登録したら、スマホの記録(商品データベースの結果)は消す(登録した名前を優先) */
+export function cacheDrop(code: string) {
+  try { const c = readCache(); if (c[normCode(code)]) { delete c[normCode(code)]; localStorage.setItem(CACHE_KEY, JSON.stringify(c)); } } catch { /* なにもしない */ }
 }
 function cachePut(code: string, hit: SharedHit) {
   try {
@@ -84,33 +90,50 @@ export function validCode(raw: string): boolean {
   return (10 - (sum % 10)) % 10 === d[d.length - 1];
 }
 
-export type LookupResult = { hit: SharedHit | null; offline?: boolean };
+/** offline=電波がない、slow=時間がかかって答えが来なかった(しばらくして調べ直すと見つかることが多い) */
+export type LookupResult = { hit: SharedHit | null; offline?: boolean; slow?: boolean };
 
 /** みんなの辞書 → 商品データベース を、サーバーへの1回の問い合わせで調べる(スマホの記録があればそれを使う) */
 export async function lookupCode(raw: string): Promise<LookupResult> {
   const code = normCode(raw);
   if (!/^[0-9]{8,14}$/.test(code)) return { hit: null };
+  // 1. スマホの記録(前に商品データベースで見つかった物)があれば、通信せずにすぐ使う
   const cached = cacheGet(code);
-  if (typeof navigator !== "undefined" && !navigator.onLine) return { hit: cached, offline: !cached };
+  if (cached) { learnMaker(cached.maker); return { hit: cached }; }
+  if (typeof navigator !== "undefined" && !navigator.onLine) return { hit: null, offline: true };
+  // 2. サーバーに1回だけ聞く(辞書 → 商品データベース)。初めての商品は時間がかかることがあるので15秒まで待つ
   try {
     const call = supabase.functions.invoke("jan", { body: { code, dict: true } });
-    const timeout = new Promise<null>((r) => setTimeout(() => r(null), 8000));
+    const timeout = new Promise<null>((r) => setTimeout(() => r(null), 15000));
     const res = await Promise.race([call, timeout]);
-    const d = res && !res.error ? (res.data as Record<string, unknown> & { found?: boolean; source?: string; name?: string; genre?: string }) : null;
+    if (!res) return { hit: null, slow: true };
+    const d = !res.error ? (res.data as Record<string, unknown> & { found?: boolean; source?: string; name?: string; genre?: string; maker?: string; reason?: string }) : null;
     if (d?.found && d.name) {
       if (d.source === "dict") {
         const { found: _f, source: _s, ...row } = d;
         return { hit: { ...(row as Partial<Barcode>), name: d.name, est: (row.est as number | null) ?? null, source: "dict" } };
       }
-      const hit = apiHitFrom(d.name, d.genre ?? "");
+      const hit = apiHitFrom(d.name, d.genre ?? "", d.maker ?? "");
       cachePut(code, hit);
       return { hit };
     }
-    // 通信できなかったときは、スマホの記録を使う
-    return { hit: res ? null : cached, offline: !res && !cached };
+    // サーバーまで届かなかった・商品データベースが混んでいた
+    if (!d || d.reason === "error" || d.reason === "rate_limited") return { hit: null, slow: true };
+    return { hit: null };
   } catch {
-    return { hit: cached, offline: !cached };
+    return { hit: null, offline: true };
   }
+}
+
+/** 時間がかかって答えが来なかったとき用:少し待って何回か調べ直す(見つかったら返す) */
+export async function lookupRetry(code: string, tries = 2, waitMs = 4000): Promise<SharedHit | null> {
+  for (let i = 0; i < tries; i++) {
+    await new Promise((r) => setTimeout(r, waitMs));
+    const r = await lookupCode(code);
+    if (r.hit) return r.hit;
+    if (!r.slow) return null;
+  }
+  return null;
 }
 
 /** みんなの辞書 → 商品データベース の順にひく(見つからなければ null) */
