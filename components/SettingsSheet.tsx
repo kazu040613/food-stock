@@ -23,6 +23,9 @@ export default function SettingsSheet({ session, household, members, simple, onS
   const [iv, setIv] = useState<Record<Store, number>>(() =>
     Object.fromEntries(STORES.map((st) => [st, intervalOf(household, st)])) as Record<Store, number>);
   useEffect(() => { requestAnimationFrame(() => setShow(true)); }, []);
+  // アプリの持ち主(マサカズ)にだけ「管理者用ページ」のボタンを出す
+  const [isOwner, setIsOwner] = useState(false);
+  useEffect(() => { supabase.rpc("am_i_app_owner").then(({ data }) => setIsOwner(data === true)); }, []);
 
   const close = () => { setShow(false); setTimeout(onClose, 220); };
   const link = typeof window !== "undefined" ? `${window.location.origin}/?invite=${household.invite_code}` : "";
@@ -166,6 +169,13 @@ export default function SettingsSheet({ session, household, members, simple, onS
           }}>＋ 追加</button>
           <button className="act primary" onClick={saveCats}>保存</button>
         </div>
+
+        {isOwner && (
+          <>
+            <div className="h2">🛠 管理者 <span className="sub">あなただけに表示</span></div>
+            <a className="act full owner-link" href="/admin">管理者用ページを開く →</a>
+          </>
+        )}
 
         <div className="h2">👤 アカウント</div>
         <div className="note" style={{ marginTop: 0 }}>{session.user.email}</div>

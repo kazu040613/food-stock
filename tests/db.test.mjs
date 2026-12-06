@@ -91,6 +91,9 @@ ok("ログインなしは辞書を引けない", (await as(null,"select * from b
 const aal=(a)=>db.exec(`set request.jwt.claims='${JSON.stringify(a?{aal:a}:{})}'`);
 await aal("aal1");
 ok("持ち主は辞書の一覧を見られる", (await as(U.A,"select * from admin_dict_list('')")).some(r=>r.code==='4901234567894'));
+ok("持ち主かどうか:持ち主はtrue", (await as(U.A,"select am_i_app_owner() o"))[0].o===true);
+ok("持ち主かどうか:ほかの人はfalse", (await as(U.B,"select am_i_app_owner() o"))[0].o===false && (await as(U.X,"select am_i_app_owner() o"))[0].o===false);
+await throws("ログインなしでは持ち主か聞けない", ()=>as(null,"select am_i_app_owner()").then(()=>db.query("set role anon; select am_i_app_owner()")).finally(()=>db.exec("reset role")));
 await throws("持ち主以外は辞書の一覧を見られない", ()=>as(U.B,"select * from admin_dict_list('')"));
 await as(U.A,"insert into barcodes(household_id,code,name,cat) values ($1,'4901111111113','うちだけの品','snack')",[ha]);
 ok("家庭のアプリだけの登録は一覧に出ない", !(await as(U.A,"select * from admin_dict_list('')")).some(r=>r.code==='4901111111113'));

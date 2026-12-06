@@ -931,3 +931,4 @@ body:has(.adm-root){background:#070b0e}
 .adm-person.off b{color:#8a8a8a}
 @media (max-width:520px){.adm-row2{grid-template-columns:1fr 1fr}.adm-row2 label:last-child{grid-column:span 2}}
 .adm-total{font-size:12px;color:#7df0b8;margin-left:6px;font-weight:400}
+.owner-link{display:block;text-align:center;text-decoration:none;color:inherit}
