@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import DictApp from "@/components/DictApp";
+import MfaGate from "@/components/MfaGate";
 
 export const metadata: Metadata = {
   title: "バーコード辞書づくり",
@@ -9,5 +10,5 @@ export const metadata: Metadata = {
 };
 
 export default function Page() {
-  return <DictApp />;
+  return <MfaGate><DictApp /></MfaGate>;
 }

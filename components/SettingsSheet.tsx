@@ -10,6 +10,7 @@ import type { Category, Household, Member, Store } from "@/lib/types";
 import { intervalOf, PLACE_NAME, storeIcon, STORES } from "@/lib/logic";
 import Ico from "./Ico";
 import NotifySection from "./NotifySection";
+import MfaSection from "./MfaSection";
 
 export default function SettingsSheet({ session, household, members, simple, onSimple, onClose, onHousehold, onLeft, toast }: {
   session: Session; household: Household; members: Member[]; simple: boolean; onSimple: (v: boolean) => void;
@@ -104,6 +105,9 @@ export default function SettingsSheet({ session, household, members, simple, onS
 
         <div className="h2"><Ico h={withIcons("⏰", 18)} /> お知らせ <span className="sub">このスマホの設定</span></div>
         <NotifySection householdId={household.id} toast={toast} />
+
+        <div className="h2">🔐 2段階認証 <span className="sub">ログインの守り・あなたのアカウント</span></div>
+        <MfaSection toast={toast} />
 
         <div className="h2">👪 家族を招待 <span className="sub">コードかリンクで参加</span></div>
         <div className="invite-code" onClick={() => copy(household.invite_code, "招待コード")}>

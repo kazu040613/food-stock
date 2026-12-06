@@ -1,5 +1,6 @@
 import App from "@/components/App";
+import MfaGate from "@/components/MfaGate";
 
 export default function Page() {
-  return <App />;
+  return <MfaGate><App /></MfaGate>;
 }

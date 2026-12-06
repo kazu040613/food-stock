@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import AdminApp from "@/components/AdminApp";
+import MfaGate from "@/components/MfaGate";
 
 export const metadata: Metadata = {
   title: "404: This page could not be found.",
@@ -7,5 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function Page() {
-  return <AdminApp />;
+  return <MfaGate><AdminApp /></MfaGate>;
 }

@@ -862,3 +862,23 @@ body:has(.adm-root){background:#070b0e}
 @keyframes admGrow{from{transform:scaleY(0)}}
 @keyframes admBlink{50%{opacity:0}}
 @media (prefers-reduced-motion:reduce){.adm-root *{animation:none!important;transition:none!important}}
+
+/* 2段階認証 */
+.mfa-card .mfa-code,.mfa-box .mfa-code{display:block;width:100%;max-width:240px;margin:14px auto 8px;text-align:center;font-size:30px;letter-spacing:.35em;padding:12px 8px;border-radius:14px;border:2px solid var(--line,#e6e0d4);background:var(--card,#fff);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:inherit}
+.mfa-card .mfa-code:focus,.mfa-box .mfa-code:focus{outline:none;border-color:var(--accent,#3f7d5b)}
+.mfa-err{color:#c0392b;font-size:13px;margin:6px 0;text-align:center}
+.mfa-out{display:block;margin:12px auto 0;background:none;border:none;color:var(--sub,#888);font-size:13px;text-decoration:underline}
+.mfa-help{font-size:12px;color:var(--sub,#888);margin-top:14px}
+.mfa-box{background:var(--card,#fff);border-radius:14px;padding:14px;border:1px solid var(--line,#eee)}
+.mfa-on{font-weight:700;font-size:15px;margin-bottom:8px}
+.mfa-on small{display:block;font-weight:400;font-size:12px;color:var(--sub,#888);margin-top:2px}
+.mfa-factor{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--line,#eee)}
+.mfa-factor b{display:block;font-size:14px}.mfa-factor small{font-size:12px;color:var(--sub,#888)}
+.mfa-del{border:1px solid var(--line,#ddd);background:none;border-radius:999px;padding:7px 14px;font-size:13px;color:inherit}
+.mfa-del.on{background:#c0392b;border-color:#c0392b;color:#fff}
+.mfa-enroll ol{margin:0 0 10px;padding-left:1.3em;font-size:14px;line-height:1.6}
+.mfa-enroll ol small{color:var(--sub,#888);font-size:12px}
+.mfa-qr{display:block;width:180px;height:180px;margin:6px auto;background:#fff;border-radius:10px;padding:6px}
+.mfa-secret{text-align:center;margin:8px 0;padding:8px;border-radius:10px;background:var(--bg,#f6f2ea);cursor:pointer}
+.mfa-secret small{display:block;font-size:11px;color:var(--sub,#888)}
+.mfa-secret code{font-size:13px;word-break:break-all;user-select:all}
