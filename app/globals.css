@@ -882,3 +882,51 @@ body:has(.adm-root){background:#070b0e}
 .mfa-secret{text-align:center;margin:8px 0;padding:8px;border-radius:10px;background:var(--bg,#f6f2ea);cursor:pointer}
 .mfa-secret small{display:block;font-size:11px;color:var(--sub,#888)}
 .mfa-secret code{font-size:13px;word-break:break-all;user-select:all}
+
+/* 管理者用ページ:辞書の管理 */
+.adm-mfa{font-size:11px;letter-spacing:.08em;padding:5px 9px;border-radius:8px;border:1px solid rgba(255,201,64,.35);color:#ffd36b;background:rgba(255,201,64,.08)}
+.adm-mfa.on{border-color:rgba(125,240,184,.35);color:#7df0b8;background:rgba(47,208,138,.08)}
+.adm-lock{font-size:12px;color:#ffd36b;background:rgba(255,201,64,.08);border:1px solid rgba(255,201,64,.25);border-radius:12px;padding:10px 12px;margin-bottom:10px;line-height:1.6}
+.adm-search{display:flex;align-items:center;gap:8px;border-radius:12px;padding:0 12px;background:rgba(255,255,255,.05);border:1px solid rgba(125,240,184,.2);margin-bottom:10px}
+.adm-search input{flex:1;min-width:0;background:none;border:none;color:#e9fff4;font-size:15px;padding:12px 0;outline:none}
+.adm-search input::placeholder{color:#5b7268}
+.adm-search button{background:none;border:none;color:#8fb3a4;font-size:18px}
+.adm-dlist{padding-bottom:6px}
+.adm-empty{color:#6f8b80;font-size:13px;padding:14px 0;text-align:center}
+.adm-drow{border-top:1px solid rgba(255,255,255,.06)}
+.adm-drow:first-of-type{margin-top:8px}
+.adm-drow.hid .adm-drow-main b{color:#8a8a8a;text-decoration:line-through}
+.adm-drow-h{display:flex;align-items:center;gap:10px;width:100%;background:none;border:none;color:inherit;text-align:left;padding:10px 0}
+.adm-drow-main{flex:1;min-width:0}
+.adm-drow-main b{display:block;font-size:14px;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.adm-drow-main small{font-size:11px;color:#6f8b80}
+.adm-tag2{flex:none;font-size:10px;padding:3px 8px;border-radius:99px;border:1px solid rgba(255,255,255,.15);color:#bcd5ca;max-width:42%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.adm-tag2.edited{color:#3fc6ff;border-color:rgba(63,198,255,.4)}
+.adm-tag2.hidden{color:#ff8a8a;border-color:rgba(255,99,99,.4)}
+.adm-tag2.agreed{color:#7df0b8;border-color:rgba(125,240,184,.35)}
+.adm-edit{padding:4px 0 14px;display:grid;gap:10px}
+.adm-edit label{display:grid;gap:4px;font-size:11px;color:#8fb3a4}
+.adm-edit input,.adm-edit select{background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.12);border-radius:10px;color:#fff;font-size:14px;padding:9px 10px;width:100%;min-width:0}
+.adm-edit input:disabled,.adm-edit select:disabled{opacity:.55}
+.adm-row2{display:grid;grid-template-columns:1fr 1fr 5em;gap:8px}
+.adm-seg{display:flex;gap:6px}
+.adm-seg button{flex:1;padding:8px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:none;color:#bcd5ca;font-size:13px}
+.adm-seg button.on{background:rgba(47,208,138,.15);border-color:rgba(125,240,184,.5);color:#fff}
+.adm-acts{display:flex;flex-wrap:wrap;gap:8px}
+.adm-btn{border:1px solid rgba(125,240,184,.3);background:rgba(47,208,138,.06);color:#bff5da;border-radius:10px;padding:9px 12px;font-size:13px}
+.adm-btn.primary{background:linear-gradient(135deg,#2fd08a,#1a9c7a);border:none;color:#04130c;font-weight:700}
+.adm-btn.sm{padding:6px 10px;font-size:12px;flex:none}
+.adm-btn:disabled{opacity:.4}
+.adm-note2{font-size:11px;color:#6f8b80;margin:6px 0 0;line-height:1.6}
+.adm-msg{font-size:12px;color:#ff8a8a;padding:8px 0}
+.adm-hist,.adm-person{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid rgba(255,255,255,.06)}
+.adm-hist:first-of-type,.adm-person:first-of-type{margin-top:8px}
+.adm-hist>div,.adm-person>div{min-width:0}
+.adm-hist small,.adm-person small{display:block;font-size:11px;color:#6f8b80}
+.adm-hist b{font-size:13px;color:#fff;margin-right:6px}
+.adm-diff{font-size:12px;color:#bcd5ca;word-break:break-all}
+.adm-person b{display:block;font-size:14px;color:#fff}
+.adm-person em{font-style:normal;font-size:10px;margin-left:6px;padding:2px 6px;border-radius:99px;border:1px solid rgba(125,240,184,.4);color:#7df0b8}
+.adm-person em.off{border-color:rgba(255,99,99,.4);color:#ff8a8a}
+.adm-person.off b{color:#8a8a8a}
+@media (max-width:520px){.adm-row2{grid-template-columns:1fr 1fr}.adm-row2 label:last-child{grid-column:span 2}}

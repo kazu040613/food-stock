@@ -102,7 +102,7 @@ test("定番の商品名(ブランド)でカテゴリを当てる", () => {
   for (const [n, c] of want) assert.equal(guessFoodCat(n), c, n);
 });
 
-import { badge, longLabel, status, isIce } from "../lib/logic";
+import { addDays, badge, longLabel, status, isIce } from "../lib/logic";
 test("期限なし(アイスなど)は期限切れ扱いにしない", () => {
   const it = { id: "x", name: "ガリガリ君", cat: "frozen", store: "freezer", type: "none", date: "2020-01-01", qty: 1, unit: "本" } as never;
   assert.equal(status(it), "ok");
@@ -114,7 +114,7 @@ test("期限なし(アイスなど)は期限切れ扱いにしない", () => {
 
 test("一覧の期限の表示は、そのまま読める言葉", () => {
   const base = { id: "x", name: "牛乳", cat: "dairy", store: "fridge", qty: 1, unit: "本" };
-  const day = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+  const day = (n: number) => addDays(n); // アプリと同じ「その土地の日付」で作る(UTCだと日本の深夜にずれる)
   assert.deepEqual(badge({ ...base, type: "shohi", date: day(1) } as never), ["明日まで", "消費期限"]);
   assert.deepEqual(badge({ ...base, type: "shomi", date: day(9) } as never), ["あと9日", "賞味期限"]);
   assert.deepEqual(badge({ ...base, type: "shomi", date: day(-3) } as never), ["3日すぎ", "賞味期限"]);

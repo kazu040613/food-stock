@@ -99,7 +99,19 @@ export async function lookupCode(raw: string): Promise<LookupResult> {
   if (!/^[0-9]{8,14}$/.test(code)) return { hit: null };
   // 1. スマホの記録(前に商品データベースで見つかった物)があれば、通信せずにすぐ使う
   const cached = cacheGet(code);
-  if (cached) { learnMaker(cached.maker); return { hit: cached }; }
+  if (cached) {
+    learnMaker(cached.maker);
+    // 裏でサーバーにも聞いておく:辞書で直された・登録された名前があれば、次からはそちらを使う
+    if (typeof navigator === "undefined" || navigator.onLine) {
+      supabase.functions.invoke("jan", { body: { code, dict: true } }).then((res) => {
+        const d = res.data as { found?: boolean; source?: string; name?: string; genre?: string; maker?: string } | null;
+        if (res.error || !d?.found || !d.name) return;
+        if (d.source === "dict") cacheDrop(code);
+        else cachePut(code, apiHitFrom(d.name, d.genre ?? "", d.maker ?? ""));
+      }).catch(() => {});
+    }
+    return { hit: cached };
+  }
   if (typeof navigator !== "undefined" && !navigator.onLine) return { hit: null, offline: true };
   // 2. サーバーに1回だけ聞く(辞書 → 商品データベース)。初めての商品は時間がかかることがあるので15秒まで待つ
   try {

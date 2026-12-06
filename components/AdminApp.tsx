@@ -6,6 +6,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { isConfigured, supabase } from "@/lib/supabase";
 import FakeNotFound from "./FakeNotFound";
+import AdminDict from "./AdminDict";
+import { mfaState } from "@/lib/mfa";
 
 type Day = { day: string; n: number };
 type Health = { cron_active: boolean | null; cron_last_run: string | null; cron_last_status: string | null; http_status: number | null; http_at: string | null; http_error: string | null } | null;
@@ -142,6 +144,7 @@ export default function AdminApp() {
   const [site, setSite] = useState<Check>({ state: "wait", text: "" });
   const [busy, setBusy] = useState(false);
   const [logs, setLogs] = useState<Log[]>([]);
+  const [aal2, setAal2] = useState(false);
   const log = useCallback((state: Check["state"], text: string) => setLogs((l) => [...l.slice(-40), { t: hhmmss(), state, text }]), []);
 
   useEffect(() => {
@@ -193,6 +196,7 @@ export default function AdminApp() {
       .catch(() => { setSite({ state: "ng", text: "開けません" }); log("ng", "アプリの画面:開けません"); });
   }, [log, checkApi]);
 
+  useEffect(() => { if (session) mfaState().then((m) => setAal2(m.current === "aal2")); }, [session]);
   useEffect(() => { if (session) load(); }, [session, load]);
   // 60秒ごとに自動で更新(画面を見ている間だけ)
   useEffect(() => {
@@ -223,6 +227,7 @@ export default function AdminApp() {
         <header className="adm-head">
           <div className="adm-logo">か</div>
           <div className="adm-title"><b>かいおき 管理</b><small className="adm-mono">CONTROL ROOM</small></div>
+          <span className={"adm-mfa adm-mono" + (aal2 ? " on" : "")} title={aal2 ? "2段階認証でログイン中" : "パスワードだけのログイン(見るだけ)"}>{aal2 ? "🔐 MFA" : "🔓 VIEW"}</span>
           <span className="adm-live adm-mono"><i />LIVE</span>
           <button className="adm-reload adm-mono" onClick={() => load({ manual: true })} disabled={busy}>{busy ? "SYNC…" : "↻ 更新"}</button>
         </header>
@@ -289,6 +294,9 @@ export default function AdminApp() {
           <div className="adm-card-h"><b>商品データベースで見つかった割合</b><small className="adm-mono">{hit}%</small></div>
           <div className="adm-meter"><i style={{ width: `${hit}%` }} /></div>
         </div>
+
+        <h2 className="adm-h adm-mono">DICTIONARY</h2>
+        <AdminDict canEdit={aal2} log={log} />
 
         <h2 className="adm-h adm-mono">ACTIVITY LOG</h2>
         <div className="adm-log adm-mono" ref={logRef}>
