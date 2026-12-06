@@ -2,7 +2,7 @@
 // ログイン直後:2段階認証を登録している人には、6桁のコードを聞く(入れるまで中身は見せない)
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isConfigured, supabase } from "@/lib/supabase";
-import { listTotp, mfaState, needsCode, verifyCode } from "@/lib/mfa";
+import { listTotp, mfaState, verifyCode } from "@/lib/mfa";
 import { isOnline } from "@/lib/offline";
 import Spinner from "./Spinner";
 
@@ -30,7 +30,8 @@ export default function MfaGate({ children }: { children: React.ReactNode }) {
     // 電波がないときは確かめられないので、そのまま(見るだけの画面になる)
     if (!isOnline()) { setSt("ok"); return; }
     const s = await mfaState();
-    if (!needsCode(s)) { setSt("ok"); return; }
+    if (s.current === "aal2") { setSt("ok"); return; } // もうコードを入れてある
+    // スマホに残っている古いログイン情報だと「未登録」に見えることがあるので、登録の有無はサーバーに聞く
     const fs = await listTotp();
     if (!fs.length) { setSt("ok"); return; }
     setFactor(fs[0].id);
