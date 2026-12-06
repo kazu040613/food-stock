@@ -24,9 +24,11 @@ const day = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString("ja
 const when = (iso: string) => new Date(iso).toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
 const nameOf = (r: Record<string, unknown> | null) => (r ? ((r.hidden ? "🙈 " : "") + ((r.name as string) || "(名前はそのまま)")) : "(直していない状態)");
 
-type Props = { canEdit: boolean; log: (state: "ok" | "ng" | "wait", text: string) => void };
+type Props = { canEdit: boolean; log: (state: "ok" | "ng" | "wait", text: string) => void;
+  /** 「更新」ボタンを押すたびに増える数(押されたら読み直す) */ tick: number;
+  /** 辞書に載っている全体の件数(隠した物を除く) */ total: number };
 
-export default function AdminDict({ canEdit, log }: Props) {
+export default function AdminDict({ canEdit, log, tick, total }: Props) {
   const [q, setQ] = useState("");
   const [rows, setRows] = useState<Row[] | null>(null);
   const [open, setOpen] = useState<string | null>(null);
@@ -52,7 +54,17 @@ export default function AdminDict({ canEdit, log }: Props) {
     if (!c.error) setPeople((c.data ?? []) as Contributor[]);
   }, []);
 
+  const qRef = useRef(""); qRef.current = q;
   useEffect(() => { loadList(""); loadSide(); }, [loadList, loadSide]);
+  // 「更新」ボタンで読み直す(最初の1回は上で読んでいる)
+  useEffect(() => { if (tick > 0) { loadList(qRef.current.trim()); loadSide(); } }, [tick, loadList, loadSide]);
+  // 自動では30分ごと(データベースへの問い合わせを増やしすぎない。商品情報APIには届かない)
+  useEffect(() => {
+    const id = setInterval(() => {
+      if (document.visibilityState === "visible") { loadList(qRef.current.trim()); loadSide(); }
+    }, 30 * 60000);
+    return () => clearInterval(id);
+  }, [loadList, loadSide]);
   const onSearch = (v: string) => {
     setQ(v);
     if (timer.current) clearTimeout(timer.current);
@@ -100,7 +112,8 @@ export default function AdminDict({ canEdit, log }: Props) {
       </div>
 
       <div className="adm-card adm-dlist">
-        <div className="adm-card-h"><b>辞書に載っている物</b><small className="adm-mono">{rows ? `${rows.length}${rows.length >= 50 ? "+" : ""}件・新しい順` : "読込中…"}</small></div>
+        <div className="adm-card-h"><b>辞書に載っている物 <span className="adm-total adm-mono">{total.toLocaleString("ja-JP")}件</span></b>
+          <small className="adm-mono">{rows ? (q ? `${rows.length}${rows.length >= 50 ? "+" : ""}件見つかった` : `新しい${Math.min(rows.length, 50)}件・30分ごとに更新`) : "読込中…"}</small></div>
         {rows?.length === 0 && <div className="adm-empty">見つかりませんでした</div>}
         {rows?.map((x) => (
           <div key={x.code} className={"adm-drow" + (open === x.code ? " open" : "") + (x.reason === "hidden" ? " hid" : "")}>

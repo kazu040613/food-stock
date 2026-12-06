@@ -145,6 +145,7 @@ export default function AdminApp() {
   const [busy, setBusy] = useState(false);
   const [logs, setLogs] = useState<Log[]>([]);
   const [aal2, setAal2] = useState(false);
+  const [tick, setTick] = useState(0);
   const log = useCallback((state: Check["state"], text: string) => setLogs((l) => [...l.slice(-40), { t: hhmmss(), state, text }]), []);
 
   useEffect(() => {
@@ -229,7 +230,7 @@ export default function AdminApp() {
           <div className="adm-title"><b>かいおき 管理</b><small className="adm-mono">CONTROL ROOM</small></div>
           <span className={"adm-mfa adm-mono" + (aal2 ? " on" : "")} title={aal2 ? "2段階認証でログイン中" : "パスワードだけのログイン(見るだけ)"}>{aal2 ? "🔐 MFA" : "🔓 VIEW"}</span>
           <span className="adm-live adm-mono"><i />LIVE</span>
-          <button className="adm-reload adm-mono" onClick={() => load({ manual: true })} disabled={busy}>{busy ? "SYNC…" : "↻ 更新"}</button>
+          <button className="adm-reload adm-mono" onClick={() => { load({ manual: true }); setTick((t) => t + 1); }} disabled={busy}>{busy ? "SYNC…" : "↻ 更新"}</button>
         </header>
 
         <section className={`adm-hero ${ng ? "ng" : "ok"}`}>
@@ -296,7 +297,7 @@ export default function AdminApp() {
         </div>
 
         <h2 className="adm-h adm-mono">DICTIONARY</h2>
-        <AdminDict canEdit={aal2} log={log} />
+        <AdminDict canEdit={aal2} log={log} tick={tick} total={s.dict_listed} />
 
         <h2 className="adm-h adm-mono">ACTIVITY LOG</h2>
         <div className="adm-log adm-mono" ref={logRef}>
