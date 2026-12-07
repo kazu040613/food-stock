@@ -1,5 +1,7 @@
 "use client";
+import { useState } from "react";
 import { diffDays } from "@/lib/logic";
+import DrumPicker from "./DrumPicker";
 
 const WD = "日月火水木金土";
 
@@ -10,7 +12,7 @@ function relLabel(n: number) {
   return n > 0 ? `${n}日後` : `${-n}日前`;
 }
 
-/** 日付の選択欄。見た目は大きな日付表示で、タップするとスマホ標準のカレンダーが開く */
+/** 日付の選択欄。見た目は大きな日付表示で、タップするとドラムロール(年・月・日)が開く */
 export default function DateField({ label, value, onChange, past = false }: {
   label: string;
   value: string;
@@ -22,8 +24,11 @@ export default function DateField({ label, value, onChange, past = false }: {
   const n = value ? diffDays(value) : 0;
   const thisYear = d && d.getFullYear() === new Date().getFullYear();
   const tone = !value ? "" : past ? "" : n < 0 ? " over" : n <= 1 ? " soon" : "";
+  const [open, setOpen] = useState(false);
   return (
-    <label className={"date-field" + tone}>
+    <>
+    <div className={"date-field" + tone} role="button" tabIndex={0} aria-label={label}
+      onClick={() => setOpen(true)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpen(true); } }}>
       <span className="df-ico" aria-hidden>
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <rect x="3" y="5" width="18" height="16" rx="3" /><path d="M3 10h18M8 3v4M16 3v4" />
@@ -40,9 +45,12 @@ export default function DateField({ label, value, onChange, past = false }: {
       </span>
       {d && <span className="df-rel">{relLabel(n)}</span>}
       <span className="df-chev" aria-hidden>›</span>
-      <input type="date" value={value} aria-label={label}
-        onClick={(e) => { try { (e.currentTarget as HTMLInputElement).showPicker?.(); } catch {} }}
-        onChange={(e) => e.target.value && onChange(e.target.value)} />
-    </label>
+    </div>
+    {open && (
+      <DrumPicker label={label} value={value} past={past}
+        onClose={() => setOpen(false)}
+        onDone={(v) => { setOpen(false); onChange(v); }} />
+    )}
+    </>
   );
 }

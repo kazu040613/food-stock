@@ -932,3 +932,27 @@ body:has(.adm-root){background:#070b0e}
 @media (max-width:520px){.adm-row2{grid-template-columns:1fr 1fr}.adm-row2 label:last-child{grid-column:span 2}}
 .adm-total{font-size:12px;color:#7df0b8;margin-left:6px;font-weight:400}
 .owner-link{display:block;text-align:center;text-decoration:none;color:inherit}
+
+/* 日付のドラムロール */
+.drum-wrap{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,0);display:flex;align-items:flex-end;justify-content:center;transition:background .2s}
+.drum-wrap.show{background:rgba(0,0,0,.38)}
+.drum-sheet{width:100%;max-width:520px;background:var(--card,#fff);border-radius:22px 22px 0 0;padding:16px 16px calc(14px + env(safe-area-inset-bottom));transform:translateY(100%);transition:transform .25s cubic-bezier(.2,.8,.2,1);box-shadow:0 -8px 30px rgba(0,0,0,.12)}
+.drum-wrap.show .drum-sheet{transform:none}
+.drum-head{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;padding:0 4px 10px}
+.drum-head small{flex-basis:100%;font-size:12px;font-weight:700;color:var(--sub)}
+.drum-head b{font-size:20px}
+.drum-head b span{font-size:15px;color:var(--sub);margin-left:2px}
+.drum-rel{margin-left:auto;font-style:normal;font-size:12px;font-weight:700;padding:4px 10px;border-radius:99px;background:var(--soft);color:var(--sub)}
+.drum-rel.soon{background:var(--orange-soft);color:var(--orange)}
+.drum-rel.over{background:var(--red-soft);color:var(--red)}
+.drum-body{position:relative;display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:6px;-webkit-mask-image:linear-gradient(to bottom,transparent,#000 28%,#000 72%,transparent);mask-image:linear-gradient(to bottom,transparent,#000 28%,#000 72%,transparent)}
+.drum-band{position:absolute;left:0;right:0;border-radius:12px;background:var(--accent-soft);pointer-events:none}
+.drum-col{position:relative;height:100%;overflow-y:scroll;scroll-snap-type:y mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;outline:none}
+.drum-col::-webkit-scrollbar{display:none}
+.drum-item{height:44px;display:flex;align-items:center;justify-content:center;gap:2px;scroll-snap-align:center;font-size:20px;color:var(--sub);font-variant-numeric:tabular-nums;cursor:pointer;user-select:none}
+.drum-item small{font-size:12px}
+.drum-item.on{color:var(--text,#2b2620);font-weight:700}
+.drum-acts{display:flex;gap:10px;margin-top:14px}
+.drum-acts button{flex:1;padding:14px;border-radius:14px;font-size:16px;font-weight:700;border:none}
+.drum-cancel{background:var(--soft);color:var(--sub)}
+.drum-ok{background:var(--accent);color:#fff}
