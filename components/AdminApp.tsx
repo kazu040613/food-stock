@@ -15,7 +15,7 @@ type Stats = {
   households: number; households_active7: number; members: number; users: number | null; users_new14: Day[];
   items_food: number; items_daily: number; items_new7: number; items_new14: Day[]; shopping_open: number;
   barcodes: number; dict_codes: number; dict_listed: number; dict_entries: number; contributors: number;
-  push_subs: number; push_sent_today: number; jan_found: number; jan_not_found: number; jan_calls24: number;
+  push_subs: number; push_sent_today: number; jan_found: number; jan_not_found: number; jan_calls24: number; reports_open?: number;
   households_using: number; push_households: number; features30: Partial<Record<"shopping" | "cook" | "daily" | "freeze", number>>;
   health: Health; now: string;
 };
@@ -242,6 +242,13 @@ export default function AdminApp() {
           </div>
           <Clock />
         </section>
+
+        <a className={"adm-inbox" + ((s.reports_open ?? 0) > 0 ? " has" : "")} href="/admin/reports">
+          <span className="adm-inbox-ic">📮</span>
+          <span className="adm-inbox-t"><b>直してほしい</b><small>協力者からの辞書の知らせ</small></span>
+          <span className="adm-inbox-n adm-mono">{s.reports_open ?? 0}<small>件</small></span>
+          <span className="rp-chev">›</span>
+        </a>
 
         <h2 className="adm-h adm-mono">SYSTEM STATUS</h2>
         <div className="adm-sys">

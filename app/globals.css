@@ -973,3 +973,31 @@ body:has(.adm-root){background:#070b0e}
 .dk-sent{flex:1;font-size:13px;font-weight:700;color:var(--accent)}
 .dict-bulk-btn{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 8px;width:100%;margin:14px 0 4px;padding:12px;border-radius:14px;border:1.5px dashed var(--line);background:none;font-size:14px;font-weight:700;color:var(--sub)}
 .dict-bulk-btn small{flex-basis:100%;text-align:center;font-weight:400;font-size:11px}
+
+/* 管理者用ページ:直してほしい */
+.adm-inbox{display:flex;align-items:center;gap:12px;margin-top:12px;padding:14px;border-radius:14px;text-decoration:none;color:inherit;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.08)}
+.adm-inbox.has{border-color:rgba(255,201,64,.45);background:rgba(255,201,64,.07)}
+.adm-inbox-ic{font-size:22px}
+.adm-inbox-t{flex:1;min-width:0}
+.adm-inbox-t b{display:block;color:#fff;font-size:15px}
+.adm-inbox-t small{font-size:11px;color:#8fb3a4}
+.adm-inbox-n{font-size:26px;color:#fff;font-weight:700}
+.adm-inbox.has .adm-inbox-n{color:#ffd36b;text-shadow:0 0 14px rgba(255,201,64,.5)}
+.adm-inbox-n small{font-size:11px;color:#8fb3a4;margin-left:2px;font-weight:400}
+.rp-chev{color:#6f8b80;font-size:22px;line-height:1}
+.rp-tabs{margin:6px 0 12px}
+.rp-empty{text-align:center;color:#8fb3a4;font-size:14px;padding:26px 14px}
+.rp-row{display:flex;align-items:center;gap:10px;width:100%;text-align:left;color:inherit;margin-bottom:8px;padding:14px;border-radius:14px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.08)}
+.rp-row.open{border-left:3px solid #ffc940}
+.rp-main{flex:1;min-width:0}
+.rp-main b{display:block;color:#fff;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rp-arrow{display:block;color:#7df0b8;font-size:13px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rp-main small{display:block;font-size:11px;color:#6f8b80;margin-top:4px}
+.rp-detail dl{display:grid;grid-template-columns:7.5em 1fr;gap:8px 10px;margin:10px 0 4px;font-size:14px}
+.rp-detail dt{color:#8fb3a4;font-size:12px;padding-top:2px}
+.rp-detail dd{margin:0;color:#fff;word-break:break-all}
+.rp-suggest{color:#7df0b8!important;font-weight:700}
+.rp-status{display:inline-block;font-size:11px;padding:3px 10px;border-radius:99px;border:1px solid rgba(255,201,64,.5);color:#ffd36b}
+.rp-status.done{border-color:rgba(125,240,184,.5);color:#7df0b8}
+.rp-status.dismissed{border-color:rgba(255,255,255,.25);color:#bcd5ca}
+.adm-msg.ok{color:#7df0b8}
