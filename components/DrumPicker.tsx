@@ -73,8 +73,8 @@ export default function DrumPicker({ label, value, past, onDone, onClose }: {
   const now = new Date();
   const init = value ? new Date(value + "T00:00:00") : now;
   const ty = now.getFullYear();
-  // 期限は今年〜5年先、購入日・冷凍日は去年〜今年。今入っている日付の年は必ず含める
-  let from = past ? ty - 1 : ty, to = past ? ty : ty + 5;
+  // 期限は今年〜10年先(缶詰・水・防災食など)、購入日・冷凍日は去年〜今年。今入っている日付の年は必ず含める
+  let from = past ? ty - 1 : ty, to = past ? ty : ty + 10;
   from = Math.min(from, init.getFullYear()); to = Math.max(to, init.getFullYear());
   const years = Array.from({ length: to - from + 1 }, (_, i) => from + i);
   const months = Array.from({ length: 12 }, (_, i) => i + 1);
