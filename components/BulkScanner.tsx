@@ -5,7 +5,7 @@ import { BarcodeFormat, DecodeHintType } from "@zxing/library";
 
 /** まとめて読み取り:カメラを開いたまま、読むたびに「ピッ」と鳴らして写真を残す */
 
-export type ScanFeedback = { label: string; tone: "new" | "known" | "dup" | "dict" };
+export type ScanFeedback = { label: string; tone: "new" | "known" | "dup" | "dict" | "pending" };
 
 const makeReader = () => {
   const hints = new Map();
@@ -67,12 +67,18 @@ export default function BulkScanner({ onScan, onExtraPhoto, onClose }: {
           recent.current = { code, at: now };
           busy.current = true;
           const photo = grab(videoRef.current);
+          // 読めた瞬間に知らせる(名前を調べ終わるのを待たない)。同じ商品をかざし続けているときは鳴らさない
+          if (lastCode.current !== code) {
+            setFlash(true); setTimeout(() => setFlash(false), 180);
+            beep(true);
+            setLast({ code, photo, fb: { label: "🔍 読み取りました。名前を調べています…", tone: "pending" } }); setExtraDone(false);
+          }
           const fb = await cb.current(code, photo);
           // 今表示している商品をかざし続けているだけなら、表示はそのまま(「表も撮る」を押せるように)
           if ((fb.tone === "dup" || fb.tone === "known") && lastCode.current === code) { busy.current = false; return; }
+          const fresh = lastCode.current !== code;
           lastCode.current = code;
-          setFlash(true); setTimeout(() => setFlash(false), 180);
-          beep(fb.tone === "new" || fb.tone === "dict");
+          if (!fresh) { setFlash(true); setTimeout(() => setFlash(false), 180); beep(fb.tone === "new" || fb.tone === "dict"); }
           if (fb.tone === "new" || fb.tone === "dict") setCount((n) => n + 1);
           setLast({ code, photo, fb }); setExtraDone(false);
           busy.current = false;

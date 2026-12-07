@@ -956,3 +956,20 @@ body:has(.adm-root){background:#070b0e}
 .drum-acts button{flex:1;padding:14px;border-radius:14px;font-size:16px;font-weight:700;border:none}
 .drum-cancel{background:var(--soft);color:var(--sub)}
 .drum-ok{background:var(--accent);color:#fff}
+
+/* 辞書づくり:登録済み・知らせる・まとめて読み取りボタン */
+.bulk-last.pending{border:2px dashed var(--accent)}
+.dict-known{border-radius:14px;padding:14px;background:var(--accent-soft);border:2px solid var(--accent);margin-bottom:4px}
+.dict-known .dk-mark{font-weight:800;color:var(--accent);font-size:15px;margin-bottom:4px}
+.dict-known b{display:block;font-size:17px;line-height:1.4}
+.dict-known small{display:block;color:var(--sub);font-size:12px;margin-top:2px}
+.dk-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+.dk-btn{flex:1;min-width:120px;padding:11px 12px;border-radius:12px;border:1.5px solid var(--line);background:#fff;font-size:14px;font-weight:700;color:inherit}
+.dk-btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.dk-btn:disabled{opacity:.5}
+.dk-report{margin-top:12px;display:grid;gap:8px}
+.dk-report label{display:grid;gap:4px;font-size:12px;font-weight:700;color:var(--sub)}
+.dk-report input{padding:11px 12px;border-radius:12px;border:1.5px solid var(--line);font-size:16px;background:#fff;color:var(--ink)}
+.dk-sent{flex:1;font-size:13px;font-weight:700;color:var(--accent)}
+.dict-bulk-btn{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 8px;width:100%;margin:14px 0 4px;padding:12px;border-radius:14px;border:1.5px dashed var(--line);background:none;font-size:14px;font-weight:700;color:var(--sub)}
+.dict-bulk-btn small{flex-basis:100%;text-align:center;font-weight:400;font-size:11px}

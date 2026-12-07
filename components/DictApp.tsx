@@ -54,7 +54,7 @@ function guessAll(name: string, kind: Kind, cats: Category[]) {
 }
 /** 辞書づくりの登録。家庭のバーコード記憶(barcodes)とは別の表に入れる(在庫や本体アプリには影響しない) */
 type DictEntry = { household_id: string; code: string; name: string; kind: Kind; cat: string; unit: string; store: Store; type: Barcode["type"];
-  pack_size?: number | null; pack_unit?: string | null };
+  pack_size?: number | null; pack_unit?: string | null; updated_at?: string };
 function makeEntry(hid: string, code: string, name: string, kind: Kind, cat: string, unit: string, store: Store,
   pack: { pack_size: number | null; pack_unit: string | null } = { pack_size: null, pack_unit: null }): DictEntry {
   const food = kind === "food" ? lookupFood(name) : null;
@@ -82,6 +82,11 @@ export default function DictApp() {
   const [mine, setMine] = useState<DictEntry[]>([]);
   const [f, setF] = useState<Form>(empty());
   const fRef = useRef(f); fRef.current = f;
+  // 読み取った商品が辞書に登録済みかどうか(me=自分が辞書づくりで登録、other=ほかの協力者が登録)
+  const [known, setKnown] = useState<null | { who: "me" | "other"; name: string; at?: string | null }>(null);
+  const [editMine, setEditMine] = useState(false);
+  const [rep, setRep] = useState<null | { suggest: string; note: string; sent?: boolean }>(null);
+  const formRef = useRef<HTMLDivElement>(null);
   const loadingCode = useRef("");
   const [catTouched, setCatTouched] = useState(false);
   const [note, setNote] = useState("");
@@ -99,7 +104,6 @@ export default function DictApp() {
   const queueRef = useRef<QItem[]>([]);
   const [bulk, setBulk] = useState(false);
   const [people, setPeople] = useState<Contributor[] | null>(null);
-  const [oneOpen, setOneOpen] = useState(false);
   const uid = session?.user.id ?? "";
 
   // 招待リンク(?c=XXXX)を覚えておく
@@ -195,19 +199,35 @@ export default function DictApp() {
   };
 
   const load = async (code: string) => {
-    setCatTouched(false); setDelCode(null);
+    setCatTouched(false); setDelCode(null); setKnown(null); setEditMine(false); setRep(null);
+    loadingCode.current = code;
+    // 読み取ったらすぐ番号を入れて「調べています」(名前はあとから入る)
+    setF((o) => ({ ...empty(o.kind), code }));
+    setNote("🔍 読み取りました。名前を調べています…");
+    setTimeout(() => formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+    // ① 自分が辞書づくりで登録済み
     const own = mine.find((b) => b.code === code);
     if (own) {
       setF({ code, name: own.name, kind: own.kind ?? "food", cat: own.cat, unit: own.unit, store: own.store,
         pack: own.pack_size ? String(own.pack_size) : "", packUnit: own.pack_unit ?? "箱" });
       setCatTouched(true);
-      setNote("登録済みの商品です。直して保存できます");
+      setKnown({ who: "me", name: own.name, at: own.updated_at });
+      setNote("");
       return;
     }
-    loadingCode.current = code;
+    // ② ほかの協力者が登録済み(みんなの辞書に載っている)
+    const { data: listed } = await supabase.rpc("dict_listed_entry", { p_code: code });
+    if (loadingCode.current !== code) return;
+    const le = (Array.isArray(listed) ? listed[0] : null) as { name: string; updated_at?: string } | null;
+    if (le?.name) {
+      setKnown({ who: "other", name: le.name, at: le.updated_at });
+      setNote("");
+      return;
+    }
+    // ③ 商品データベース / ④ どこにもない
     let { hit, slow } = await lookupCode(code);
+    if (loadingCode.current !== code) return;
     if (!hit && slow) {
-      setF((o) => ({ ...empty(o.kind), code }));
       setNote("⏳ 商品データベースの返事が遅れています。自動で調べ直しています…(先に名前を入れてもOK)");
       hit = await lookupRetry(code);
       if (loadingCode.current !== code) return;
@@ -218,13 +238,29 @@ export default function DictApp() {
       setF({ code, name: hit.name, kind: (hit.kind as Kind) ?? "food", cat: hit.cat ?? "other", unit: hit.unit ?? "個", store: (hit.store as Store) ?? "room",
         pack: hit.pack_size ? String(hit.pack_size) : "", packUnit: hit.pack_unit ?? "箱" });
       setCatTouched(true);
-      setNote(`${hitLabel(hit)}の名前です。合っていればそのまま保存してください`);
+      setNote(`${hitLabel(hit)}の名前です。合っていればそのまま登録してください`);
     } else {
-      setF((o) => (slow && o.code === code ? o : { ...empty(o.kind), code }));
       setNote(slow ? "商品データベースから返事がありませんでした。名前を入れてください" : "初めての商品です。名前を入れてください");
       setTimeout(() => nameRef.current?.focus(), 100);
     }
   };
+
+  // ほかの協力者が登録した名前が違うとき:管理者に知らせる
+  const sendReport = async () => {
+    if (!rep || !f.code) return;
+    const sgt = rep.suggest.trim().replace(/\s+/g, " ");
+    if (!sgt) { flash("正しい名前を入れてください"); return; }
+    setBusy(true);
+    const { error } = await supabase.rpc("dict_report", { p_code: f.code, p_suggest: sgt, p_note: rep.note.trim() || null });
+    setBusy(false);
+    if (error) {
+      flash(/too many/.test(error.message) ? "知らせが多すぎます。管理者が確認するまで待ってください" : "送れませんでした:" + error.message);
+      return;
+    }
+    setRep({ ...rep, sent: true });
+    flash("管理者に知らせました。ありがとうございます");
+  };
+  const nextScan = () => { setF(empty(f.kind)); setKnown(null); setRep(null); setNote(""); setScanning(true); };
 
   const save = async () => {
     if (!hid) return;
@@ -239,7 +275,7 @@ export default function DictApp() {
     if (error) { flash("保存できませんでした:" + error.message); return; }
     setMine((xs) => [bc, ...xs.filter((x) => x.code !== code)]);
     flash(`「${name}」を登録しました` + (f.cat === "d_med" ? "(薬はみんなの辞書には載りません)" : ""));
-    setF(empty(f.kind)); setNote(""); setCatTouched(false);
+    setF(empty(f.kind)); setNote(""); setCatTouched(false); setKnown(null); setEditMine(false);
     setQueue(queueRef.current.filter((q) => q.code !== code));
     refreshStatus();
   };
@@ -249,6 +285,9 @@ export default function DictApp() {
     const own = mine.find((b) => b.code === code);
     if (own) return { label: `登録済み:${own.name}`, tone: "known" };
     if (queueRef.current.some((q) => q.code === code)) return { label: "読み取り済み(名前待ち)", tone: "dup" };
+    const { data: listed } = await supabase.rpc("dict_listed_entry", { p_code: code });
+    const le = (Array.isArray(listed) ? listed[0] : null) as { name: string } | null;
+    if (le?.name) return { label: `登録済み(みんなの辞書):${le.name}`, tone: "known" };
     const { hit, slow } = await lookupCode(code);
     const item: QItem = { code, photos: photo ? [photo] : [], name: hit?.name ?? "", kind: (hit?.kind as Kind) ?? "food", fromDict: Boolean(hit), at: Date.now(),
       pack_size: hit?.pack_size ?? null, pack_unit: hit?.pack_unit ?? null };
@@ -358,12 +397,18 @@ export default function DictApp() {
         <h4>このページでやること</h4>
         <p>家にある食品や日用品のバーコードを読み取って、<b>正しい商品名</b>を登録するだけです。集まった名前は「みんなの辞書」になり、アプリでバーコードを読んだときに名前が自動で入るようになります。</p>
 
-        <h4>いちばんラクなやり方(おすすめ)</h4>
+        <h4>登録のしかた</h4>
         <ol>
-          <li><b>「まとめて読み取る」</b>を押して、商品のバーコードを次々にカメラへ。読めたら「ピッ」と鳴り、写真も自動で残ります。
+          <li><b>「読み取って登録」</b>を押して、バーコードをカメラへ。読めたらすぐ番号が入り、名前を調べ始めます。</li>
+          <li>名前が自動で入ったら、合っているか確かめて<b>「登録する」</b>。出てこなければ、メーカー・商品名・内容量を入れて登録します。</li>
+          <li><b>「✅ 登録済み」</b>と出たら、登録しなくてOKです。ほかの人が登録した名前が違うときは<b>「名前が違う」</b>で管理者に知らせてください。</li>
+        </ol>
+
+        <h4>たくさんあるとき</h4>
+        <ol>
+          <li>下の<b>「まとめて読み取る」</b>で、バーコードを次々にカメラへ。読めたら「ピッ」と鳴り、写真も自動で残ります。
             <span className="dict-sub">バーコードの近くに商品名が写らないものは、「表も撮る」でパッケージの表も撮っておくと、あとで分かりやすいです。</span></li>
-          <li>読み終わったら<b>「終わる」</b>。袋詰めの台や家で、<b>「名前を入れる」</b>の一覧に写真つきで並びます。</li>
-          <li>写真を見ながら名前を入れて<b>「登録」</b>。みんなの辞書で名前が分かった商品は、最初から名前が入っているので「登録」を押すだけです。</li>
+          <li>読み終わったら<b>「終わる」</b>。<b>「名前を入れる」</b>の一覧に写真つきで並ぶので、見ながら名前を入れて登録します。</li>
         </ol>
         <p className="dict-small">写真はこのスマホの中だけに保存され、登録すると消えます。サーバーには送りません。</p>
 
@@ -425,23 +470,50 @@ export default function DictApp() {
         <button className="dict-close" onClick={() => setGuideOpen(false)}>わかった、はじめる</button>
       </details>
 
-      <button className="scan-btn dict-scan" onClick={() => setBulk(true)}>
-        <span className="ic"><Ico h={iconSvg("camera", 30)} /></span><span><b>まとめて読み取る</b><small>次々にかざすだけ。名前はあとで</small></span>
+      <button className="scan-btn dict-scan" onClick={() => { setKnown(null); setRep(null); setScanning(true); }}>
+        <span className="ic"><Ico h={iconSvg("camera", 30)} /></span><span><b>読み取って登録</b><small>1つずつ。読んだらすぐ名前を確かめる</small></span>
       </button>
 
-      {queue.length > 0 && (
-        <div className="dict-queue">
-          <h3>名前を入れる({queue.length}件)</h3>
-          <NameRule />
-          <p className="dict-tip">💡 iPhoneは名前の欄をもう一度タップ →「テキストをスキャン」で、パッケージの文字をそのまま入れられます</p>
-          {queue.map((q) => <QCard key={q.code} q={q} cats={catList0} onSave={registerQ} onDrop={dropQ} />)}
-        </div>
-      )}
+      <div className="card dict-form" ref={formRef}>
+        {known ? (
+          <div className={"dict-known" + (known.who === "other" ? " other" : "")}>
+            <div className="dk-mark">✅ 登録済み</div>
+            <b>{known.name}</b>
+            <small>{f.code}・{known.who === "me" ? `あなたが${known.at ? new Date(known.at).toLocaleDateString("ja-JP", { month: "numeric", day: "numeric" }) + "に" : ""}登録` : "ほかの協力者が登録"}</small>
+            {known.who === "me" && !editMine && (
+              <div className="dk-acts">
+                <button className="dk-btn primary" onClick={nextScan}>📷 次を読み取る</button>
+                <button className="dk-btn" onClick={() => setEditMine(true)}>直す</button>
+              </div>
+            )}
+            {known.who === "other" && !rep && (
+              <div className="dk-acts">
+                <button className="dk-btn primary" onClick={nextScan}>📷 次を読み取る</button>
+                <button className="dk-btn" onClick={() => setRep({ suggest: known.name, note: "" })}>名前が違う(管理者に知らせる)</button>
+              </div>
+            )}
+            {known.who === "other" && rep && !rep.sent && (
+              <div className="dk-report">
+                <label>正しい名前<input value={rep.suggest} maxLength={60} onChange={(e) => setRep({ ...rep, suggest: e.target.value })} /></label>
+                <label>ひとこと(なくてもOK)<input value={rep.note} maxLength={200} placeholder="例:内容量が120gではなく100g" onChange={(e) => setRep({ ...rep, note: e.target.value })} /></label>
+                <div className="dk-acts">
+                  <button className="dk-btn primary" disabled={busy} onClick={sendReport}>{busy ? "送信中…" : "管理者に知らせる"}</button>
+                  <button className="dk-btn" onClick={() => setRep(null)}>やめる</button>
+                </div>
+                <p className="dict-small">みんなの辞書の名前は、管理者が確かめてから直します。</p>
+              </div>
+            )}
+            {known.who === "other" && rep?.sent && (
+              <div className="dk-acts">
+                <span className="dk-sent">📮 管理者に知らせました</span>
+                <button className="dk-btn primary" onClick={nextScan}>📷 次を読み取る</button>
+              </div>
+            )}
+          </div>
+        ) : null}
+        {(!known || (known.who === "me" && editMine)) && (<>
 
-      <details className="dict-one" open={oneOpen} onToggle={(e) => setOneOpen((e.target as HTMLDetailsElement).open)}>
-        <summary>1つずつ登録する/番号を手で入れる</summary>
-        <button className="dict-one-scan" onClick={() => setScanning(true)}><Ico h={iconSvg("camera", 20)} /> 1つ読み取る</button>
-      <div className="card dict-form">
+
         {note && <div className="dict-note">{note}</div>}
         <div className="seg">
           <button className={f.kind === "food" ? "on" : ""} onClick={() => { set({ kind: "food", cat: "other", unit: "個" }); setCatTouched(false); }}>食品</button>
@@ -471,16 +543,29 @@ export default function DictApp() {
               </select></label>
           )}
         </div>
-        <button className="save" disabled={busy} onClick={save}>{busy ? "…" : "登録する"}</button>
+        <button className="save" disabled={busy} onClick={save}>{busy ? "…" : known?.who === "me" ? "直して保存" : "登録する"}</button>
+        </>)}
       </div>
-      </details>
+
+      <button className="dict-bulk-btn" onClick={() => setBulk(true)}>
+        <Ico h={iconSvg("camera", 18)} /> たくさんあるとき:まとめて読み取る<small>名前はあとで・写真つき</small>
+      </button>
+
+      {queue.length > 0 && (
+        <div className="dict-queue">
+          <h3>名前を入れる({queue.length}件)</h3>
+          <NameRule />
+          <p className="dict-tip">💡 iPhoneは名前の欄をもう一度タップ →「テキストをスキャン」で、パッケージの文字をそのまま入れられます</p>
+          {queue.map((q) => <QCard key={q.code} q={q} cats={catList0} onSave={registerQ} onDrop={dropQ} />)}
+        </div>
+      )}
 
       {mine.length > 0 && (
         <div className="dict-list">
           <h3>登録した商品</h3>
           {mine.slice(0, 50).map((b) => (
             <div key={b.code} className="dict-item">
-              <button className="dict-edit" onClick={() => { setOneOpen(true); load(b.code); setTimeout(() => document.querySelector(".dict-one")?.scrollIntoView({ behavior: "smooth" }), 50); }}>
+              <button className="dict-edit" onClick={() => load(b.code)}>
                 <b>{b.name}</b><small>{b.code}・{b.kind === "daily" ? "日用品" : "食品"}</small>
               </button>
               <button className={"dict-del" + (delCode === b.code ? " on" : "")} onClick={() => remove(b.code)}>
