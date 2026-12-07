@@ -17,7 +17,7 @@ import Spinner from "./Spinner";
 import DeleteAccount from "./DeleteAccount";
 import { PACK_UNITS } from "./PackFields";
 
-/** バーコード辞書づくり専用の簡易画面(/touroku)。在庫は作らず、バーコードと商品名だけ登録する */
+/** バーコード辞書づくりの簡易画面(/touroku)。在庫は作らず、バーコードと商品名だけ登録する(協力者の登録はすぐ辞書に載る) */
 
 type Form = { code: string; name: string; kind: Kind; cat: string; unit: string; store: Store; pack: string; packUnit: string };
 const empty = (kind: Kind = "food"): Form => ({ code: "", name: "", kind, cat: kind === "daily" ? "d_other" : "other", unit: "個", store: "room", pack: "", packUnit: "箱" });
@@ -344,7 +344,7 @@ export default function DictApp() {
         <button className="dict-out" onClick={() => supabase.auth.signOut()}>ログアウト</button>
       </header>
 
-      <p className="dict-sep">ここで登録した商品は<b>辞書づくり専用</b>です。おうちの在庫や、本体アプリのバーコード登録には入りません。</p>
+      <p className="dict-sep">ここで登録しても、おうちの<b>在庫には入りません</b>。そのかわり、本体アプリでこのバーコードを読むと、ここで登録した名前がすぐ出ます。</p>
 
       <div className="dict-stats">
         <div><b>{status.listed}</b><small>みんなの辞書に<br />載った商品</small></div>
@@ -377,7 +377,7 @@ export default function DictApp() {
         <p>下の「1つずつ登録する」を開くと、1商品ずつ読み取って、その場で名前まで入れられます。バーコードが読めないときは、バーコードの下の数字(13桁など)を手で入れられます。</p>
 
         <h4>名前の書き方(いちばん大事)</h4>
-        <p>ほかの人と<b>同じ書き方</b>になるほど、辞書に早く載ります。名前は<b>「メーカー」「商品名」「内容量・個数」の3つの欄</b>に分けて入れます。つなげた名前は自動で作られます。</p>
+        <p>みんなが<b>同じ書き方</b>にそろえると、辞書が探しやすく、間違いにも気づきやすくなります。名前は<b>「メーカー」「商品名」「内容量・個数」の3つの欄</b>に分けて入れます。つなげた名前は自動で作られます。</p>
         <table className="dict-ex">
           <thead><tr><th>欄</th><th>書くこと</th><th>例</th></tr></thead>
           <tbody>
@@ -412,13 +412,13 @@ export default function DictApp() {
         <h4>よくある質問</h4>
         <dl className="dict-faq">
           <dt>いつ辞書に載るの?</dt>
-          <dd>2つ以上の家庭(人)が同じ名前で登録したときです。1人だけの登録は、ほかの人には見えません。</dd>
+          <dd>ここで登録したら、すぐに載ります(薬を除く)。名前の間違いは、管理者があとから直します。</dd>
           <dt>何が共有されるの?</dt>
-          <dd>バーコードの番号・商品名・カテゴリ・単位・保存方法だけです。誰が登録したか、家の在庫や置き場所は共有されません。</dd>
+          <dd>バーコードの番号・商品名・カテゴリ・単位・保存方法だけです。家の在庫や置き場所は共有されません。誰が登録したかは、ほかの利用者には見えません(管理者は、直すときのために見られます)。</dd>
           <dt>薬は?</dt>
           <dd>日用品の「薬」カテゴリにしたものは、辞書に載りません。</dd>
           <dt>おうちの在庫に入っちゃう?</dt>
-          <dd>入りません。ここは辞書づくり専用で、本体アプリの在庫やバーコード登録とは別になっています。ここで消したり直したりしても、本体には影響しません。</dd>
+          <dd>在庫には入りません。ただ、本体アプリでこのバーコードを読むと、ここで登録した名前がすぐ出ます。ここで直したり消したりすると、それも反映されます。</dd>
           <dt>同じ商品を2回読んだら?</dt>
           <dd>「登録済みの商品です」と出るので、そのままでOKです。</dd>
         </dl>
