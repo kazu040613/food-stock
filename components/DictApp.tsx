@@ -5,7 +5,7 @@ import type { Session } from "@/lib/backend";
 import { isConfigured, api } from "@/lib/backend";
 import { iconSvg } from "@/lib/icons";
 import { cacheDrop, hitLabel, lookupCode, lookupRetry } from "@/lib/dict";
-import { CAT_STORE, FOOD_UNITS, S, guessFoodCat, lookupFood, pickCat } from "@/lib/logic";
+import { CAT_STORE, FOOD_UNITS, guessFoodCat, lookupFood, pickCat } from "@/lib/logic";
 import { DAILY_CATS, DAILY_UNITS, dailyUnitOf, guessDailyCat } from "@/lib/daily";
 import type { Barcode, Category, Kind, Store } from "@/lib/types";
 import Auth from "./Auth";
@@ -15,7 +15,7 @@ import BulkScanner, { type ScanFeedback } from "./BulkScanner";
 import { loadQueue, saveQueue, type QItem } from "@/lib/dictQueue";
 import Spinner from "./Spinner";
 import DeleteAccount from "./DeleteAccount";
-import { PACK_UNITS } from "./PackFields";
+import { CatGrid, KindPick, PackBox, StorePick } from "./DictFields";
 
 /** バーコード辞書づくりの簡易画面(/touroku)。在庫は作らず、バーコードと商品名だけ登録する(協力者の登録はすぐ辞書に載る) */
 
@@ -27,7 +27,6 @@ const packOf = (pack: string, packUnit: string) => {
   return n >= 2 && n <= 1000 ? { pack_size: n, pack_unit: packUnit || "箱" } : { pack_size: null, pack_unit: null };
 };
 const validCode = (c: string) => /^[0-9]{8,14}$/.test(c);
-const STORES: Store[] = ["room", "fridge", "freezer", "vege"];
 const INVITE_KEY = "food-stock-dict-invite";
 type Status = { role: "admin" | "contributor" | "stopped" | "none"; code: string | null; listed: number; mine: number };
 type Contributor = { user_id: string; name: string; invited_by_name: string; active: boolean; is_admin: boolean; votes: number };
@@ -61,20 +60,6 @@ function makeEntry(hid: string, code: string, name: string, kind: Kind, cat: str
   return { household_id: hid, code, name, kind, cat, unit: unit.trim() || "個",
     store: kind === "daily" ? "room" : store, type: kind === "daily" ? "none" : (food?.type ?? "shomi"), ...pack };
 }
-/** 箱・パックのバーコードなら入数 */
-function DictPack({ pack, packUnit, unit, onChange }: { pack: string; packUnit: string; unit: string; onChange: (pack: string, packUnit: string) => void }) {
-  return (
-    <label className="dict-pack">
-      <span>箱・パックなら</span>
-      <select value={packUnit} onChange={(e) => onChange(pack, e.target.value)}>
-        {PACK_UNITS.map((x) => <option key={x} value={x}>{x}</option>)}
-      </select>
-      <input type="number" min={2} inputMode="numeric" value={pack} placeholder="—" onChange={(e) => onChange(e.target.value, packUnit)} />
-      <span>{unit}入り</span>
-    </label>
-  );
-}
-
 export default function DictApp() {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const [hid, setHid] = useState<string | null | undefined>(undefined);
@@ -515,34 +500,20 @@ export default function DictApp() {
 
 
         {note && <div className="dict-note">{note}</div>}
-        <div className="seg">
-          <button className={f.kind === "food" ? "on" : ""} onClick={() => { set({ kind: "food", cat: "other", unit: "個" }); setCatTouched(false); }}>食品</button>
-          <button className={f.kind === "daily" ? "on" : ""} onClick={() => { set({ kind: "daily", cat: guessDailyCat(f.name) ?? "d_other", unit: "個" }); setCatTouched(false); }}>日用品</button>
-        </div>
+        <KindPick kind={f.kind} onChange={(k) => {
+          set(k === "food" ? { kind: "food", cat: "other", unit: "個" } : { kind: "daily", cat: guessDailyCat(f.name) ?? "d_other", unit: "個" });
+          setCatTouched(false);
+        }} />
         <div className="f"><label>バーコードの番号</label>
           <input inputMode="numeric" value={f.code} placeholder="読み取ると自動で入ります"
             onChange={(e) => set({ code: e.target.value.replace(/[^0-9]/g, "") })}
             onBlur={() => { if (validCode(f.code) && !f.name) load(f.code); }} /></div>
         <NameRule />
         <NameParts ref={nameRef} value={f.name} onChange={onName} />
-        <div className="dict-row">
-          <label className="pill-select"><span>カテゴリ:{catList.find((c) => c.id === f.cat)?.name ?? "その他"}</span>
-            <select value={f.cat} onChange={(e) => { set({ cat: e.target.value }); setCatTouched(true); }}>
-              {catList.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select></label>
-          <label className="pill-select"><span>単位:{f.unit}</span>
-            <select value={units.includes(f.unit) ? f.unit : ""} onChange={(e) => set({ unit: e.target.value })}>
-              {!units.includes(f.unit) && <option value="">{f.unit}</option>}
-              {units.map((u) => <option key={u} value={u}>{u}</option>)}
-            </select></label>
-          <DictPack pack={f.pack} packUnit={f.packUnit} unit={f.unit} onChange={(pack, packUnit) => set({ pack, packUnit })} />
-          {f.kind === "food" && (
-            <label className="pill-select"><span>保存:{S[f.store]}</span>
-              <select value={f.store} onChange={(e) => set({ store: e.target.value as Store })}>
-                {STORES.map((s) => <option key={s} value={s}>{S[s]}</option>)}
-              </select></label>
-          )}
-        </div>
+        <CatGrid cats={catList} value={f.cat} onChange={(cat) => { set({ cat }); setCatTouched(true); }} />
+        {f.kind === "food" && <StorePick value={f.store} onChange={(store) => set({ store })} />}
+        <PackBox key={f.code} name={f.name} kind={f.kind} units={units} unit={f.unit} pack={f.pack} packUnit={f.packUnit}
+          onChange={(v) => set(v)} />
         <button className="save" disabled={busy} onClick={save}>{busy ? "…" : known?.who === "me" ? "直して保存" : "登録する"}</button>
         </>)}
       </div>
@@ -651,22 +622,15 @@ function QCard({ q, cats, onSave, onDrop }: {
       {big && <img className="qbig" src={big} alt="" onClick={() => setBig(null)} />}
       <div className="qmeta">{q.code}{q.fromDict ? "・自動で入った名前" : ""}</div>
       <NameParts compact value={name} onChange={(v) => upd(v, kind)} />
-      <div className="dict-row">
-        <span className="seg mini">
-          <button className={kind === "food" ? "on" : ""} onClick={() => upd(name, "food")}>食品</button>
-          <button className={kind === "daily" ? "on" : ""} onClick={() => upd(name, "daily")}>日用品</button>
-        </span>
-        <label className="pill-select"><span>{catList.find((c) => c.id === g.cat)?.name ?? "その他"}</span>
-          <select value={g.cat} onChange={(e) => { setTouched(true); setG({ ...g, cat: e.target.value }); }}>
-            {catList.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select></label>
-        <label className="pill-select"><span>単位:{g.unit}</span>
-          <select value={units.includes(g.unit) ? g.unit : ""} onChange={(e) => { setTouched(true); setG({ ...g, unit: e.target.value }); }}>
-            {!units.includes(g.unit) && <option value="">{g.unit}</option>}
-            {units.map((u) => <option key={u} value={u}>{u}</option>)}
-          </select></label>
-        <DictPack pack={pack} packUnit={packUnit} unit={g.unit} onChange={(a, b) => { setPack(a); setPackUnit(b); }} />
-      </div>
+      <KindPick kind={kind} onChange={(k) => upd(name, k)} />
+      <CatGrid cats={catList} value={g.cat} onChange={(cat) => { setTouched(true); setG((o) => ({ ...o, cat })); }} />
+      {kind === "food" && <StorePick value={g.store} onChange={(store) => { setTouched(true); setG((o) => ({ ...o, store })); }} />}
+      <PackBox name={name} kind={kind} units={units} unit={g.unit} pack={pack} packUnit={packUnit}
+        onChange={(v) => {
+          if (v.pack !== undefined) setPack(v.pack);
+          if (v.packUnit !== undefined) setPackUnit(v.packUnit);
+          if (v.unit !== undefined) { const unit = v.unit; setG((o) => ({ ...o, unit })); }
+        }} />
       <div className="qbtns">
         <button className={"dict-del" + (del ? " on" : "")} onClick={() => (del ? onDrop(q.code) : setDel(true))}>{del ? "もう一度で消す" : "消す"}</button>
         <button className="qsave" disabled={!name.trim() || busy}

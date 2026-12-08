@@ -4,7 +4,9 @@ import { forwardRef, useEffect, useRef, useState } from "react";
 /** 内容量・個数らしい語(パッケージの表記) */
 const UNIT = "ml|mL|ML|l|L|cc|g|kg|mg|cm|mm|m|ｇ|ｍｌ|個|枚|本|袋|包|粒|食|切|切れ|ロール|組|足|錠|回分|個入り?|枚入り?|本入り?|袋入り?|ロール入り?|個パック|本パック|パック|P|p|入り?|cm幅|m巻";
 const NUM = "(約)?[\\d０-９.．]+";
-const SIZE_RE = new RegExp(`^${NUM}\\s*(${UNIT})([×xX*][\\d０-９.．]+\\s*(${UNIT})?)*$`);
+const SIZE = `${NUM}\\s*(${UNIT})([×xX*][\\d０-９.．]+\\s*(${UNIT})?)*`;
+/** 「120g」「20g×6個入」「120g(20g×6個入)」 */
+const SIZE_RE = new RegExp(`^(${SIZE}|[×xX*][\\d０-９.．]+\\s*(${UNIT})?)([(（]${SIZE}[)）])?$`);
 
 /** よく見るメーカー・ブランド名(先頭にあればメーカーとして扱う) */
 export const MAKERS = new Set([
