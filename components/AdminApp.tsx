@@ -13,7 +13,7 @@ type Day = { day: string; n: number };
 type Health = { cron_active: boolean | null; cron_last_run: string | null; cron_last_status: string | null; http_status: number | null; http_at: string | null; http_error: string | null } | null;
 type Stats = {
   households: number; households_active7: number; members: number; users: number | null; users_new14: Day[];
-  items_food: number; items_daily: number; items_new7: number; items_new14: Day[]; shopping_open: number;
+  items_food: number; items_daily: number; items_new7_food: number; items_new7_daily: number; items_new14: Day[]; shopping_open: number;
   barcodes: number; dict_codes: number; dict_listed: number; dict_entries: number; contributors: number;
   push_subs: number; push_sent_today: number; jan_found: number; jan_not_found: number; jan_calls24: number; reports_open?: number;
   households_using: number; push_households: number; features30: Partial<Record<"shopping" | "cook" | "daily" | "freeze", number>>;
@@ -261,8 +261,8 @@ export default function AdminApp() {
         <div className="adm-grid">
           <Num label="家庭" value={s.households} sub={`7日以内に動きあり ${fmt(s.households_active7)}`} color="#2fd08a" />
           <Num label="利用者" value={s.users ?? s.members} sub={`家庭メンバー ${fmt(s.members)}`} color="#3fc6ff" />
-          <Num label="食品" value={s.items_food} sub={`7日で＋${fmt(s.items_new7)}`} color="#ffb547" />
-          <Num label="日用品" value={s.items_daily} color="#c58bff" />
+          <Num label="食品" value={s.items_food} sub={`7日で＋${fmt(s.items_new7_food)}`} color="#ffb547" />
+          <Num label="日用品" value={s.items_daily} sub={`7日で＋${fmt(s.items_new7_daily)}`} color="#c58bff" />
         </div>
         <div className="adm-charts">
           <div className="adm-card">
