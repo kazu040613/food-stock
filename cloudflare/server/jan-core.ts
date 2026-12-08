@@ -29,7 +29,7 @@ export type Result =
 export function fromApi(p: ApiProduct): Result {
   const name = (p.displayName || [p.maker, p.name].filter(Boolean).join(" ")).trim().replace(/\s+/g, " ");
   if (!name) return { found: false, reason: "not_found" };
-  return { found: true, name: name.slice(0, 60), maker: (p.maker ?? "").trim(), genre: (p.genre ?? "").trim() };
+  return { found: true, name: name.slice(0, 80), maker: (p.maker ?? "").trim(), genre: (p.genre ?? "").trim() };
 }
 
 /** API のエラー → アプリで使う形 */

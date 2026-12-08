@@ -22,7 +22,7 @@ export async function syncVotes(db: D1Database, source: "home" | "dict", keys: {
     const r = await db.prepare(`select * from ${table} where household_id = ? and code = ?`).bind(k.household_id, k.code)
       .first<Record<string, unknown> & { name: string; cat: string }>();
     const name = r ? String(r.name).trim() : "";
-    if (!r || !isJanLike(k.code) || name.length < 1 || name.length > 60 || r.cat === "d_med") {
+    if (!r || !isJanLike(k.code) || name.length < 1 || name.length > 80 || r.cat === "d_med") {
       await db.prepare("delete from barcode_votes where code = ? and household_id = ? and source = ?").bind(k.code, k.household_id, source).run();
       continue;
     }

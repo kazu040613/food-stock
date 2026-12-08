@@ -494,7 +494,7 @@ export default function DictApp() {
             )}
             {known.who === "other" && rep && !rep.sent && (
               <div className="dk-report">
-                <label>正しい名前<input value={rep.suggest} maxLength={60} onChange={(e) => setRep({ ...rep, suggest: e.target.value })} /></label>
+                <label>正しい名前<input value={rep.suggest} maxLength={80} onChange={(e) => setRep({ ...rep, suggest: e.target.value })} /></label>
                 <label>ひとこと(なくてもOK)<input value={rep.note} maxLength={200} placeholder="例:内容量が120gではなく100g" onChange={(e) => setRep({ ...rep, note: e.target.value })} /></label>
                 <div className="dk-acts">
                   <button className="dk-btn primary" disabled={busy} onClick={sendReport}>{busy ? "送信中…" : "管理者に知らせる"}</button>

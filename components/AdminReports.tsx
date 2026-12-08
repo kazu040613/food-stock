@@ -146,7 +146,7 @@ export default function AdminReports() {
             {cur.status === "open" && (
               <div className="adm-edit">
                 <label>直す名前(必要なら書きかえてから)
-                  <input value={name} maxLength={60} onChange={(e) => setName(e.target.value)} disabled={!aal2 || busy} />
+                  <input value={name} maxLength={80} onChange={(e) => setName(e.target.value)} disabled={!aal2 || busy} />
                 </label>
                 <div className="adm-acts">
                   <button className="adm-btn primary" disabled={!aal2 || busy} onClick={() => resolve(true)}>

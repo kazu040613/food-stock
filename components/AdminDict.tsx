@@ -127,7 +127,7 @@ export default function AdminDict({ canEdit, log, tick, total }: Props) {
 
             {open === x.code && r && (
               <div className="adm-edit">
-                <label>名前<input value={form.name} maxLength={60} onChange={(e) => setForm({ ...form, name: e.target.value })} disabled={!canEdit} /></label>
+                <label>名前<input value={form.name} maxLength={80} onChange={(e) => setForm({ ...form, name: e.target.value })} disabled={!canEdit} /></label>
                 <div className="adm-seg">
                   {[["food", "食品"], ["daily", "日用品"]].map(([k, n]) => (
                     <button key={k} className={form.kind === k ? "on" : ""} disabled={!canEdit}

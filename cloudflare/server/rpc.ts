@@ -73,7 +73,7 @@ async function adminDictSet(c: Ctx, a: Args) {
   const n = str(a.p_name).replace(/\s+/g, " ").trim();
   const kind = a.p_kind == null ? "food" : str(a.p_kind);
   if (!isJanLike(code)) throw new ApiError("bad code");
-  if (n.length < 1 || n.length > 60) throw new ApiError("bad name");
+  if (n.length < 1 || n.length > 80) throw new ApiError("bad name");
   if (!["food", "daily"].includes(kind)) throw new ApiError("bad kind");
   if (a.p_store != null && !["fridge", "freezer", "vege", "room"].includes(str(a.p_store))) throw new ApiError("bad store");
   await overrideWrite(c.db, code, "edit", {
@@ -235,7 +235,7 @@ export const RPC: Record<string, (c: Ctx, a: Args) => Promise<unknown>> = {
     const s = str(a.p_suggest).replace(/\s+/g, " ").trim();
     const note = str(a.p_note).trim() || null;
     if (!isJanLike(code)) throw new ApiError("bad code");
-    if (s.length < 1 || s.length > 60) throw new ApiError("bad name");
+    if (s.length < 1 || s.length > 80) throw new ApiError("bad name");
     if (note && note.length > 200) throw new ApiError("bad note");
     const e = await effective(c.db, code);
     if (!e || e.reason === "hidden") throw new ApiError("not listed");
