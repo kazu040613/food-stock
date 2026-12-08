@@ -160,3 +160,13 @@ test("商品データベースのメーカー名で名前を分ける", () => {
   learnMaker("A B"); // 空白を含むものは覚えない
   assert.equal(splitName("A B 商品").maker, "A"); // 3語なので先頭がメーカー(従来どおり)
 });
+
+test("内容量の単位ボタン:数字に合わない単位は出さない", async () => {
+  const { unitsFor } = await import("../components/NameParts");
+  assert.deepEqual(unitsFor("1000"), ["ml", "g", "枚"]);
+  assert.deepEqual(unitsFor("1.5"), ["L", "kg"]);
+  assert.deepEqual(unitsFor("3"), ["L", "g", "kg", "個", "枚", "本", "個パック"]);
+  assert.deepEqual(unitsFor("500"), ["ml", "g", "枚"]);
+  assert.deepEqual(unitsFor("12"), ["ml", "L", "g", "kg", "個", "枚", "本", "個パック"]);
+  assert.deepEqual(unitsFor("１"), ["L", "g", "kg", "個", "枚", "本"]);
+});

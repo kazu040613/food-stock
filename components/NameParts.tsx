@@ -43,7 +43,25 @@ export function splitName(name: string): Parts {
   return { maker, product: t.join(" "), size: sz.join(" ") };
 }
 
-const UNITS = ["ml", "L", "g", "kg", "個", "枚", "本", "個パック"];
+/** 単位ボタン。数字ごとに、ありえる範囲の単位だけ出す(例:「1000」に kg・L・個パックは出さない) */
+const UNITS: { u: string; min: number; max: number; dec?: boolean }[] = [
+  { u: "ml", min: 5, max: 5000 },
+  { u: "L", min: 0.1, max: 20, dec: true },
+  { u: "g", min: 1, max: 5000 },
+  { u: "kg", min: 0.1, max: 30, dec: true },
+  { u: "個", min: 1, max: 100 },
+  { u: "枚", min: 1, max: 1000 },
+  { u: "本", min: 1, max: 48 },
+  { u: "個パック", min: 2, max: 24 },
+];
+
+/** 入れた数字に合う単位(数字がまだなら全部) */
+export function unitsFor(num: string): string[] {
+  const n = Number(num.normalize("NFKC"));
+  if (!num || !Number.isFinite(n)) return UNITS.map((x) => x.u);
+  const dec = !Number.isInteger(n);
+  return UNITS.filter((x) => n >= x.min && n <= x.max && (!dec || x.dec)).map((x) => x.u);
+}
 
 /** 商品名を「メーカー/商品名/内容量・個数」に分けて入れる欄。結果は1つの名前にまとめて返す */
 const NameParts = forwardRef<HTMLInputElement, { value: string; onChange: (name: string) => void; compact?: boolean; noPreview?: boolean;
@@ -77,7 +95,7 @@ const NameParts = forwardRef<HTMLInputElement, { value: string; onChange: (name:
           <input value={p.size} placeholder="例:1000ml / 60g(数字だけでも可)" autoComplete="off" onChange={(e) => set({ size: e.target.value })} />
         </label>
         {/^[\d０-９.．]+$/.test(p.size.trim()) && <div className="np-units">
-          {UNITS.map((u) => (
+          {unitsFor(num).map((u) => (
             <button key={u} type="button" disabled={!num} className={num && p.size === num + u ? "on" : ""}
               onClick={() => set({ size: num + u })}>{num || "◯"}{u}</button>
           ))}
