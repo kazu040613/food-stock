@@ -11,7 +11,7 @@
     {
       "binding": "DB",
       "database_name": "kaioki",
-      "database_id": "REPLACE_WITH_D1_DATABASE_ID",
+      "database_id": "592b04e5-d0b8-47fc-8ecd-533a7e787108",
       "migrations_dir": "cloudflare/migrations"
     }
   ],
