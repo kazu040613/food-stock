@@ -25,7 +25,8 @@ test("パスワードの再設定", async () => {
       const sc = res.headers.get("set-cookie");
       return { status: res.status, data: j.data ?? null, error: j.error ?? null, cookie: sc ? sc.split(";")[0] : null };
     };
-    const su = await req(null, "/api/auth/signup", { email: "r@example.com", password: "old-pass", display_name: "R" });
+    // 確認メールなしで登録しておく(キーなし)
+    const su = await req(null, "/api/auth/signup", { email: "r@example.com", password: "old-pass", display_name: "R" }, { DB: db });
     const other = await req(null, "/api/auth/login", { email: "r@example.com", password: "old-pass" });
     assert.ok(su.cookie && other.cookie);
 
@@ -90,7 +91,7 @@ test("パスワードの再設定", async () => {
 
     // 送信に失敗したら知らせる
     mailOk = false;
-    await req(null, "/api/auth/signup", { email: "s@example.com", password: "xxxxxx" });
+    await req(null, "/api/auth/signup", { email: "s@example.com", password: "xxxxxx" }, { DB: db });
     assert.equal((await req(null, "/api/auth/recover", { email: "s@example.com" })).status, 502);
   } finally {
     globalThis.fetch = realFetch;

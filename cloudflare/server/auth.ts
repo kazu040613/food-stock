@@ -104,34 +104,137 @@ export const publicSession = (s: Session) => ({
 /* ---------- 登録・ログイン・ログアウト ---------- */
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export async function signUp(db: D1Database, email: string, password: string, displayName: string) {
+const CONFIRM_HOURS = 24;
+
+/** 確認のあと開く画面(招待の合言葉つき)。決まった形だけ通す */
+export function safeNext(next: unknown) {
+  const n = String(next ?? "");
+  return /^\/(touroku)?(\?(invite|c)=[A-Za-z0-9_-]{1,40})?$/.test(n) ? n : "/";
+}
+
+/** メールを送ってよいか(同じメールに1時間に3回まで・全体で1時間に100回まで)。数えたら true */
+async function mayMail(db: D1Database, kind: string, email: string) {
+  if (await tooMany(db, `${kind}:${email}`, 3, 60) || await tooMany(db, "mail", 100, 60)) return false;
+  await db.batch([noteFailStmt(db, `${kind}:${email}`), noteFailStmt(db, "mail")]);
+  return true;
+}
+
+/** 確認メールを送る(前のリンクは使えなくする) */
+async function sendConfirm(env: Env, userId: string, email: string, appUrl: string, next: string) {
+  const db = env.DB;
+  const token = b64u.enc(crypto.getRandomValues(new Uint8Array(32)));
+  const exp = new Date(Date.now() + CONFIRM_HOURS * 3600_000).toISOString();
+  await db.batch([
+    db.prepare("delete from email_confirmations where user_id = ?").bind(userId),
+    db.prepare("insert into email_confirmations (id, user_id, expires_at) values (?, ?, ?)").bind(await sha256hex(token), userId, exp),
+  ]);
+  const link = `${appUrl.replace(/\/+$/, "")}/confirm?next=${encodeURIComponent(safeNext(next))}#${token}`;
+  await sendMail(env, email, "【かいおき】メールアドレスの確認",
+    `かいおき にご登録いただきありがとうございます。\n\n` +
+    `下のリンクを開くと、登録が完了します。\n${link}\n\n` +
+    `・このリンクは${CONFIRM_HOURS}時間だけ使えます。\n` +
+    `・心あたりがないときは、このメールは消してください。登録は完了しません。\n\n` +
+    `かいおき(MJ Works)`);
+  return token;
+}
+
+/**
+ * 登録する。メールを送れるとき(RESEND_API_KEY がある)は確認メールを送り、ログインはしない(null を返す)。
+ * 送れないとき(テスト・準備前)は、今までどおりすぐログインする(合言葉を返す)
+ */
+export async function signUp(env: Env, email: string, password: string, displayName: string, appUrl = "", next = "/") {
+  const db = env.DB;
   email = String(email ?? "").trim().toLowerCase();
   password = String(password ?? "");
   if (!EMAIL_RE.test(email) || email.length > 254) throw new ApiError("Unable to validate email address: invalid format", 400);
   if (password.length < 6) throw new ApiError("Password should be at least 6 characters.", 422);
   if (password.length > 200) throw new ApiError("Password is too long", 422);
   if (await tooMany(db, "signup", 30, 60)) throw new ApiError("Email rate limit exceeded", 429);
-  const exists = await db.prepare("select 1 from users where email = ?").bind(email).first();
-  if (exists) throw new ApiError("User already registered", 422);
-  const id = uuid();
+  const name = String(displayName ?? "").trim().slice(0, 40);
+  const confirm = Boolean(env.RESEND_API_KEY);
+  const exists = await db.prepare("select id, email_verified_at from users where email = ?").bind(email).first<{ id: string; email_verified_at: string | null }>();
+  if (exists?.email_verified_at || (exists && !confirm)) throw new ApiError("User already registered", 422);
+  if (confirm && !(await mayMail(db, "confirm", email))) throw new ApiError("Email rate limit exceeded", 429);
+  const hash = await hashPassword(password);
+  let id: string;
+  if (exists) {
+    // 確認がまだの登録:あとから登録した内容で上書きし、確認メールを送りなおす
+    // (他人のメールで先に登録されても、本人が使えなくならないように)
+    id = exists.id;
+    await db.batch([
+      db.prepare("update users set password_hash = ?, display_name = ? where id = ?").bind(hash, name, id),
+      db.prepare("delete from sessions where user_id = ?").bind(id),
+      noteFailStmt(db, "signup"),
+    ]);
+  } else {
+    id = uuid();
+    await db.batch([
+      db.prepare("insert into users (id, email, password_hash, display_name, last_sign_in_at, email_verified_at) values (?, ?, ?, ?, ?, ?)")
+        .bind(id, email, hash, name, confirm ? null : nowIso(), confirm ? null : nowIso()),
+      noteFailStmt(db, "signup"),
+    ]);
+  }
+  if (!confirm) return createSession(db, id);
+  try {
+    await sendConfirm(env, id, email, appUrl, next);
+  } catch (e) {
+    // 送れなかった新しい登録は残さない(もう一度登録しなおせるように)
+    if (!exists) await db.prepare("delete from users where id = ? and email_verified_at is null").bind(id).run();
+    throw e;
+  }
+  return null;
+}
+
+/** 確認メールを送りなおす(パスワードが合っている人だけ。合っていなくても同じ返事) */
+export async function resendConfirm(env: Env, email: string, password: string, appUrl: string, next: string) {
+  const db = env.DB;
+  email = String(email ?? "").trim().toLowerCase();
+  if (!env.RESEND_API_KEY) throw new ApiError("Email sending is not configured", 503, "mail_not_ready");
+  const k = "login:" + email;
+  if (await tooMany(db, k, 10, 15)) throw new ApiError("Too many requests. For security purposes, please wait.", 429);
+  const u = await db.prepare("select id, password_hash, email_verified_at from users where email = ?").bind(email)
+    .first<{ id: string; password_hash: string; email_verified_at: string | null }>();
+  if (!u || !(await checkPassword(String(password ?? ""), u.password_hash)).ok) {
+    await noteFail(db, k);
+    throw new ApiError("Invalid login credentials", 400);
+  }
+  if (u.email_verified_at) return null;
+  if (!(await mayMail(db, "confirm", email))) throw new ApiError("Email rate limit exceeded", 429);
+  return sendConfirm(env, u.id, email, appUrl, next);
+}
+
+/** 確認メールのリンクを開いた:確認済みにして、この端末でログインする */
+export async function confirmEmail(db: D1Database, token: string) {
+  token = String(token ?? "");
+  if (await tooMany(db, "confirmlink", 50, 15)) throw new ApiError("Too many requests. For security purposes, please wait.", 429);
+  const id = token && token.length <= 100 ? await sha256hex(token) : "";
+  const r = id ? await db.prepare("select user_id, expires_at from email_confirmations where id = ?").bind(id).first<{ user_id: string; expires_at: string }>() : null;
+  if (!r || Date.parse(r.expires_at) <= Date.now()) {
+    await noteFail(db, "confirmlink");
+    throw new ApiError("Confirmation link is invalid or has expired", 400, "confirm_invalid");
+  }
+  const del = await db.prepare("delete from email_confirmations where id = ?").bind(id).run();
+  if (!del.meta?.changes) throw new ApiError("Confirmation link is invalid or has expired", 400, "confirm_invalid");
   await db.batch([
-    db.prepare("insert into users (id, email, password_hash, display_name, last_sign_in_at) values (?, ?, ?, ?, ?)")
-      .bind(id, email, await hashPassword(password), String(displayName ?? "").trim().slice(0, 40), nowIso()),
-    db.prepare("insert into auth_attempts (k) values ('signup')"),
+    db.prepare("update users set email_verified_at = coalesce(email_verified_at, ?), last_sign_in_at = ? where id = ?").bind(nowIso(), nowIso(), r.user_id),
+    db.prepare("delete from email_confirmations where user_id = ?").bind(r.user_id),
   ]);
-  return createSession(db, id);
+  return createSession(db, r.user_id);
 }
 
 export async function signIn(db: D1Database, email: string, password: string) {
   email = String(email ?? "").trim().toLowerCase();
   const k = "login:" + email;
   if (await tooMany(db, k, 10, 15)) throw new ApiError("Too many requests. For security purposes, please wait.", 429);
-  const u = await db.prepare("select id, password_hash from users where email = ?").bind(email).first<{ id: string; password_hash: string }>();
+  const u = await db.prepare("select id, password_hash, email_verified_at from users where email = ?").bind(email)
+    .first<{ id: string; password_hash: string; email_verified_at: string | null }>();
   const res = u ? await checkPassword(String(password ?? ""), u.password_hash) : { ok: false, needsRehash: false };
   if (!u || !res.ok) {
     await noteFail(db, k);
     throw new ApiError("Invalid login credentials", 400);
   }
+  // パスワードが合っていても、メールの確認がまだならログインできない
+  if (!u.email_verified_at) throw new ApiError("Email not confirmed", 400, "email_not_confirmed");
   const upd = res.needsRehash
     ? db.prepare("update users set password_hash = ?, last_sign_in_at = ? where id = ?").bind(await hashPassword(password), nowIso(), u.id)
     : db.prepare("update users set last_sign_in_at = ? where id = ?").bind(nowIso(), u.id);
@@ -153,11 +256,7 @@ export async function requestReset(env: Env, email: string, appUrl: string): Pro
   email = String(email ?? "").trim().toLowerCase();
   if (!EMAIL_RE.test(email) || email.length > 254) throw new ApiError("Unable to validate email address: invalid format", 400);
   if (!env.RESEND_API_KEY) throw new ApiError("Email sending is not configured", 503, "mail_not_ready");
-  // 同じメールには1時間に3回まで・全体で1時間に100回まで
-  if (await tooMany(db, "reset:" + email, 3, 60) || await tooMany(db, "reset", 100, 60)) {
-    throw new ApiError("Email rate limit exceeded", 429);
-  }
-  await db.batch([noteFailStmt(db, "reset:" + email), noteFailStmt(db, "reset")]);
+  if (!(await mayMail(db, "reset", email))) throw new ApiError("Email rate limit exceeded", 429);
   const u = await db.prepare("select id from users where email = ?").bind(email).first<{ id: string }>();
   if (!u) return null;
   const token = b64u.enc(crypto.getRandomValues(new Uint8Array(32)));
@@ -201,7 +300,10 @@ export async function resetPassword(db: D1Database, token: string, password: str
   const del = await db.prepare("delete from password_resets where id = ?").bind(id).run();
   if (!del.meta?.changes) throw new ApiError("Reset link is invalid or has expired", 400, "reset_invalid");
   await db.batch([
-    db.prepare("update users set password_hash = ?, last_sign_in_at = ? where id = ?").bind(await hashPassword(password), nowIso(), r.user_id),
+    // リンクを開けた = メールを受け取れる人なので、確認もすんだことにする
+    db.prepare("update users set password_hash = ?, last_sign_in_at = ?, email_verified_at = coalesce(email_verified_at, ?) where id = ?")
+      .bind(await hashPassword(password), nowIso(), nowIso(), r.user_id),
+    db.prepare("delete from email_confirmations where user_id = ?").bind(r.user_id),
     db.prepare("delete from sessions where user_id = ?").bind(r.user_id),
     db.prepare("delete from password_resets where user_id = ?").bind(r.user_id),
   ]);

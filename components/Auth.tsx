@@ -13,6 +13,7 @@ const ERRORS: [RegExp, string][] = [
   [/Password should be at least/i, "パスワードは6文字以上にしてください"],
   [/weak|pwned|easy to guess/i, "このパスワードは推測されやすいので、別のものにしてください"],
   [/Email not confirmed/i, "メールアドレスの確認がまだです。届いたメールのリンクを開いてから、ログインしてください"],
+  [/Confirmation link is invalid/i, "このリンクは使えません。期限(24時間)が過ぎたか、すでに使われています"],
   [/invalid.*email|Unable to validate email|email address.*invalid/i, "メールアドレスの形が正しくないようです"],
   [/Email address not authorized/i, "今はこのメールアドレスに確認メールを送れません。時間をおいて試すか、招待してくれた人に知らせてください"],
   [/rate limit|too many|security purposes/i, "短い時間に何度も試したため、少し待つ必要があります。数分後にもう一度試してください"],
@@ -21,6 +22,18 @@ const ERRORS: [RegExp, string][] = [
   [/Failed to send email/i, "メールを送れませんでした。時間をおいてもう一度試してください"],
   [/fetch|network|Failed to/i, "通信できませんでした。電波のよいところで、もう一度試してください"],
 ];
+/** 確認メールのリンクを開いたあとにもどる画面(招待の合言葉もいっしょに) */
+function returnTo() {
+  try {
+    if (window.location.pathname.startsWith("/touroku")) {
+      const c = localStorage.getItem("food-stock-dict-invite");
+      return "/touroku" + (c ? `?c=${encodeURIComponent(c)}` : "");
+    }
+    const inv = localStorage.getItem("food-stock-pending-invite");
+    return "/" + (inv ? `?invite=${encodeURIComponent(inv)}` : "");
+  } catch { return "/"; }
+}
+
 export const ja = (m: string) => ERRORS.find(([re]) => re.test(m))?.[1] ?? "うまくいきませんでした。時間をおいてもう一度試してください";
 
 export default function Auth({ hasInvite, title, lead }: { hasInvite: boolean; title?: string; lead?: string }) {
@@ -34,11 +47,12 @@ export default function Auth({ hasInvite, title, lead }: { hasInvite: boolean; t
   const [info, setInfo] = useState("");
   const [busy, setBusy] = useState(false);
   const [iosSafari, setIosSafari] = useState(false);
+  const [unconfirmed, setUnconfirmed] = useState(false); // 確認メールを送りなおすボタンを出す
   useEffect(() => { setIosSafari(isIOS() && !isStandalone()); }, []);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setErr(""); setInfo("");
+    setErr(""); setInfo(""); setUnconfirmed(false);
     if (mode === "forgot") {
       setBusy(true);
       const r = await api.auth.resetPasswordForEmail(email.trim());
@@ -51,12 +65,27 @@ export default function Auth({ hasInvite, title, lead }: { hasInvite: boolean; t
     setBusy(true);
     const res = mode === "login"
       ? await api.auth.signInWithPassword({ email: email.trim(), password })
-      : await api.auth.signUp({ email: email.trim(), password, options: { data: { display_name: name.trim() } } });
+      : await api.auth.signUp({ email: email.trim(), password, options: { data: { display_name: name.trim() }, next: returnTo() } });
     setBusy(false);
-    if (res.error) { setErr(ja(res.error.message)); return; }
-    if (mode === "signup" && !res.data.session) {
-      setInfo("確認メールを送りました。メールのリンクを開くと登録が完了します。届かないときは迷惑メールフォルダも見てください。");
+    if (res.error) {
+      setErr(ja(res.error.message));
+      if (/Email not confirmed/i.test(res.error.message)) setUnconfirmed(true);
+      return;
     }
+    if (mode === "signup" && !res.data.session) {
+      setMode("login");
+      setInfo("確認メールを送りました。メールのリンクを開くと登録が完了します(24時間以内)。届かないときは迷惑メールフォルダも見てください。");
+    }
+  };
+
+  const resend = async () => {
+    setErr(""); setInfo("");
+    setBusy(true);
+    const r = await api.auth.resendConfirmation({ email: email.trim(), password, next: returnTo() });
+    setBusy(false);
+    if (r.error) { setErr(ja(r.error.message)); return; }
+    setUnconfirmed(false);
+    setInfo("確認メールをもう一度送りました。メールのリンクを開いてから、ログインしてください。届かないときは迷惑メールフォルダも見てください。");
   };
 
   return (
@@ -66,7 +95,7 @@ export default function Auth({ hasInvite, title, lead }: { hasInvite: boolean; t
         <h1>{title ?? "かいおき"}</h1>
         <p className="lead">{lead ?? (hasInvite ? "家族から招待されています。\nアカウントを作ると同じストックを使えます。" : "家族みんなで、食品の期限とストックを管理")}</p>
         {mode !== "forgot" && <div className="seg">
-          <button type="button" className={mode === "login" ? "on" : ""} onClick={() => { setMode("login"); setErr(""); setInfo(""); }}>ログイン</button>
+          <button type="button" className={mode === "login" ? "on" : ""} onClick={() => { setMode("login"); setErr(""); setInfo(""); setUnconfirmed(false); }}>ログイン</button>
           <button type="button" className={mode === "signup" ? "on" : ""} onClick={() => { setMode("signup"); setErr(""); setInfo(""); }}>はじめての方</button>
         </div>}
         {err && <div className="err">{err}</div>}
@@ -96,6 +125,9 @@ export default function Auth({ hasInvite, title, lead }: { hasInvite: boolean; t
           </label>
         )}
         <button className="save" disabled={busy}>{busy ? "…" : mode === "login" ? "ログイン" : mode === "signup" ? "アカウントを作る" : "再設定のメールを送る"}</button>
+        {mode === "login" && unconfirmed && (
+          <button type="button" className="save" style={{ marginTop: 8, background: "var(--sub)" }} disabled={busy} onClick={resend}>確認メールをもう一度送る</button>
+        )}
         {mode === "login" && (
           <p className="auth-note"><a href="#" onClick={(e) => { e.preventDefault(); setMode("forgot"); setErr(""); setInfo(""); }}>パスワードを忘れたとき</a></p>
         )}

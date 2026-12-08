@@ -128,8 +128,17 @@ const auth = {
     return { data: { subscription: { unsubscribe: () => { listeners.delete(cb); } } } };
   },
   signInWithPassword: async (p: { email: string; password: string }) => afterLogin(await call("/api/auth/login", p)),
-  signUp: async (p: { email: string; password: string; options?: { data?: { display_name?: string } } }) =>
-    afterLogin(await call("/api/auth/signup", { email: p.email, password: p.password, display_name: p.options?.data?.display_name ?? "" })),
+  /** 登録する。メールの確認が必要なときは session が null で返る(確認メールが届く) */
+  async signUp(p: { email: string; password: string; options?: { data?: { display_name?: string }; next?: string } }) {
+    const r = await call<{ confirm?: boolean } | null>("/api/auth/signup",
+      { email: p.email, password: p.password, display_name: p.options?.data?.display_name ?? "", next: p.options?.next ?? "/" });
+    if (!r.error && r.data?.confirm) return { data: { session: null, user: null }, error: null };
+    return afterLogin(r);
+  },
+  /** 確認メールを送りなおしてもらう */
+  resendConfirmation: (p: { email: string; password: string; next?: string }) => call("/api/auth/confirm/resend", p),
+  /** 確認メールのリンクの合言葉で、確認を終えてログインする */
+  confirmEmail: async (token: string) => afterLogin(await call("/api/auth/confirm", { token })),
   /** パスワード再設定のメールを送ってもらう */
   resetPasswordForEmail: (email: string) => call("/api/auth/recover", { email }),
   /** メールのリンクの合言葉が使えるか */

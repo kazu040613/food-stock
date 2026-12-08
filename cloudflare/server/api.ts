@@ -38,7 +38,17 @@ export async function handleApi(req: Request, env: Env): Promise<Response> {
 
     /* ----- ログインなしで使えるもの ----- */
     if (path === "/api/auth/signup") {
-      const token = await auth.signUp(db, String(b.email ?? ""), String(b.password ?? ""), String(b.display_name ?? ""));
+      const token = await auth.signUp(env, String(b.email ?? ""), String(b.password ?? ""), String(b.display_name ?? ""), env.APP_URL || url.origin, auth.safeNext(b.next));
+      // メールの確認が必要なときは、まだログインしない
+      if (!token) return ok({ confirm: true });
+      return ok(null, { "set-cookie": auth.sessionCookie(token, secure) });
+    }
+    if (path === "/api/auth/confirm/resend") {
+      await auth.resendConfirm(env, String(b.email ?? ""), String(b.password ?? ""), env.APP_URL || url.origin, auth.safeNext(b.next));
+      return ok(null);
+    }
+    if (path === "/api/auth/confirm") {
+      const token = await auth.confirmEmail(db, String(b.token ?? ""));
       return ok(null, { "set-cookie": auth.sessionCookie(token, secure) });
     }
     if (path === "/api/auth/login") {

@@ -102,5 +102,8 @@ export async function cleanup(db: D1Database) {
     db.prepare("delete from jan_calls where at < ?").bind(ago(10 * 60_000)),
     db.prepare("delete from mfa_factors where status = 'unverified' and created_at < ?").bind(ago(86400_000)),
     db.prepare("delete from password_resets where expires_at < ?").bind(nowIso()),
+    db.prepare("delete from email_confirmations where expires_at < ?").bind(nowIso()),
+    // 7日たっても確認されなかった登録は消す(ログインできないので、ほかのデータは無い)
+    db.prepare("delete from users where email_verified_at is null and created_at < ?").bind(ago(7 * 86400_000)),
   ]);
 }

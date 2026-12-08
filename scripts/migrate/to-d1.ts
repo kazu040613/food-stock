@@ -13,7 +13,7 @@ type ColType = "text" | "int" | "real" | "bool" | "json" | "time";
 const TIME = new Set(["created_at", "updated_at", "joined_at", "fetched_at", "at", "resolved_at", "last_sign_in_at"]);
 const cols = (s: string) => Object.fromEntries(s.trim().split(/\s+/).map((x) => { const [k, t] = x.split(":"); return [k, (t ?? "text") as ColType]; }));
 const PRIVATE: Record<string, Record<string, ColType>> = {
-  users: cols("id email password_hash display_name created_at last_sign_in_at"),
+  users: cols("id email password_hash display_name created_at last_sign_in_at email_verified_at"),
   app_config: cols("key value"),
   barcode_votes: cols("code household_id source name nkey kind cat store type unit est:int pack_size:int pack_unit created_at updated_at"),
   dict_contributors: cols("user_id invite_code invited_by is_admin:bool active:bool created_at"),
@@ -63,7 +63,7 @@ export function toSql(dump: Record<string, Row[]>) {
     let rows = (dump[t] ?? []) as Row[];
     if (t === "app_owner") rows = rows.map((r) => ({ ...r, id: 1 }));
     if (t === "barcode_votes") rows = rows.map((r) => ({ ...r, nkey: nkey(String(r.name)), created_at: r.created_at ?? r.updated_at }));
-    if (t === "users") rows = rows.map((r) => ({ ...r, password_hash: r.password_hash || "!" })); // パスワードが無い人はログイン不可
+    if (t === "users") rows = rows.map((r) => ({ ...r, password_hash: r.password_hash || "!", email_verified_at: r.created_at })); // パスワードが無い人はログイン不可。移した人は確認済み
     counts[t] = rows.length;
     for (const r of rows) {
       const keys = Object.keys(c).filter((k) => k in r);
