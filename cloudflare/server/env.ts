@@ -23,4 +23,10 @@ export interface Env {
   JAN_API_BASE?: string;
   /** 定期チェック用(scripts/health.mjs)の合言葉。Cloudflare の Secrets に置く。無ければ health は使えない */
   HEALTH_TOKEN?: string;
+  /** メール送信(Resend)のキー。Cloudflare の Secrets に置く。無ければパスワード再設定のメールは送れない */
+  RESEND_API_KEY?: string;
+  /** 送り元(例:かいおき <no-reply@mj-works.jp>)。wrangler.jsonc の vars */
+  MAIL_FROM?: string;
+  /** メールに書くアプリのURL(例:https://kaioki.mj-works.jp)。無ければ届いたリクエストのURL */
+  APP_URL?: string;
 }

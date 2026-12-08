@@ -15,6 +15,8 @@
       "migrations_dir": "cloudflare/migrations"
     }
   ],
+  // メール(パスワード再設定)の送り元と、メールに書くアプリのURL。送信のキー RESEND_API_KEY は Secrets に置く
+  "vars": { "MAIL_FROM": "かいおき <no-reply@mj-works.jp>", "APP_URL": "https://kaioki.mj-works.jp" },
   // お試し版(プレビュー)は使わない。previews のデータベースを書かないので、もし組み立てられても公開で止まる(本番のデータを守るため)
   // 毎時0分:期限のお知らせ
   "triggers": { "crons": ["0 * * * *"] }

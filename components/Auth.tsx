@@ -17,12 +17,14 @@ const ERRORS: [RegExp, string][] = [
   [/Email address not authorized/i, "今はこのメールアドレスに確認メールを送れません。時間をおいて試すか、招待してくれた人に知らせてください"],
   [/rate limit|too many|security purposes/i, "短い時間に何度も試したため、少し待つ必要があります。数分後にもう一度試してください"],
   [/Signups not allowed|signup.*disabled/i, "今は新しいアカウントを作れません"],
+  [/not configured|mail_not_ready/i, "今はメールを送れません。招待してくれた人(またはアプリの管理者)に知らせてください"],
+  [/Failed to send email/i, "メールを送れませんでした。時間をおいてもう一度試してください"],
   [/fetch|network|Failed to/i, "通信できませんでした。電波のよいところで、もう一度試してください"],
 ];
-const ja = (m: string) => ERRORS.find(([re]) => re.test(m))?.[1] ?? "うまくいきませんでした。時間をおいてもう一度試してください";
+export const ja = (m: string) => ERRORS.find(([re]) => re.test(m))?.[1] ?? "うまくいきませんでした。時間をおいてもう一度試してください";
 
 export default function Auth({ hasInvite, title, lead }: { hasInvite: boolean; title?: string; lead?: string }) {
-  const [mode, setMode] = useState<"login" | "signup">(hasInvite ? "signup" : "login");
+  const [mode, setMode] = useState<"login" | "signup" | "forgot">(hasInvite ? "signup" : "login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
@@ -37,6 +39,14 @@ export default function Auth({ hasInvite, title, lead }: { hasInvite: boolean; t
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErr(""); setInfo("");
+    if (mode === "forgot") {
+      setBusy(true);
+      const r = await api.auth.resetPasswordForEmail(email.trim());
+      setBusy(false);
+      if (r.error) { setErr(ja(r.error.message)); return; }
+      setInfo("登録されているメールアドレスなら、パスワード再設定のメールを送りました。メールのリンクを30分以内に開いてください。届かないときは迷惑メールフォルダも見てください。");
+      return;
+    }
     if (mode === "signup" && !agree) { setErr("利用規約とプライバシーポリシーへの同意が必要です"); return; }
     setBusy(true);
     const res = mode === "login"
@@ -55,10 +65,10 @@ export default function Auth({ hasInvite, title, lead }: { hasInvite: boolean; t
         <div className="logo"><Ico h={iconSvg("can", 56)} /></div>
         <h1>{title ?? "かいおき"}</h1>
         <p className="lead">{lead ?? (hasInvite ? "家族から招待されています。\nアカウントを作ると同じストックを使えます。" : "家族みんなで、食品の期限とストックを管理")}</p>
-        <div className="seg">
+        {mode !== "forgot" && <div className="seg">
           <button type="button" className={mode === "login" ? "on" : ""} onClick={() => { setMode("login"); setErr(""); setInfo(""); }}>ログイン</button>
           <button type="button" className={mode === "signup" ? "on" : ""} onClick={() => { setMode("signup"); setErr(""); setInfo(""); }}>はじめての方</button>
-        </div>
+        </div>}
         {err && <div className="err">{err}</div>}
         {info && <div className="info">{info}</div>}
         {mode === "signup" && (
@@ -67,7 +77,10 @@ export default function Auth({ hasInvite, title, lead }: { hasInvite: boolean; t
         )}
         <div className="f"><label>メールアドレス</label>
           <input type="email" inputMode="email" autoComplete="email" autoCapitalize="none" value={email} onChange={(e) => setEmail(e.target.value)} required /></div>
-        <div className="f"><label>パスワード{mode === "signup" ? "(6文字以上・ほかで使っていないもの)" : ""}</label>
+        {mode === "forgot" && (
+          <p className="auth-note" style={{ marginTop: 0 }}>登録したメールアドレスを入れてください。新しいパスワードを決めるためのリンクをメールで送ります。</p>
+        )}
+        {mode !== "forgot" && <div className="f"><label>パスワード{mode === "signup" ? "(6文字以上・ほかで使っていないもの)" : ""}</label>
           <div className="pw">
             <input type={show ? "text" : "password"} autoComplete={mode === "login" ? "current-password" : "new-password"} minLength={6}
               autoCapitalize="none" value={password} onChange={(e) => setPassword(e.target.value)} required />
@@ -75,16 +88,19 @@ export default function Auth({ hasInvite, title, lead }: { hasInvite: boolean; t
               {show ? "隠す" : "表示"}
             </button>
           </div>
-        </div>
+        </div>}
         {mode === "signup" && (
           <label className="agree">
             <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
             <span><a href="/terms" target="_blank" rel="noopener">利用規約</a>と<a href="/privacy" target="_blank" rel="noopener">プライバシーポリシー</a>に同意します</span>
           </label>
         )}
-        <button className="save" disabled={busy}>{busy ? "…" : mode === "login" ? "ログイン" : "アカウントを作る"}</button>
+        <button className="save" disabled={busy}>{busy ? "…" : mode === "login" ? "ログイン" : mode === "signup" ? "アカウントを作る" : "再設定のメールを送る"}</button>
         {mode === "login" && (
-          <p className="auth-note">パスワードを忘れたときは、招待してくれた人(またはアプリの管理者)に知らせてください。再設定の仕組みは準備中です。</p>
+          <p className="auth-note"><a href="#" onClick={(e) => { e.preventDefault(); setMode("forgot"); setErr(""); setInfo(""); }}>パスワードを忘れたとき</a></p>
+        )}
+        {mode === "forgot" && (
+          <p className="auth-note"><a href="#" onClick={(e) => { e.preventDefault(); setMode("login"); setErr(""); setInfo(""); }}>ログインにもどる</a></p>
         )}
         {iosSafari && (
           <p className="auth-note">📱 iPhoneでホーム画面に追加して使う場合、ホーム画面のアプリはSafariとは別にログインが必要です。追加したあと、もう一度ログインしてください。</p>

@@ -45,6 +45,15 @@ export async function handleApi(req: Request, env: Env): Promise<Response> {
       const token = await auth.signIn(db, String(b.email ?? ""), String(b.password ?? ""));
       return ok(null, { "set-cookie": auth.sessionCookie(token, secure) });
     }
+    if (path === "/api/auth/recover") {
+      await auth.requestReset(env, String(b.email ?? ""), env.APP_URL || url.origin);
+      return ok(null);
+    }
+    if (path === "/api/auth/reset/check") return ok({ valid: await auth.checkReset(db, String(b.token ?? "")) });
+    if (path === "/api/auth/reset") {
+      const token = await auth.resetPassword(db, String(b.token ?? ""), String(b.password ?? ""));
+      return ok(null, { "set-cookie": auth.sessionCookie(token, secure) });
+    }
     if (path === "/api/fn/notify" && b.action === "pubkey") return ok({ publicKey: (await getKeys(db)).publicKey });
     if (path === "/api/fn/notify" && b.action === "health") {
       const cfg = await db.prepare("select 1 from app_config where key = 'vapid_public'").first();

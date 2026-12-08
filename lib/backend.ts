@@ -130,6 +130,12 @@ const auth = {
   signInWithPassword: async (p: { email: string; password: string }) => afterLogin(await call("/api/auth/login", p)),
   signUp: async (p: { email: string; password: string; options?: { data?: { display_name?: string } } }) =>
     afterLogin(await call("/api/auth/signup", { email: p.email, password: p.password, display_name: p.options?.data?.display_name ?? "" })),
+  /** パスワード再設定のメールを送ってもらう */
+  resetPasswordForEmail: (email: string) => call("/api/auth/recover", { email }),
+  /** メールのリンクの合言葉が使えるか */
+  checkResetToken: (token: string) => call<{ valid: boolean }>("/api/auth/reset/check", { token }),
+  /** 新しいパスワードにして、この端末でログインする */
+  resetPassword: async (p: { token: string; password: string }) => afterLogin(await call("/api/auth/reset", p)),
   async signOut(_opts?: { scope?: "local" | "global" }) {
     await call("/api/auth/logout").catch(() => {});
     setSession(null, "SIGNED_OUT");

@@ -627,7 +627,7 @@ html,body{overflow-x:hidden;max-width:100%}
 .pw-eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:12px;color:var(--sub)}
 .agree{display:flex;gap:8px;align-items:flex-start;font-size:13px;margin:4px 0 10px;text-align:left;line-height:1.5}
 .agree input{width:20px;height:20px;flex:none;margin-top:1px}
-.agree a,.auth-links a{color:var(--accent);text-decoration:underline}
+.agree a,.auth-links a,.auth-note a{color:var(--accent);text-decoration:underline}
 .auth-note{font-size:12px;color:var(--sub);line-height:1.6;text-align:left;margin:10px 0 0}
 .auth-links{font-size:12px;color:var(--sub);text-align:center;margin:12px 0 0}
 .info{background:#eef7ee;color:#2f6b4a;border-radius:10px;padding:10px;font-size:13px;margin-bottom:10px;text-align:left;line-height:1.6}

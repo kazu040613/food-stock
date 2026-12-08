@@ -4,7 +4,8 @@
 // ・2段階認証を登録した人は、ログイン後15分以内に6桁のコードを入れないとログアウト(Supabase と同じ設定)
 import bcrypt from "bcryptjs";
 import { renderSVG } from "uqr";
-import type { D1Database } from "./env";
+import type { D1Database, Env } from "./env";
+import { sendMail } from "./mail";
 import { ApiError, b64u, nowIso, sameBytes, sha256hex, uuid } from "./util";
 
 export const COOKIE = "kaioki_sid";
@@ -44,7 +45,8 @@ async function tooMany(db: D1Database, k: string, max: number, minutes: number) 
   const r = await db.prepare("select count(*) n from auth_attempts where k = ? and at > ?").bind(k, since).first<{ n: number }>();
   return (r?.n ?? 0) >= max;
 }
-const noteFail = (db: D1Database, k: string) => db.prepare("insert into auth_attempts (k) values (?)").bind(k).run();
+const noteFailStmt = (db: D1Database, k: string) => db.prepare("insert into auth_attempts (k) values (?)").bind(k);
+const noteFail = (db: D1Database, k: string) => noteFailStmt(db, k).run();
 
 /* ---------- ログイン情報(セッション) ---------- */
 function parseCookie(req: Request, name: string) {
@@ -138,6 +140,73 @@ export async function signIn(db: D1Database, email: string, password: string) {
 }
 
 export const signOut = (db: D1Database, s: Session) => db.prepare("delete from sessions where id = ?").bind(s.sid).run();
+
+/* ---------- パスワードの再設定(メールのリンク) ---------- */
+const RESET_MIN = 30;
+
+/**
+ * 再設定のメールを送る。登録のないメールでも同じ返事にする(誰が使っているかを知られないため)
+ * 返り値:送ったリンクの合言葉(テスト用。登録がなければ null)
+ */
+export async function requestReset(env: Env, email: string, appUrl: string): Promise<string | null> {
+  const db = env.DB;
+  email = String(email ?? "").trim().toLowerCase();
+  if (!EMAIL_RE.test(email) || email.length > 254) throw new ApiError("Unable to validate email address: invalid format", 400);
+  if (!env.RESEND_API_KEY) throw new ApiError("Email sending is not configured", 503, "mail_not_ready");
+  // 同じメールには1時間に3回まで・全体で1時間に100回まで
+  if (await tooMany(db, "reset:" + email, 3, 60) || await tooMany(db, "reset", 100, 60)) {
+    throw new ApiError("Email rate limit exceeded", 429);
+  }
+  await db.batch([noteFailStmt(db, "reset:" + email), noteFailStmt(db, "reset")]);
+  const u = await db.prepare("select id from users where email = ?").bind(email).first<{ id: string }>();
+  if (!u) return null;
+  const token = b64u.enc(crypto.getRandomValues(new Uint8Array(32)));
+  const exp = new Date(Date.now() + RESET_MIN * 60_000).toISOString();
+  await db.batch([
+    db.prepare("delete from password_resets where user_id = ?").bind(u.id), // 古いリンクは使えなくする
+    db.prepare("insert into password_resets (id, user_id, expires_at) values (?, ?, ?)").bind(await sha256hex(token), u.id, exp),
+  ]);
+  const link = `${appUrl.replace(/\/+$/, "")}/reset#${token}`;
+  await sendMail(env, email, "【かいおき】パスワードの再設定",
+    `かいおき をご利用いただきありがとうございます。\n\n` +
+    `下のリンクを開いて、新しいパスワードを決めてください。\n${link}\n\n` +
+    `・このリンクは${RESET_MIN}分間だけ使えます。\n` +
+    `・心あたりがないときは、このメールは消してください。パスワードは変わりません。\n\n` +
+    `かいおき(MJ Works)`);
+  return token;
+}
+
+/** リンクの合言葉が使えるか(画面を開いたときに確かめる) */
+export async function checkReset(db: D1Database, token: string) {
+  token = String(token ?? "");
+  if (!token || token.length > 100) return false;
+  const r = await db.prepare("select expires_at from password_resets where id = ?").bind(await sha256hex(token)).first<{ expires_at: string }>();
+  return Boolean(r && Date.parse(r.expires_at) > Date.now());
+}
+
+/** 新しいパスワードにする。ほかの端末のログインはすべて消し、この端末でログインした状態にする */
+export async function resetPassword(db: D1Database, token: string, password: string) {
+  token = String(token ?? "");
+  password = String(password ?? "");
+  if (await tooMany(db, "resetpw", 50, 15)) throw new ApiError("Too many requests. For security purposes, please wait.", 429);
+  if (password.length < 6) throw new ApiError("Password should be at least 6 characters.", 422);
+  if (password.length > 200) throw new ApiError("Password is too long", 422);
+  const id = token && token.length <= 100 ? await sha256hex(token) : "";
+  const r = id ? await db.prepare("select user_id, expires_at from password_resets where id = ?").bind(id).first<{ user_id: string; expires_at: string }>() : null;
+  if (!r || Date.parse(r.expires_at) <= Date.now()) {
+    await noteFail(db, "resetpw");
+    throw new ApiError("Reset link is invalid or has expired", 400, "reset_invalid");
+  }
+  // 1回しか使えない:消せた人だけが先へ進む
+  const del = await db.prepare("delete from password_resets where id = ?").bind(id).run();
+  if (!del.meta?.changes) throw new ApiError("Reset link is invalid or has expired", 400, "reset_invalid");
+  await db.batch([
+    db.prepare("update users set password_hash = ?, last_sign_in_at = ? where id = ?").bind(await hashPassword(password), nowIso(), r.user_id),
+    db.prepare("delete from sessions where user_id = ?").bind(r.user_id),
+    db.prepare("delete from password_resets where user_id = ?").bind(r.user_id),
+  ]);
+  return createSession(db, r.user_id);
+}
 
 /* ---------- 2段階認証(TOTP) ---------- */
 const B32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";

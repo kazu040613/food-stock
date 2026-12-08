@@ -101,5 +101,6 @@ export async function cleanup(db: D1Database) {
     db.prepare("delete from auth_attempts where at < ?").bind(ago(86400_000)),
     db.prepare("delete from jan_calls where at < ?").bind(ago(10 * 60_000)),
     db.prepare("delete from mfa_factors where status = 'unverified' and created_at < ?").bind(ago(86400_000)),
+    db.prepare("delete from password_resets where expires_at < ?").bind(nowIso()),
   ]);
 }
