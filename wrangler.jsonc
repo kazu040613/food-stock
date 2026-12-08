@@ -15,6 +15,13 @@
       "migrations_dir": "cloudflare/migrations"
     }
   ],
+  // ブランチのお試し版(プレビュー)が使うデータベース
+  // ⚠️ 今は本番と同じ D1。本番を切り替えたあとは、お試し用の D1 を別に作ってその ID に変える(お試しで本番のデータを書き換えないため)
+  "previews": {
+    "d1_databases": [
+      { "binding": "DB", "database_id": "592b04e5-d0b8-47fc-8ecd-533a7e787108" }
+    ]
+  },
   // 毎時0分:期限のお知らせ
   "triggers": { "crons": ["0 * * * *"] }
 }
