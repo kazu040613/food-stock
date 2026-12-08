@@ -1,9 +1,21 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "kaioki",
-  "main": ".open-next/worker.js",
+  "main": "cloudflare/worker.ts",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  // データベース(D1)。database_id は Cloudflare の画面(ストレージとデータベース → D1)で見られる
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "kaioki",
+      "database_id": "592b04e5-d0b8-47fc-8ecd-533a7e787108",
+      "migrations_dir": "cloudflare/migrations"
+    }
+  ],
+  // お試し版(プレビュー)は使わない。previews のデータベースを書かないので、もし組み立てられても公開で止まる(本番のデータを守るため)
+  // 毎時0分:期限のお知らせ
+  "triggers": { "crons": ["0 * * * *"] }
 }

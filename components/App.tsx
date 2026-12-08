@@ -2,22 +2,13 @@
 import Spinner from "./Spinner";
 
 import { useEffect, useState } from "react";
-import type { Session } from "@supabase/supabase-js";
-import { isConfigured, supabase } from "@/lib/supabase";
+import type { Session } from "@/lib/backend";
+import { isConfigured, api, storedSession } from "@/lib/backend";
 import Auth from "./Auth";
 import Setup from "./Setup";
 import Main from "./Main";
 import { registerSW } from "@/lib/push";
 import { isOnline, recallHid, rememberHid } from "@/lib/offline";
-
-/** 端末に保存されているログイン情報(オフラインで開くとき用) */
-function storedSession(): Session | null {
-  try {
-    const k = Object.keys(localStorage).find((x) => x.startsWith("sb-") && x.endsWith("-auth-token"));
-    const v = k ? JSON.parse(localStorage.getItem(k) || "null") : null;
-    return v?.user?.id ? (v as Session) : null;
-  } catch { return null; }
-}
 
 const INVITE_KEY = "food-stock-pending-invite";
 
@@ -45,7 +36,7 @@ export default function App() {
 
   useEffect(() => {
     if (!isConfigured) return;
-    supabase.auth.getSession().then(({ data }) => {
+    api.auth.getSession().then(({ data }) => {
       // 電波がなくてログインの更新ができないときは、保存してあるログイン情報で開く(見るだけ)
       if (!data.session && !isOnline()) {
         const saved = storedSession();
@@ -53,7 +44,7 @@ export default function App() {
       }
       setSession(data.session);
     });
-    const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
+    const { data } = api.auth.onAuthStateChange((_e, s) => setSession(s));
     return () => data.subscription.unsubscribe();
   }, []);
 
@@ -65,7 +56,7 @@ export default function App() {
       const cached = recallHid(session.user.id);
       if (cached) { setHouseholdId(cached); return; }
     }
-    supabase
+    api
       .from("household_members")
       .select("household_id")
       .eq("user_id", session.user.id)
@@ -94,7 +85,7 @@ export default function App() {
       <div className="center"><div className="card auth">
         <div className="logo">🔧</div>
         <h1>設定がまだです</h1>
-        <p className="lead">Vercel の Environment Variables に<br /><code>NEXT_PUBLIC_SUPABASE_URL</code> と<br /><code>NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY</code><br />を入れて、もう一度デプロイしてください。</p>
+        <p className="lead">サーバーの設定を確認してください。</p>
       </div></div>
     );
   }

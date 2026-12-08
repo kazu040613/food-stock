@@ -1,8 +1,8 @@
 "use client";
 import NameParts from "./NameParts";
 import { useEffect, useRef, useState } from "react";
-import type { Session } from "@supabase/supabase-js";
-import { isConfigured, supabase } from "@/lib/supabase";
+import type { Session } from "@/lib/backend";
+import { isConfigured, api } from "@/lib/backend";
 import { iconSvg } from "@/lib/icons";
 import { cacheDrop, hitLabel, lookupCode, lookupRetry } from "@/lib/dict";
 import { CAT_STORE, FOOD_UNITS, S, guessFoodCat, lookupFood, pickCat } from "@/lib/logic";
@@ -122,7 +122,7 @@ export default function DictApp() {
   useEffect(() => { if (uid) { const q = loadQueue(uid); queueRef.current = q; setQueueState(q); } }, [uid]);
 
   const refreshStatus = async () => {
-    const { data } = await supabase.rpc("dict_status");
+    const { data } = await api.rpc("dict_status");
     if (data) setStatus(data as Status);
     return data as Status | null;
   };
@@ -130,7 +130,7 @@ export default function DictApp() {
     setJoinErr("");
     const c = code.trim().replace(/.*[?&]c=/, "").replace(/[^A-Za-z0-9]/g, "").toUpperCase();
     if (!c) return;
-    const { error } = await supabase.rpc("dict_join", { p_code: c });
+    const { error } = await api.rpc("dict_join", { p_code: c });
     if (error) { setJoinErr("招待コードが見つかりません。もう一度確かめてください"); return; }
     try { localStorage.removeItem(INVITE_KEY); } catch {}
     await refreshStatus();
@@ -147,8 +147,8 @@ export default function DictApp() {
 
   useEffect(() => {
     if (!isConfigured) return;
-    supabase.auth.getSession().then(({ data }) => setSession(data.session));
-    const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
+    api.auth.getSession().then(({ data }) => setSession(data.session));
+    const { data } = api.auth.onAuthStateChange((_e, s) => setSession(s));
     return () => data.subscription.unsubscribe();
   }, []);
 
@@ -156,11 +156,11 @@ export default function DictApp() {
   useEffect(() => {
     if (!session) { setHid(undefined); return; }
     (async () => {
-      const { data } = await supabase.from("household_members").select("household_id").eq("user_id", session.user.id).order("joined_at").limit(1);
+      const { data } = await api.from("household_members").select("household_id").eq("user_id", session.user.id).order("joined_at").limit(1);
       let id = data?.[0]?.household_id as string | undefined;
       if (!id) {
         const name = (session.user.user_metadata?.display_name as string) || "協力者";
-        const r = await supabase.rpc("create_household", { p_name: "辞書づくり", p_display_name: name });
+        const r = await api.rpc("create_household", { p_name: "辞書づくり", p_display_name: name });
         id = r.data as string | undefined;
       }
       setHid(id ?? null);
@@ -169,8 +169,8 @@ export default function DictApp() {
 
   useEffect(() => {
     if (!hid) return;
-    supabase.from("households").select("categories").eq("id", hid).single().then(({ data }) => setCats((data?.categories ?? []) as Category[]));
-    supabase.from("dict_entries").select("*").eq("household_id", hid).order("updated_at", { ascending: false })
+    api.from("households").select("categories").eq("id", hid).single().then(({ data }) => setCats((data?.categories ?? []) as Category[]));
+    api.from("dict_entries").select("*").eq("household_id", hid).order("updated_at", { ascending: false })
       .then(({ data }) => {
         const xs = (Array.isArray(data) ? data : []) as DictEntry[];
         setMine(xs);
@@ -216,7 +216,7 @@ export default function DictApp() {
       return;
     }
     // ② ほかの協力者が登録済み(みんなの辞書に載っている)
-    const { data: listed } = await supabase.rpc("dict_listed_entry", { p_code: code });
+    const { data: listed } = await api.rpc("dict_listed_entry", { p_code: code });
     if (loadingCode.current !== code) return;
     const le = (Array.isArray(listed) ? listed[0] : null) as { name: string; updated_at?: string } | null;
     if (le?.name) {
@@ -251,7 +251,7 @@ export default function DictApp() {
     const sgt = rep.suggest.trim().replace(/\s+/g, " ");
     if (!sgt) { flash("正しい名前を入れてください"); return; }
     setBusy(true);
-    const { error } = await supabase.rpc("dict_report", { p_code: f.code, p_suggest: sgt, p_note: rep.note.trim() || null });
+    const { error } = await api.rpc("dict_report", { p_code: f.code, p_suggest: sgt, p_note: rep.note.trim() || null });
     setBusy(false);
     if (error) {
       flash(/too many/.test(error.message) ? "知らせが多すぎます。管理者が確認するまで待ってください" : "送れませんでした:" + error.message);
@@ -269,7 +269,7 @@ export default function DictApp() {
     if (!name) { nameRef.current?.focus(); return; }
     setBusy(true);
     const bc = makeEntry(hid, code, name, f.kind, f.cat, f.unit, f.store, packOf(f.pack, f.packUnit));
-    const { error } = await supabase.from("dict_entries").upsert(bc);
+    const { error } = await api.from("dict_entries").upsert(bc);
     setBusy(false);
     if (!error) cacheDrop(code);
     if (error) { flash("保存できませんでした:" + error.message); return; }
@@ -285,7 +285,7 @@ export default function DictApp() {
     const own = mine.find((b) => b.code === code);
     if (own) return { label: `登録済み:${own.name}`, tone: "known" };
     if (queueRef.current.some((q) => q.code === code)) return { label: "読み取り済み(名前待ち)", tone: "dup" };
-    const { data: listed } = await supabase.rpc("dict_listed_entry", { p_code: code });
+    const { data: listed } = await api.rpc("dict_listed_entry", { p_code: code });
     const le = (Array.isArray(listed) ? listed[0] : null) as { name: string } | null;
     if (le?.name) return { label: `登録済み(みんなの辞書):${le.name}`, tone: "known" };
     const { hit, slow } = await lookupCode(code);
@@ -310,7 +310,7 @@ export default function DictApp() {
     const n = name.trim().replace(/\s+/g, " ");
     if (!n) return false;
     const bc = makeEntry(hid, q.code, n, kind, cat, unit, store, packOf(pack, packUnit));
-    const { error } = await supabase.from("dict_entries").upsert(bc);
+    const { error } = await api.from("dict_entries").upsert(bc);
     if (error) { flash("保存できませんでした:" + error.message); return false; }
     cacheDrop(q.code);
     setMine((xs) => [bc, ...xs.filter((x) => x.code !== q.code)]);
@@ -323,11 +323,11 @@ export default function DictApp() {
 
   /* ---------- 管理者:協力者 ---------- */
   const loadPeople = async () => {
-    const { data } = await supabase.rpc("dict_contributors");
+    const { data } = await api.rpc("dict_contributors");
     setPeople((data ?? []) as Contributor[]);
   };
   const setActive = async (p: Contributor, active: boolean, withInvited = false) => {
-    await supabase.rpc("dict_set_active", { p_user: p.user_id, p_active: active, p_with_invited: withInvited });
+    await api.rpc("dict_set_active", { p_user: p.user_id, p_active: active, p_with_invited: withInvited });
     await loadPeople(); refreshStatus();
   };
   const inviteUrl = status?.code ? `${typeof window !== "undefined" ? window.location.origin : ""}/touroku?c=${status.code}` : "";
@@ -341,7 +341,7 @@ export default function DictApp() {
 
   const remove = async (code: string) => {
     if (delCode !== code) { setDelCode(code); return; }
-    await supabase.from("dict_entries").delete().eq("household_id", hid!).eq("code", code);
+    await api.from("dict_entries").delete().eq("household_id", hid!).eq("code", code);
     setMine((xs) => xs.filter((x) => x.code !== code)); setDelCode(null);
     flash("消しました");
   };
@@ -367,7 +367,7 @@ export default function DictApp() {
             <button className="save" onClick={() => join(joinCode)}>参加する</button>
           </>
         )}
-        <button className="link" onClick={() => supabase.auth.signOut()}>ログアウト</button>
+        <button className="link" onClick={() => api.auth.signOut()}>ログアウト</button>
       </div></div>
     );
   }
@@ -380,7 +380,7 @@ export default function DictApp() {
       <header className="dict-head">
         <Ico h={iconSvg("can", 30)} />
         <div><b>バーコード辞書づくり</b><small>あなたの登録 {mine.length}件{status.role === "admin" ? "・管理者" : ""}</small></div>
-        <button className="dict-out" onClick={() => supabase.auth.signOut()}>ログアウト</button>
+        <button className="dict-out" onClick={() => api.auth.signOut()}>ログアウト</button>
       </header>
 
       <p className="dict-sep">ここで登録しても、おうちの<b>在庫には入りません</b>。そのかわり、本体アプリでこのバーコードを読むと、ここで登録した名前がすぐ出ます。</p>

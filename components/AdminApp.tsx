@@ -3,8 +3,8 @@
 // 各家庭の中身は見えない。データベース側(admin_stats)で持ち主以外は弾く
 // 持ち主以外(ログインしていない人も)には、ふつうの「ページが見つかりません」を見せる
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Session } from "@supabase/supabase-js";
-import { isConfigured, supabase } from "@/lib/supabase";
+import type { Session } from "@/lib/backend";
+import { isConfigured, api } from "@/lib/backend";
 import FakeNotFound from "./FakeNotFound";
 import AdminDict from "./AdminDict";
 import { mfaState } from "@/lib/mfa";
@@ -140,7 +140,7 @@ export default function AdminApp() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [denied, setDenied] = useState(false);
   const [err, setErr] = useState("");
-  const [api, setApi] = useState<Check>({ state: "wait", text: "" });
+  const [janApi, setApi] = useState<Check>({ state: "wait", text: "" });
   const [site, setSite] = useState<Check>({ state: "wait", text: "" });
   const [busy, setBusy] = useState(false);
   const [logs, setLogs] = useState<Log[]>([]);
@@ -150,8 +150,8 @@ export default function AdminApp() {
 
   useEffect(() => {
     if (!isConfigured) return;
-    supabase.auth.getSession().then(({ data }) => setSession(data.session));
-    const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
+    api.auth.getSession().then(({ data }) => setSession(data.session));
+    const { data } = api.auth.onAuthStateChange((_e, s) => setSession(s));
     return () => data.subscription.unsubscribe();
   }, []);
 
@@ -161,7 +161,7 @@ export default function AdminApp() {
   const checkApi = useCallback((force: boolean) => {
     apiAt.current = Date.now();
     setApi((a) => (a.state === "ok" || a.state === "ng" ? a : { state: "wait", text: "" }));
-    supabase.functions.invoke("jan", { body: { selftest: true, force } })
+    api.functions.invoke("jan", { body: { selftest: true, force } })
       .then(({ data: d, error: e }) => {
         const ok = !e && d?.ok;
         setApi(ok ? { state: "ok", text: "つながっています" } : { state: "ng", text: "つながりません" });
@@ -174,7 +174,7 @@ export default function AdminApp() {
   const load = useCallback(async (opts?: { manual?: boolean }) => {
     setBusy(true); setErr("");
     log("wait", "データを読み込み中…");
-    const { data, error } = await supabase.rpc("admin_stats");
+    const { data, error } = await api.rpc("admin_stats");
     if (error) {
       if (error.code === "42501" || /admin only/.test(error.message)) setDenied(true);
       else { setErr("数字を読み込めませんでした"); log("ng", "数字の読み込みに失敗(もう一度「更新」)"); }
@@ -216,7 +216,7 @@ export default function AdminApp() {
 
   const s = stats;
   const cron = cronCheck(s.health);
-  const checks = [site, api, cron];
+  const checks = [site, janApi, cron];
   const ng = checks.filter((c) => c.state === "ng").length;
   const okN = checks.filter((c) => c.state === "ok").length;
   const janTotal = s.jan_found + s.jan_not_found;
@@ -253,7 +253,7 @@ export default function AdminApp() {
         <h2 className="adm-h adm-mono">SYSTEM STATUS</h2>
         <div className="adm-sys">
           <Status title="アプリの画面" c={site} />
-          <Status title="商品情報API" c={api} extra={apiChecked ? `${ago(apiChecked)}に確認・30分ごと` : undefined} />
+          <Status title="商品情報API" c={janApi} extra={apiChecked ? `${ago(apiChecked)}に確認・30分ごと` : undefined} />
           <Status title="毎時のお知らせ" c={cron} extra={`${fmt(s.push_subs)}台に登録・今日 ${fmt(s.push_sent_today)}件 送信`} />
         </div>
 
@@ -319,7 +319,6 @@ export default function AdminApp() {
           <a href="https://github.com/kazu040613/food-stock/blob/main/docs/%E4%BD%9C%E6%A5%AD%E3%83%AD%E3%82%B0.md" target="_blank" rel="noreferrer">作業ログ</a>
           <a href="https://github.com/kazu040613/food-stock/actions" target="_blank" rel="noreferrer">GitHub(テスト結果)</a>
           <a href="https://dash.cloudflare.com/" target="_blank" rel="noreferrer">Cloudflare</a>
-          <a href="https://supabase.com/dashboard" target="_blank" rel="noreferrer">Supabase</a>
           <a href="/">アプリを開く →</a>
         </div>
         <p className="adm-note">各家庭の中身(名前・食品名など)はここには表示されません。数字のまとめだけです。</p>

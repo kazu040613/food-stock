@@ -3,8 +3,8 @@ import Ico from "./Ico";
 import { withIcons } from "@/lib/icons";
 
 import { useState } from "react";
-import type { Session } from "@supabase/supabase-js";
-import { supabase } from "@/lib/supabase";
+import type { Session } from "@/lib/backend";
+import { api } from "@/lib/backend";
 
 /** はじめての人:世帯を作る or 招待コードで参加する */
 export default function Setup({ session, invite, onDone }: {
@@ -19,7 +19,7 @@ export default function Setup({ session, invite, onDone }: {
 
   const create = async () => {
     setErr(""); setBusy(true);
-    const { data, error } = await supabase.rpc("create_household", { p_name: houseName, p_display_name: displayName });
+    const { data, error } = await api.rpc("create_household", { p_name: houseName, p_display_name: displayName });
     setBusy(false);
     if (error) setErr("世帯を作れませんでした:" + error.message);
     else onDone(data as string);
@@ -28,7 +28,7 @@ export default function Setup({ session, invite, onDone }: {
     const c = code.trim().replace(/.*invite=/, "").replace(/[^A-Za-z0-9]/g, "").toUpperCase();
     if (!c) return;
     setErr(""); setBusy(true);
-    const { data, error } = await supabase.rpc("join_household", { p_code: c, p_display_name: displayName });
+    const { data, error } = await api.rpc("join_household", { p_code: c, p_display_name: displayName });
     setBusy(false);
     if (error) setErr(error.message.includes("invalid") ? "招待コードが見つかりません。コードが正しいか、作り直されていないか確認してください" : "参加できませんでした:" + error.message);
     else onDone(data as string);
@@ -62,7 +62,7 @@ export default function Setup({ session, invite, onDone }: {
             <button className="save" style={{ background: "var(--ink)" }} onClick={join} disabled={busy || !code.trim()}>参加する</button>
           </>
         )}
-        <div className="note">ログイン中:{session.user.email} <button className="text-btn" onClick={() => supabase.auth.signOut()}>ログアウト</button></div>
+        <div className="note">ログイン中:{session.user.email} <button className="text-btn" onClick={() => api.auth.signOut()}>ログアウト</button></div>
       </div>
     </div>
   );

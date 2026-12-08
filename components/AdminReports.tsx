@@ -3,8 +3,8 @@
 // ・持ち主以外には「ページが見つかりません」と同じ画面
 // ・直す/このままにするは、2段階認証でログインしているときだけ(データベース側でも確かめる)
 import { useCallback, useEffect, useState } from "react";
-import type { Session } from "@supabase/supabase-js";
-import { isConfigured, supabase } from "@/lib/supabase";
+import type { Session } from "@/lib/backend";
+import { isConfigured, api } from "@/lib/backend";
 import { mfaState } from "@/lib/mfa";
 import FakeNotFound from "./FakeNotFound";
 
@@ -33,18 +33,18 @@ export default function AdminReports() {
 
   useEffect(() => {
     if (!isConfigured) { setSession(null); return; }
-    supabase.auth.getSession().then(({ data }) => setSession(data.session));
-    const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
+    api.auth.getSession().then(({ data }) => setSession(data.session));
+    const { data } = api.auth.onAuthStateChange((_e, s) => setSession(s));
     return () => data.subscription.unsubscribe();
   }, []);
   useEffect(() => {
     if (!session) return;
-    supabase.rpc("am_i_app_owner").then(({ data }) => setOwner(data === true));
+    api.rpc("am_i_app_owner").then(({ data }) => setOwner(data === true));
     mfaState().then((m) => setAal2(m.current === "aal2"));
   }, [session]);
 
   const load = useCallback(async () => {
-    const { data, error } = await supabase.rpc("admin_reports", { p_status: "all" });
+    const { data, error } = await api.rpc("admin_reports", { p_status: "all" });
     if (error) { setMsg("読み込めませんでした"); return; }
     setRows((data ?? []) as Report[]);
   }, []);
@@ -75,7 +75,7 @@ export default function AdminReports() {
     const key = apply ? "apply" : "keep";
     if (confirm !== key) { setConfirm(key); setTimeout(() => setConfirm((x) => (x === key ? null : x)), 4000); return; }
     setConfirm(null); setBusy(true); setMsg("");
-    const { error } = await supabase.rpc("admin_report_resolve", { p_id: cur.id, p_apply: apply, p_name: apply ? name : null });
+    const { error } = await api.rpc("admin_report_resolve", { p_id: cur.id, p_apply: apply, p_name: apply ? name : null });
     setBusy(false);
     if (error) {
       setMsg(/mfa required/.test(error.message) ? "2段階認証でログインし直してください"

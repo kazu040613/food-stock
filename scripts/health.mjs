@@ -2,7 +2,10 @@
 import { chromium } from "playwright";
 
 const SITE = process.env.SITE_URL ?? "https://kaioki.mj-works.jp";
-const FN = process.env.FN_URL ?? "https://arcwncspzbzwtigxypwc.supabase.co/functions/v1";
+const FN = process.env.FN_URL ?? `${SITE}/api/fn`;
+const H = { "content-type": "application/json", "x-kaioki": "1" };
+/** サーバーの答えは { data: ... } に包まれている */
+const body = async (r) => { const j = await r.json(); return j?.data ?? j?.error ?? j; };
 const problems = [];
 const ok = (m) => console.log("✅ " + m);
 const ng = (m) => { console.log("❌ " + m); problems.push(m); };
@@ -28,26 +31,26 @@ for (const path of ["/sw.js", "/manifest.webmanifest", "/icon-192.png", "/badge-
 
 // 2. サーバーの関数
 await check("お知らせの関数(鍵)", async () => {
-  const r = await fetch(`${FN}/notify`, { method: "POST", headers: { "content-type": "application/json" }, body: '{"action":"pubkey"}', signal: AbortSignal.timeout(30000) });
-  const j = await r.json();
+  const r = await fetch(`${FN}/notify`, { method: "POST", headers: H, body: '{"action":"pubkey"}', signal: AbortSignal.timeout(30000) });
+  const j = await body(r);
   if (!j.publicKey) throw new Error(`HTTP ${r.status} ${JSON.stringify(j).slice(0, 120)}`);
 });
 await check("商品情報の関数(ログインなしは断る)", async () => {
-  const r = await fetch(`${FN}/jan`, { method: "POST", headers: { "content-type": "application/json" }, body: '{"code":"2000000000008"}', signal: AbortSignal.timeout(30000) });
+  const r = await fetch(`${FN}/jan`, { method: "POST", headers: H, body: '{"code":"2000000000008"}', signal: AbortSignal.timeout(30000) });
   if (r.status !== 401) throw new Error(`HTTP ${r.status}(401のはず)`);
 });
 
 await check("商品情報API(キーと接続)", async () => {
-  const r = await fetch(`${FN}/jan`, { method: "POST", headers: { "content-type": "application/json" }, body: '{"selftest":true,"force":true}', signal: AbortSignal.timeout(30000) });
-  const j = await r.json();
+  const r = await fetch(`${FN}/jan`, { method: "POST", headers: H, body: '{"selftest":true,"force":true}', signal: AbortSignal.timeout(30000) });
+  const j = await body(r);
   if (!j.ok) throw new Error(j.reason ?? `HTTP ${r.status}`);
   return j.name;
 });
 
 // 3. 毎時のお知らせ(cron)が動いているか
 await check("毎時のお知らせ", async () => {
-  const r = await fetch(`${FN}/notify`, { method: "POST", headers: { "content-type": "application/json" }, body: '{"action":"health"}', signal: AbortSignal.timeout(30000) });
-  const h = await r.json();
+  const r = await fetch(`${FN}/notify`, { method: "POST", headers: H, body: '{"action":"health"}', signal: AbortSignal.timeout(30000) });
+  const h = await body(r);
   if (!h.ok) throw new Error(h.error ?? `HTTP ${r.status}`);
   if (!h.cron_active) throw new Error("定期実行が止まっている");
   const age = (Date.now() - new Date(h.cron_last_run).getTime()) / 60000;

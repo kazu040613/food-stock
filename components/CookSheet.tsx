@@ -4,7 +4,7 @@ import { iconSvg } from "@/lib/icons";
 
 import { useEffect, useState } from "react";
 import Sheet from "./Sheet";
-import { supabase } from "@/lib/supabase";
+import { api } from "@/lib/backend";
 import { defaultCookAction, emojiOf, recipeIcon, findStock, fmtQty, type AnyRecipe } from "@/lib/logic";
 import type { Category, CookAction, Item } from "@/lib/types";
 
@@ -44,7 +44,7 @@ export default function CookSheet({ recipe, items, cats, householdId, onClose, o
     rows.forEach((r) => { if (r.item) init[r.item.id] = defaultCookAction(r.item); });
     setActs(init); setMemo({}); setLows({}); setEditing(null); setLastAt(null);
     // 前回の分量メモを読み込む
-    supabase.from("cook_logs").select("amounts,created_at").eq("household_id", householdId).eq("recipe", recipe.n)
+    api.from("cook_logs").select("amounts,created_at").eq("household_id", householdId).eq("recipe", recipe.n)
       .order("created_at", { ascending: false }).limit(1).maybeSingle()
       .then(({ data }) => { if (data) { setMemo((data.amounts ?? {}) as Record<string, string>); setLastAt(data.created_at as string); } });
   }, [recipe]); // eslint-disable-line react-hooks/exhaustive-deps

@@ -79,7 +79,7 @@ export default function MfaSection({ toast }: { toast: (m: string) => void }) {
             <li>アプリの「＋」から、下のQRコードを読み取る<br /><small>このスマホで設定するときは、下のコードをタップでコピーして、アプリの「セットアップキーを入力」に貼り付け</small></li>
             <li>アプリに出た6桁の数字を入れる</li>
           </ol>
-          {/* QRコードは Supabase が作る SVG */}
+          {/* QRコードはサーバーが作る SVG */}
           <img className="mfa-qr" src={enroll.qr} alt="認証アプリで読み取るQRコード" />
           <div className="mfa-secret" onClick={() => copy(enroll.secret)}>
             <small>手で入れるとき(タップでコピー)</small>

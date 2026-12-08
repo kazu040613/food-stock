@@ -2,8 +2,8 @@
 import { withIcons } from "@/lib/icons";
 
 import { useEffect, useState } from "react";
-import type { Session } from "@supabase/supabase-js";
-import { supabase } from "@/lib/supabase";
+import type { Session } from "@/lib/backend";
+import { api } from "@/lib/backend";
 import Sheet from "./Sheet";
 import DeleteAccount from "./DeleteAccount";
 import type { Category, Household, Member, Store } from "@/lib/types";
@@ -25,7 +25,7 @@ export default function SettingsSheet({ session, household, members, simple, onS
   useEffect(() => { requestAnimationFrame(() => setShow(true)); }, []);
   // アプリの持ち主(マサカズ)にだけ「管理者用ページ」のボタンを出す
   const [isOwner, setIsOwner] = useState(false);
-  useEffect(() => { supabase.rpc("am_i_app_owner").then(({ data }) => setIsOwner(data === true)); }, []);
+  useEffect(() => { api.rpc("am_i_app_owner").then(({ data }) => setIsOwner(data === true)); }, []);
 
   const close = () => { setShow(false); setTimeout(onClose, 220); };
   const link = typeof window !== "undefined" ? `${window.location.origin}/?invite=${household.invite_code}` : "";
@@ -42,35 +42,35 @@ export default function SettingsSheet({ session, household, members, simple, onS
     } else copy(message, "招待メッセージ");
   };
   const regen = async () => {
-    const { data, error } = await supabase.rpc("regenerate_invite", { p_household: household.id });
+    const { data, error } = await api.rpc("regenerate_invite", { p_household: household.id });
     if (error) { toast("作り直せませんでした"); return; }
     onHousehold({ ...household, invite_code: data as string });
     toast("招待コードを作り直しました。古いコードとリンクは使えなくなります");
   };
   const saveName = async () => {
     const n = name.trim() || "わが家";
-    const { error } = await supabase.from("households").update({ name: n }).eq("id", household.id);
+    const { error } = await api.from("households").update({ name: n }).eq("id", household.id);
     if (!error) { onHousehold({ ...household, name: n }); toast("世帯名を変更しました"); }
   };
   const saveCats = async () => {
     let next = cats.filter((c) => c.name.trim()).map((c) => ({ ...c, name: c.name.trim(), icon: c.icon.trim() || "🏷️" }));
     if (!next.find((c) => c.id === "other")) next = [...next, { id: "other", name: "その他", icon: "📦" }];
     const removed = household.categories.filter((c) => !next.find((n) => n.id === c.id)).map((c) => c.id);
-    const { error } = await supabase.from("households").update({ categories: next }).eq("id", household.id);
+    const { error } = await api.from("households").update({ categories: next }).eq("id", household.id);
     if (error) { toast("保存できませんでした"); return; }
-    if (removed.length) await supabase.from("items").update({ cat: "other" }).eq("household_id", household.id).in("cat", removed);
+    if (removed.length) await api.from("items").update({ cat: "other" }).eq("household_id", household.id).in("cat", removed);
     onHousehold({ ...household, categories: next });
     toast("カテゴリを保存しました");
   };
   const saveIntervals = async () => {
     const next = Object.fromEntries(STORES.map((st) => [st, Math.max(1, Math.round(Number(iv[st]) || 1))])) as Record<Store, number>;
-    const { error } = await supabase.from("households").update({ check_intervals: next }).eq("id", household.id);
+    const { error } = await api.from("households").update({ check_intervals: next }).eq("id", household.id);
     if (error) { toast("保存できませんでした"); return; }
     onHousehold({ ...household, check_intervals: next });
     toast("確認の間隔を保存しました");
   };
   const leave = async () => {
-    const { error } = await supabase.from("household_members").delete()
+    const { error } = await api.from("household_members").delete()
       .eq("household_id", household.id).eq("user_id", session.user.id);
     if (error) { toast("抜けられませんでした"); return; }
     onClose(); onLeft();
@@ -180,7 +180,7 @@ export default function SettingsSheet({ session, household, members, simple, onS
         <div className="h2">👤 アカウント</div>
         <div className="note" style={{ marginTop: 0 }}>{session.user.email}</div>
         <div className="actions">
-          <button className="act" onClick={() => supabase.auth.signOut()}>ログアウト</button>
+          <button className="act" onClick={() => api.auth.signOut()}>ログアウト</button>
           {!confirmLeave
             ? <button className="act" style={{ color: "var(--red)" }} onClick={() => setConfirmLeave(true)}>世帯から抜ける</button>
             : <button className="act" style={{ background: "var(--red)", color: "#fff" }} onClick={leave}>本当に抜ける</button>}

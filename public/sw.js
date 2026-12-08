@@ -25,7 +25,8 @@ self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;   // データ(Supabase)などはそのまま通す
+  if (url.origin !== self.location.origin) return;   // ほかのサイトはそのまま通す
+  if (url.pathname.startsWith("/api/")) return;      // データのやりとりは保存しない
 
   // 画面:まずネットから(最新を見せる)。つながらなければ保存しておいた画面
   if (req.mode === "navigate") {

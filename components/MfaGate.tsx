@@ -1,7 +1,7 @@
 "use client";
 // ログイン直後:2段階認証を登録している人には、6桁のコードを聞く(入れるまで中身は見せない)
 import { useCallback, useEffect, useRef, useState } from "react";
-import { isConfigured, supabase } from "@/lib/supabase";
+import { isConfigured, api } from "@/lib/backend";
 import { listTotp, mfaState, verifyCode } from "@/lib/mfa";
 import { isOnline } from "@/lib/offline";
 import Spinner from "./Spinner";
@@ -18,8 +18,8 @@ export default function MfaGate({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!isConfigured) { setUserId(null); return; }
-    supabase.auth.getSession().then(({ data }) => setUserId(data.session?.user.id ?? null));
-    const { data } = supabase.auth.onAuthStateChange((ev, s) => {
+    api.auth.getSession().then(({ data }) => setUserId(data.session?.user.id ?? null));
+    const { data } = api.auth.onAuthStateChange((ev, s) => {
       setUserId(s?.user.id ?? null);
       if (ev === "SIGNED_IN") setSt("check");
     });
@@ -73,7 +73,7 @@ export default function MfaGate({ children }: { children: React.ReactNode }) {
           onKeyDown={(e) => { if (e.key === "Enter") submit(); }} />
         {err && <div className="mfa-err">{err}</div>}
         <button className="save" disabled={busy || code.length !== 6} onClick={() => submit()}>{busy ? "確認中…" : "確認する"}</button>
-        <button className="mfa-out" onClick={() => supabase.auth.signOut()}>ログアウトする</button>
+        <button className="mfa-out" onClick={() => api.auth.signOut()}>ログアウトする</button>
         <p className="mfa-help">スマホをなくしてコードが分からないときは、運営(MJ Works)に連絡してください</p>
       </div>
     </div>

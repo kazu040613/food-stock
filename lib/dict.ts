@@ -1,4 +1,4 @@
-import { supabase } from "./supabase";
+import { api } from "./backend";
 import type { Barcode, Kind, Store } from "./types";
 import { CAT_STORE, guessFoodCat, lookupFood } from "./logic";
 import { dailyUnitOf, guessDailyCat } from "./daily";
@@ -10,7 +10,7 @@ export type SharedHit = Partial<Barcode> & { name: string; source?: "dict" | "ap
 /** みんなで育てるバーコード辞書をひく。見つからなければ null */
 export async function lookupShared(code: string): Promise<SharedHit | null> {
   if (!/^[0-9]{8,14}$/.test(code)) return null;
-  const { data, error } = await supabase.rpc("barcode_lookup", { p_code: code });
+  const { data, error } = await api.rpc("barcode_lookup", { p_code: code });
   const r = !error && Array.isArray(data) ? data[0] : null;
   return r ? { ...r, est: r.est ?? null, source: "dict" } : null;
 }
@@ -103,7 +103,7 @@ export async function lookupCode(raw: string): Promise<LookupResult> {
     learnMaker(cached.maker);
     // 裏でサーバーにも聞いておく:辞書で直された・登録された名前があれば、次からはそちらを使う
     if (typeof navigator === "undefined" || navigator.onLine) {
-      supabase.functions.invoke("jan", { body: { code, dict: true } }).then((res) => {
+      api.functions.invoke("jan", { body: { code, dict: true } }).then((res) => {
         const d = res.data as { found?: boolean; source?: string; name?: string; genre?: string; maker?: string } | null;
         if (res.error || !d?.found || !d.name) return;
         if (d.source === "dict") cacheDrop(code);
@@ -115,7 +115,7 @@ export async function lookupCode(raw: string): Promise<LookupResult> {
   if (typeof navigator !== "undefined" && !navigator.onLine) return { hit: null, offline: true };
   // 2. サーバーに1回だけ聞く(辞書 → 商品データベース)。初めての商品は時間がかかることがあるので15秒まで待つ
   try {
-    const call = supabase.functions.invoke("jan", { body: { code, dict: true } });
+    const call = api.functions.invoke("jan", { body: { code, dict: true } });
     const timeout = new Promise<null>((r) => setTimeout(() => r(null), 15000));
     const res = await Promise.race([call, timeout]);
     if (!res) return { hit: null, slow: true };

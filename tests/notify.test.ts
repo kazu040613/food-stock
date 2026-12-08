@@ -1,7 +1,7 @@
 // お知らせの文面のテスト
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildDigest, jstNow } from "../supabase/functions/notify/core";
+import { buildDigest, jstNow } from "../cloudflare/server/notify-core";
 
 const it = (name: string, due: string | null, low = false) => ({ name, due, low_at: low ? "2026-12-01" : null, qty: 1 });
 

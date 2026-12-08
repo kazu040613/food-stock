@@ -3,7 +3,7 @@
 // ・見るのは持ち主ならOK。直す操作は2段階認証でログインしているときだけ(データベース側でも確かめる)
 // ・家庭のアプリだけで登録された物(その家庭の買い物が分かる物)は、データベースが返さない
 import { useCallback, useEffect, useRef, useState } from "react";
-import { supabase } from "@/lib/supabase";
+import { api } from "@/lib/backend";
 import { DAILY_CATS } from "@/lib/daily";
 
 type Row = { code: string; name: string | null; kind: string | null; cat: string | null; store: string | null; unit: string | null;
@@ -41,14 +41,14 @@ export default function AdminDict({ canEdit, log, tick, total }: Props) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const loadList = useCallback(async (text: string) => {
-    const { data, error } = await supabase.rpc("admin_dict_list", { p_q: text, p_limit: 50 });
+    const { data, error } = await api.rpc("admin_dict_list", { p_q: text, p_limit: 50 });
     if (error) { setMsg("辞書を読み込めませんでした"); return; }
     setRows((data ?? []) as Row[]);
   }, []);
   const loadSide = useCallback(async () => {
     const [h, c] = await Promise.all([
-      supabase.rpc("admin_dict_log", { p_limit: 20 }),
-      supabase.rpc("admin_contributors"),
+      api.rpc("admin_dict_log", { p_limit: 20 }),
+      api.rpc("admin_contributors"),
     ]);
     if (!h.error) setHist((h.data ?? []) as LogRow[]);
     if (!c.error) setPeople((c.data ?? []) as Contributor[]);
@@ -149,18 +149,18 @@ export default function AdminDict({ canEdit, log, tick, total }: Props) {
                 </div>
                 <div className="adm-acts">
                   <button className="adm-btn primary" disabled={busy || !canEdit}
-                    onClick={() => twice("save") && run(`「${form.name}」に直した`, () => supabase.rpc("admin_dict_set", {
+                    onClick={() => twice("save") && run(`「${form.name}」に直した`, () => api.rpc("admin_dict_set", {
                       p_code: x.code, p_name: form.name, p_kind: form.kind, p_cat: form.cat, p_store: form.store, p_unit: form.unit }))}>
                     {confirm === "save" ? "もう一度押して保存" : "直して保存"}
                   </button>
                   <button className="adm-btn" disabled={busy || !canEdit}
                     onClick={() => twice("hide") && run(x.reason === "hidden" ? `${x.code} の隠すをやめた` : `${x.code} を隠した`,
-                      () => supabase.rpc("admin_dict_hide", { p_code: x.code, p_hidden: x.reason !== "hidden" }))}>
+                      () => api.rpc("admin_dict_hide", { p_code: x.code, p_hidden: x.reason !== "hidden" }))}>
                     {confirm === "hide" ? "もう一度押す" : x.reason === "hidden" ? "隠すのをやめる" : "🙈 隠す"}
                   </button>
                   {(x.reason === "edited" || x.reason === "hidden") && (
                     <button className="adm-btn" disabled={busy || !canEdit}
-                      onClick={() => twice("clear") && run(`${x.code} を協力者の登録に戻した`, () => supabase.rpc("admin_dict_clear", { p_code: x.code }))}>
+                      onClick={() => twice("clear") && run(`${x.code} を協力者の登録に戻した`, () => api.rpc("admin_dict_clear", { p_code: x.code }))}>
                       {confirm === "clear" ? "もう一度押す" : "協力者の登録に戻す"}
                     </button>
                   )}
@@ -184,7 +184,7 @@ export default function AdminDict({ canEdit, log, tick, total }: Props) {
               <span className="adm-diff">{nameOf(h.before)} → {nameOf(h.after)}</span>
             </div>
             <button className="adm-btn sm" disabled={busy || !canEdit}
-              onClick={() => twice(`undo${h.id}`) && run(`${h.code} を1つ前に戻した`, () => supabase.rpc("admin_dict_undo", { p_id: h.id }))}>
+              onClick={() => twice(`undo${h.id}`) && run(`${h.code} を1つ前に戻した`, () => api.rpc("admin_dict_undo", { p_id: h.id }))}>
               {confirm === `undo${h.id}` ? "もう一度" : "この前に戻す"}
             </button>
           </div>
@@ -202,7 +202,7 @@ export default function AdminDict({ canEdit, log, tick, total }: Props) {
             {!c.is_admin && (
               <button className="adm-btn sm" disabled={busy || !canEdit}
                 onClick={() => twice(`p${c.user_id}`) && run(`${c.name}さんを${c.active ? "停止" : "再開"}`,
-                  () => supabase.rpc("admin_contributor_set", { p_user: c.user_id, p_active: !c.active }))}>
+                  () => api.rpc("admin_contributor_set", { p_user: c.user_id, p_active: !c.active }))}>
                 {confirm === `p${c.user_id}` ? "もう一度" : c.active ? "止める" : "再開する"}
               </button>
             )}
