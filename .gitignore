@@ -11,3 +11,7 @@ next-env.d.ts
 .open-next
 .wrangler
 .dev.vars
+
+# Supabase から移すときのデータ(全員の情報が入っている。GitHub に入れない)
+dump.json
+d1-import.sql

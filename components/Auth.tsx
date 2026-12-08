@@ -4,9 +4,9 @@ import { iconSvg } from "@/lib/icons";
 import { isIOS, isStandalone } from "@/lib/push";
 
 import { useEffect, useState } from "react";
-import { supabase } from "@/lib/supabase";
+import { api } from "@/lib/backend";
 
-/** Supabase のエラーを、利用者向けの日本語にする */
+/** サーバーのエラー(英語)を、利用者向けの日本語にする */
 const ERRORS: [RegExp, string][] = [
   [/Invalid login credentials/i, "メールアドレスかパスワードが違います"],
   [/User already registered|already been registered/i, "このメールアドレスはすでに登録されています。「ログイン」から入ってください"],
@@ -40,8 +40,8 @@ export default function Auth({ hasInvite, title, lead }: { hasInvite: boolean; t
     if (mode === "signup" && !agree) { setErr("利用規約とプライバシーポリシーへの同意が必要です"); return; }
     setBusy(true);
     const res = mode === "login"
-      ? await supabase.auth.signInWithPassword({ email: email.trim(), password })
-      : await supabase.auth.signUp({ email: email.trim(), password, options: { data: { display_name: name.trim() }, emailRedirectTo: window.location.href } });
+      ? await api.auth.signInWithPassword({ email: email.trim(), password })
+      : await api.auth.signUp({ email: email.trim(), password, options: { data: { display_name: name.trim() } } });
     setBusy(false);
     if (res.error) { setErr(ja(res.error.message)); return; }
     if (mode === "signup" && !res.data.session) {

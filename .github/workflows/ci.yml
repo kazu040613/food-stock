@@ -27,7 +27,3 @@ jobs:
         run: npm test
       - name: ビルド
         run: npm run build
-        env:
-          # ビルドの確認用のダミー(本物の値は Vercel 側にある)
-          NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
-          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci

@@ -8,75 +8,49 @@
 - 今ある食材で作れるレシピの提案
 - アカウント登録、招待リンクで家族と共有、リアルタイム同期
 
-使っている技術:Next.js(React / TypeScript)、Supabase(ログイン・データベース)、Vercel(公開)
+使っている技術:Next.js(React / TypeScript)、Cloudflare Workers(公開・サーバー)、Cloudflare D1(データベース)
 
 ---
 
-## はじめての公開手順
-
-### 1. GitHub にコードを置く
-1. `food-stock` リポジトリ(Private)を開く
-2. 「Add file」→「Upload files」
-3. このフォルダの**中身**(`app` `components` `lib` `public` `supabase` フォルダと、`package.json` などのファイル)をドラッグ&ドロップ
-   - `node_modules` や `.next` フォルダがあっても入れないでください
-4. 下の「Commit changes」を押す
-
-### 2. Supabase の準備
-1. supabase.com で新しいプロジェクトを作る(Region:Northeast Asia (Tokyo))
-2. 「Authentication」→「Sign In / Providers」→「Email」で **Confirm email をオフ**にして保存
-3. 「Project Settings」→「Integrations」→ GitHub でこのリポジトリをつなぎ、「Deploy to production」をオン
-   - `supabase/migrations/` の SQL が自動で適用されます(手動なら SQL Editor に貼って Run)
-4. 「Connect」ボタン(または Project Settings → API Keys)で次の2つを控える
-   - Project URL(`https://xxxx.supabase.co`)
-   - Publishable key(`sb_publishable_...`。古い画面では anon public)
-
-> ⚠️ secret key(service_role)とデータベースのパスワードは、どこにも貼らないでください。
-
-### 3. Vercel で公開
-1. vercel.com に GitHub でログイン(Hobby プラン)
-2. 「Add New」→「Project」→ `food-stock` を「Import」
-3. 「Environment Variables」に2つ追加
-
-   | Name | Value |
-   |---|---|
-   | `NEXT_PUBLIC_SUPABASE_URL` | Supabase の Project URL |
-   | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase の Publishable key |
-
-4. 「Deploy」を押す → `https://food-stock-xxxx.vercel.app` のようなURLができる
-
-### 4. Supabase に URL を登録
-「Authentication」→「URL Configuration」→「Site URL」に Vercel のURLを入れて保存
-
-### 5. スマホで使う
-- iPhone:Safari で開く →「共有」→「ホーム画面に追加」
-- Android:Chrome で開く → メニュー →「ホーム画面に追加」
-- バーコード読み取りで「カメラを許可」と聞かれたら許可
-
-### 6. 家族を招待
-アプリ右上の ⚙️ →「家族を招待」の「送る」で招待リンクを送る。
-家族がリンクを開いてアカウントを作ると、同じ世帯に入ります。
-
----
+## しくみ
+- 画面:Next.js を OpenNext で Cloudflare Workers に載せている
+- サーバー:`cloudflare/worker.ts` が入り口。`/api/...` は `cloudflare/server/` が受ける
+  - ログイン・2段階認証(`auth.ts`)、表の読み書きと「自分の家庭の分だけ」の決まり(`rest.ts`)、
+    関数(`rpc.ts`)、みんなの辞書(`dict.ts`)、商品情報の中継(`jan.ts`)、期限のお知らせ(`notify.ts`)
+- データベース:Cloudflare D1。形は `cloudflare/migrations/` の SQL
+- 毎時0分:Cloudflare の Cron Triggers が期限のお知らせを送る
+- アプリの画面からは `lib/backend.ts` を通してサーバーとやりとりする
 
 ## 更新するとき
-`main` に変更が入ると、自動で反映されます。
-- 画面(コード):Vercel が公開し直す(1〜2分)
-- データベース:Supabase が `supabase/migrations/` の新しい SQL を適用する
+`main` に変更が入ると、Cloudflare が自動で公開し直す(`npm run cf:deploy`:組み立て → データベースの変更を適用 → 公開)。
+- データベースを変えるときは、`cloudflare/migrations/` に新しい番号の SQL を足す(前のファイルは書き換えない)
+
+## 秘密の鍵(Cloudflare → Workers → kaioki → 設定 → 変数とシークレット)
+- `JAN_API_KEY`:商品情報API のキー
+- お知らせの鍵(VAPID)はデータベース(`app_config`)の中
 
 ## 自分のパソコンで動かす場合(任意)
 ```bash
 npm install
-cp .env.local.example .env.local   # 中身を自分の値に書き換える
-npm run dev                         # http://localhost:3000
+npm run cf:build
+npx wrangler d1 migrations apply DB --local
+npx wrangler dev                    # http://localhost:8787
+```
+
+## テスト
+```bash
+npm run typecheck
+npm test
 ```
 
 ## フォルダ構成
 ```
-app/            画面の入り口・全体のスタイル
-components/     画面の部品(登録・ストック・レシピ・スキャナー・設定など)
-lib/            食品データ、期限の計算、Supabase の接続
-public/         アイコン、ホーム画面用の設定
-supabase/       データベースの変更(migrations/ に SQL を時系列で追加)
+app/              画面の入り口・全体のスタイル
+components/       画面の部品(登録・ストック・レシピ・スキャナー・設定など)
+lib/              食品データ、期限の計算、サーバーとのつなぎ(backend.ts)
+cloudflare/       サーバー(server/)とデータベースの形(migrations/)
+scripts/          本番の定期チェック、Supabase からのデータ移し(migrate/)
+public/           アイコン、ホーム画面用の設定
 ```
 
 保存方法・目安日数は一般的な目安です。実際の商品のラベル表示を優先してください。

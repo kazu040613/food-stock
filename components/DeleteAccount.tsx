@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { supabase } from "@/lib/supabase";
+import { api } from "@/lib/backend";
 
 /** アカウント削除:説明 →「削除」と入力 → 実行 */
 export default function DeleteAccount({ alone }: { alone?: boolean | null }) {
@@ -11,10 +11,10 @@ export default function DeleteAccount({ alone }: { alone?: boolean | null }) {
 
   const run = async () => {
     setBusy(true); setErr("");
-    const { error } = await supabase.rpc("delete_my_account");
+    const { error } = await api.rpc("delete_my_account");
     if (error) { setBusy(false); setErr("削除できませんでした。電波のよいところで、もう一度試してください"); return; }
     try { Object.keys(localStorage).filter((k) => k.startsWith("food-stock")).forEach((k) => localStorage.removeItem(k)); } catch {}
-    await supabase.auth.signOut({ scope: "local" });
+    await api.auth.signOut({ scope: "local" });
     window.location.href = "/";
   };
 

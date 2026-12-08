@@ -1,7 +1,7 @@
 // 商品情報APIの中継のテスト(ネットにはつながない部分)
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fromApi, fromApiError, isInstore, validJan } from "../supabase/functions/jan/core";
+import { fromApi, fromApiError, isInstore, validJan } from "../cloudflare/server/jan-core";
 
 test("JANのチェックデジット", () => {
   assert.equal(validJan("4901085141434"), true);   // ドキュメントの例

@@ -1,9 +1,20 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "kaioki",
-  "main": ".open-next/worker.js",
+  "main": "cloudflare/worker.ts",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  // データベース(D1)。database_id は Cloudflare の画面(ストレージとデータベース → D1)で見られる
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "kaioki",
+      "database_id": "REPLACE_WITH_D1_DATABASE_ID",
+      "migrations_dir": "cloudflare/migrations"
+    }
+  ],
+  // 毎時0分:期限のお知らせ
+  "triggers": { "crons": ["0 * * * *"] }
 }
