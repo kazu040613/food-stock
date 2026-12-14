@@ -1,5 +1,6 @@
 "use client";
 import NameParts from "./NameParts";
+import PlacePicker from "./PlacePicker";
 import CodeInput from "./CodeInput";
 import FreezeDate from "./FreezeDate";
 import { qtyOf } from "@/lib/logic";
@@ -31,6 +32,8 @@ type Props = {
   onScan: () => void; onCode: (code: string) => void; onSave: (d: ItemDraft[], editingId?: string) => void; onDelete: (i: Item) => void;
   onDetail: (i: Item) => void; onGo: (t: "stock" | "recipe", place?: string) => void; toast: (html: string) => void;
   due: Store[]; onCheck: (place: Store) => void; onAddTo: (it: Item, n: number, code?: string | null) => void;
+  /** 常温の置き場所(家族で作ったもの) */
+  places: string[]; onAddPlace: (name: string) => void;
 };
 
 const TYPE_HINT: Record<ItemType, string> = {
@@ -44,7 +47,7 @@ const EXP_DATES: [number, string][] = [[3, "3日後"], [7, "1週間"], [14, "2�
 
 const empty = () => ({
   name: "", cat: "other", store: "fridge" as Store, type: "shomi" as ItemType, date: addDays(7),
-  est: 7, qty: 1, unit: "個", memo: "", opened: false, code: "",
+  est: 7, qty: 1, unit: "個", memo: "", opened: false, code: "", place: "",
   freeze: false, freezeQty: 1, frozenDays: 30, frozenAt: addDays(0), restStore: "fridge" as Store,
 });
 
@@ -80,6 +83,8 @@ export default function AddTab(p: Props) {
       // 覚えている分類が「その他」でも、名前から分かるときはそちらを使う(例:前に「その他」で登録した飲み物)
       ...x, name, cat: pickCat(src.cat === "other" && guess ? guess : src.cat, cats), store: (src.store ?? "fridge") as Store, type,
       unit: src.unit ?? "個", est: src.est ?? food?.fd ?? 7, date: addDays(type === "bought" ? 0 : 7),
+      place: known?.place ?? "", // 前に選んだ常温の置き場所
+
       freeze: false, freezeQty: x.qty, frozenDays: freezeDays(name) || 30, frozenAt: addDays(0),
     }));
     // 前に箱で登録したことがあるバーコード・商品なら、入数も入れる
@@ -103,7 +108,7 @@ export default function AddTab(p: Props) {
   useEffect(() => {
     if (!editing) return;
     setF({ name: editing.name, cat: editing.cat, store: editing.store, type: editing.type, date: editing.date,
-      est: editing.est ?? 7, qty: editing.qty, unit: editing.unit, memo: editing.memo, opened: editing.opened, code: editing.code ?? "",
+      est: editing.est ?? 7, qty: editing.qty, unit: editing.unit, memo: editing.memo, opened: editing.opened, code: editing.code ?? "", place: editing.place ?? "",
       freeze: Boolean(editing.frozen_at && !editing.thawed_at), freezeQty: editing.qty,
       frozenDays: editing.frozen_days ?? (freezeDays(editing.name) || 30), frozenAt: editing.frozen_at ?? addDays(0), restStore: "fridge" as Store });
     setPack(packFrom(editing)); setLowQty(editing.low_qty != null ? String(editing.low_qty) : "");
@@ -163,18 +168,19 @@ export default function AddTab(p: Props) {
       code: f.code.trim() || null,
       frozen_at: null, frozen_days: null, thawed_at: null,
       pack_size: pf.pack_size, pack_unit: pf.pack_unit, low_qty: lowQtyOf(lowQty),
+      place: f.store === "room" ? f.place || null : null, // 置き場所は常温のときだけ
     };
     if (editing) {
       const wasFrozen = Boolean(editing.frozen_at && !editing.thawed_at);
       const draft: ItemDraft = f.freeze
-        ? { ...base, store: "freezer", frozen_at: f.frozenAt || (wasFrozen ? editing.frozen_at : addDays(0)), frozen_days: days, thawed_at: null }
+        ? { ...base, store: "freezer", place: null, frozen_at: f.frozenAt || (wasFrozen ? editing.frozen_at : addDays(0)), frozen_days: days, thawed_at: null }
         : { ...base, frozen_at: editing.thawed_at ? editing.frozen_at : null, frozen_days: editing.thawed_at ? editing.frozen_days : null, thawed_at: editing.thawed_at };
       p.onSave([draft], editing.id);
     } else if (f.freeze) {
       const n = Math.min(qty, Math.max(1, Number(f.freezeQty) || qty));
-      const frozen: ItemDraft = { ...base, qty: n, store: "freezer", opened: false, opened_at: null,
+      const frozen: ItemDraft = { ...base, qty: n, store: "freezer", place: null, opened: false, opened_at: null,
         frozen_at: f.frozenAt || addDays(0), frozen_days: days };
-      p.onSave(n < qty ? [frozen, { ...base, qty: qty - n, store: f.restStore === "freezer" ? "fridge" : f.restStore }] : [frozen]);
+      p.onSave(n < qty ? [frozen, { ...base, qty: qty - n, store: f.restStore === "freezer" ? "fridge" : f.restStore, place: f.restStore === "room" ? f.place || null : null }] : [frozen]);
     } else {
       p.onSave([base]);
     }
@@ -318,6 +324,10 @@ export default function AddTab(p: Props) {
               ))}
             </div>
             {freezeBox}
+            {f.store === "room" && <>
+              <b className="pick-h">常温のどこ?<small className="pick-sub">(なくてもOK)</small></b>
+              <PlacePicker food places={p.places} value={f.place} onChange={(v) => set({ place: v })} onAdd={p.onAddPlace} />
+            </>}
             <b className="pick-h">種類</b>
             <div className="cat-pick">
               {cats.map((c) => (

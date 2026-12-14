@@ -107,6 +107,16 @@ test("サーバー(権限・辞書・招待・2段階認証・アカウント削
   await fail("知らない列は使えない", q("A", { table: "items", op: "select", filters: [{ col: "1=1 or household_id", op: "eq", val: 1 }] }));
   await fail("世帯は直接作れない", q("A", { table: "households", op: "insert", values: { name: "x" } }));
   await fail("招待コードは直接書き換えられない", q("A", { table: "households", op: "update", values: { invite_code: "AAAA" }, filters: [{ col: "id", op: "eq", val: ha }] }));
+  // --- 置き場所:食品(常温)と日用品は別の一覧。名前を変えるときは片方だけ
+  await q("X", { table: "households", op: "update", values: { food_places: ["キッチン", "パントリー"] }, filters: [{ col: "id", op: "eq", val: hx }] });
+  const hxRow = (await sel("X", "households"))[0];
+  ok("食品の置き場所を保存できる", JSON.stringify(hxRow.food_places) === '["キッチン","パントリー"]' && JSON.stringify(hxRow.places) === "[]", hxRow);
+  await ins("X", "items", [{ household_id: hx, name: "パスタ", store: "room", place: "キッチン" }, { household_id: hx, name: "洗剤", kind: "daily", store: "room", type: "none", place: "キッチン" }]);
+  await q("X", { table: "items", op: "update", values: { place: "台所" }, filters: [{ col: "household_id", op: "eq", val: hx }, { col: "kind", op: "eq", val: "food" }, { col: "place", op: "eq", val: "キッチン" }] });
+  const xItems = await sel("X", "items");
+  ok("食品の置き場所の名前を変えても、日用品はそのまま", xItems.find((i) => i.name === "パスタ")?.place === "台所" && xItems.find((i) => i.name === "洗剤")?.place === "キッチン", xItems);
+  await q("X", { table: "items", op: "delete", filters: [{ col: "household_id", op: "eq", val: hx }] });
+  raw.prepare("delete from feature_days where household_id = ?").run(hx); // 利用のようすの数に入れない(テスト用の日用品)
   const memUpd = await q("A2", { table: "household_members", op: "update", values: { display_name: "のっとり" }, filters: [{ col: "user_id", op: "eq", val: U.A.id }], columns: "user_id" });
   ok("家族の表示名は書き換えられない", memUpd.data?.length === 0);
   const pushUp = await q("X", { table: "push_subscriptions", op: "upsert", values: { household_id: hx, endpoint: "https://e/1", p256dh: "kk", auth: "aa" }, onConflict: "endpoint" });

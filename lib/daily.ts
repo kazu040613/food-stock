@@ -59,3 +59,5 @@ export const dailyUnitOf = (name: string) =>
 
 /** 置き場所を作るときの例 */
 export const PLACE_EXAMPLES = ["キッチン", "洗面所", "お風呂", "トイレ", "押し入れ", "玄関"];
+/** 食品(常温)の置き場所を作るときの例 */
+export const FOOD_PLACE_EXAMPLES = ["パントリー", "キッチン", "食器棚", "床下収納", "備蓄"];

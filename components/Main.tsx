@@ -4,7 +4,7 @@ import { withIcons } from "@/lib/icons";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Session } from "@/lib/backend";
 import { api, watchHousehold } from "@/lib/backend";
-import { addDays, dueOf, dueStores, emojiOf, guessFoodCat, isDaily, MADE_NAME_RE, strongCat, recipeIcon, storeIcon, esc, fmtQty, sameThing, shopCat, freezeDays, isUrgent, lookupFood, md, normItem, qtyText, S, sameStock, SI, spareCount, type AnyRecipe } from "@/lib/logic";
+import { addDays, leaveRoom, dueOf, dueStores, emojiOf, guessFoodCat, isDaily, MADE_NAME_RE, strongCat, recipeIcon, storeIcon, esc, fmtQty, sameThing, shopCat, freezeDays, isUrgent, lookupFood, md, normItem, qtyText, S, sameStock, SI, spareCount, type AnyRecipe } from "@/lib/logic";
 import { guessDailyCat } from "@/lib/daily";
 import type { Barcode, Household, HouseRecipe, Item, ItemDraft, Member, ShoppingItem, Store } from "@/lib/types";
 import AddTab, { type ScanResult } from "./AddTab";
@@ -59,10 +59,11 @@ export default function Main({ session, householdId, onLeft }: {
     try { localStorage.setItem("food-stock-mode", m); } catch {}
   };
   const [stockPlace, setStockPlace] = useState<string>("all");
+  const [roomPlace, setRoomPlace] = useState<string>("all"); // 食品の「常温」の中の置き場所(all=すべて)
   const [detail, setDetail] = useState<Item | null>(null);
   const [editing, setEditing] = useState<Item | null>(null);
   const [settings, setSettings] = useState(false);
-  const [placesOpen, setPlacesOpen] = useState(false);
+  const [placesOpen, setPlacesOpen] = useState<"daily" | "food" | null>(null); // 置き場所の編集(日用品/食品の常温)
   const [headIcon, setHeadIcon] = useState("can");
   // シンプルモード(このスマホだけ):機能を「登録・使った・買い物」に絞り、文字を大きく
   const [simple, setSimpleState] = useState(false);
@@ -108,7 +109,7 @@ export default function Main({ session, householdId, onLeft }: {
     if (!isOnline() && showSnap()) return;
 
     const fetchAll = Promise.all([
-      api.from("households").select("id,name,invite_code,categories,check_intervals,check_log,places,created_at").eq("id", householdId).single(),
+      api.from("households").select("id,name,invite_code,categories,check_intervals,check_log,places,food_places,created_at").eq("id", householdId).single(),
       api.from("household_members").select("user_id,display_name,role").eq("household_id", householdId),
       api.from("items").select("*").eq("household_id", householdId),
       api.from("barcodes").select("*").eq("household_id", householdId),
@@ -272,7 +273,7 @@ export default function Main({ session, householdId, onLeft }: {
     if (draft.code) {
       const base = drafts.find((d) => !d.frozen_at) ?? draft;
       const bc: Barcode = { household_id: householdId, code: draft.code, name: draft.name, cat: draft.cat,
-        store: base.store, type: draft.type, unit: draft.unit, est: draft.est, kind: draft.kind ?? "food", place: draft.place ?? null,
+        store: base.store, type: draft.type, unit: draft.unit, est: draft.est, kind: draft.kind ?? "food", place: base.place ?? null,
         pack_size: draft.pack_size ?? null, pack_unit: draft.pack_unit ?? null, low_qty: draft.low_qty ?? null };
       await rememberBarcode(bc);
     }
@@ -349,6 +350,7 @@ export default function Main({ session, householdId, onLeft }: {
     return true;
   };
   const patchItem = async (it: Item, patch: Partial<Item>, msg?: string) => {
+    patch = leaveRoom(it, patch);
     if (patch.qty !== undefined && patch.qty < it.qty && autoLow(it, patch.qty)) {
       patch = { ...patch, low_at: addDays(0) };
       msg = (msg ? msg + "<br>" : `${emojiOf(it, household?.categories ?? [])} ${esc(it.name)} 残り${fmtQty(patch.qty!)}${esc(it.unit)}<br>`)
@@ -431,7 +433,7 @@ export default function Main({ session, householdId, onLeft }: {
     if (a === "half") patch.qty = Math.round((it.qty - 0.5) * 100) / 100;
     if (a === "low") { patch.low_at = today; addShopping(it.name, { source: "low", item_id: it.id, cat: it.cat, silent: true }); }
     if (patch.qty !== undefined && patch.qty > 0 && !patch.low_at && autoLow(it, patch.qty)) patch.low_at = today;
-    if (a === "freeze") Object.assign(patch, { store: "freezer", frozen_at: today, frozen_days: freezeDays(it.name) || 30, thawed_at: null, opened: false, opened_at: null });
+    if (a === "freeze") Object.assign(patch, { store: "freezer", frozen_at: today, frozen_days: freezeDays(it.name) || 30, thawed_at: null, opened: false, opened_at: null, place: null });
     if (patch.qty !== undefined && patch.qty <= 0) { checkAction(it, "gone"); return; }
     patch.due = dueOf({ ...it, ...patch });
     setItems((xs) => xs.map((x) => (x.id === it.id ? { ...x, ...patch } : x)));
@@ -469,7 +471,7 @@ export default function Main({ session, householdId, onLeft }: {
     }
     // 一部だけ冷凍:元の数を減らして、冷凍分を新しく登録
     const rest = it.qty - n;
-    const row0: Item = { ...it, ...frozen, id: crypto.randomUUID(), qty: n, created_at: new Date().toISOString() };
+    const row0: Item = { ...it, ...frozen, place: null, id: crypto.randomUUID(), qty: n, created_at: new Date().toISOString() };
     const row: Item = { ...row0, due: dueOf(row0) };
     setItems((xs) => [...xs.map((x) => (x.id === it.id ? { ...x, qty: rest } : x)), row]);
     const [a, b] = await Promise.all([
@@ -555,28 +557,31 @@ export default function Main({ session, householdId, onLeft }: {
     showToast(`${esc(r.name)} を削除しました`);
   };
 
-  /* ---------- 日用品の置き場所 ---------- */
-  const addPlace = async (name: string) => {
+  /* ---------- 置き場所(日用品・食品の常温。一覧は別々) ---------- */
+  const placeCol = (kind: Kind) => (kind === "daily" ? "places" : "food_places") as "places" | "food_places";
+  const addPlace = async (name: string, kind: Kind = "daily") => {
     if (!household) return;
-    const places = [...(household.places ?? []), name];
-    setHousehold({ ...household, places });
-    fail((await api.from("households").update({ places }).eq("id", household.id)).error);
+    const col = placeCol(kind);
+    const list = [...(household[col] ?? []), name];
+    setHousehold({ ...household, [col]: list });
+    fail((await api.from("households").update({ [col]: list }).eq("id", household.id)).error);
   };
-  /** 置き場所の編集を保存(名前を変えた・消した場所の日用品も合わせる) */
-  const savePlaces = async (next: string[], renames: [string, string][], removed: string[]) => {
+  /** 置き場所の編集を保存(名前を変えた・消した場所の品物も合わせる。日用品と食品は別々) */
+  const savePlaces = async (kind: Kind, next: string[], renames: [string, string][], removed: string[]) => {
     if (!household) return;
-    setPlacesOpen(false);
-    setHousehold({ ...household, places: next });
+    const col = placeCol(kind);
+    setPlacesOpen(null);
+    setHousehold({ ...household, [col]: next });
     setItems((xs) => xs.map((x) => {
-      if (!x.place) return x;
+      if (!x.place || (x.kind ?? "food") !== kind) return x;
       const r = renames.find(([o]) => o === x.place);
       if (r) return { ...x, place: r[1] };
       return removed.includes(x.place) ? { ...x, place: null } : x;
     }));
     const res = await Promise.all([
-      api.from("households").update({ places: next }).eq("id", household.id),
-      ...renames.map(([o, n]) => api.from("items").update({ place: n }).eq("household_id", household.id).eq("place", o)),
-      ...(removed.length ? [api.from("items").update({ place: null }).eq("household_id", household.id).in("place", removed)] : []),
+      api.from("households").update({ [col]: next }).eq("id", household.id),
+      ...renames.map(([o, n]) => api.from("items").update({ place: n }).eq("household_id", household.id).eq("kind", kind).eq("place", o)),
+      ...(removed.length ? [api.from("items").update({ place: null }).eq("household_id", household.id).eq("kind", kind).in("place", removed)] : []),
     ]);
     const err = res.find((x) => x.error)?.error ?? null;
     if (err) { loadAll(); fail(err); return; }
@@ -605,6 +610,7 @@ export default function Main({ session, householdId, onLeft }: {
   const foods = items.filter((i) => i.kind !== "daily");
   const daily = items.filter((i) => i.kind === "daily");
   const places = household.places ?? [];
+  const foodPlaces = household.food_places ?? [];
   const urgent = mode === "daily" ? daily.filter((i) => i.type !== "none" && isUrgent(i)) : foods.filter(isUrgent);
   const isDailyDetail = detail?.kind === "daily";
 
@@ -659,12 +665,12 @@ export default function Main({ session, householdId, onLeft }: {
             onSaved={addPreset ? () => goTab("stock") : undefined}
             editing={editing} setEditing={setEditing} scan={scan}
             onScan={() => setScanning(true)} onCode={handleCode} onSave={saveItem} onDelete={(it) => removeItem(it, "削除しました")}
-            onDetail={setDetail} onAddTo={addToExisting} onAddPlace={addPlace} toast={showToast} />
+            onDetail={setDetail} onAddTo={addToExisting} onAddPlace={(n) => addPlace(n)} toast={showToast} />
         )}
         {mode === "daily" && tab === "stock" && (
           <DailyStockTab items={daily} places={places} folder={dailyFolder} setFolder={setDailyFolder} onDetail={setDetail}
             onAddHere={(pl) => { setEditing(null); setTab("add"); setAddPreset(pl); window.scrollTo({ top: 0 }); }}
-            onUseOne={consumeOne} onFinish={(it) => removeItem(it, "使い切りました 🎉")} onEditPlaces={() => setPlacesOpen(true)} />
+            onUseOne={consumeOne} onFinish={(it) => removeItem(it, "使い切りました 🎉")} onEditPlaces={() => setPlacesOpen("daily")} />
         )}
         {mode === "food" && tab === "add" && (
           <AddTab
@@ -674,10 +680,12 @@ export default function Main({ session, householdId, onLeft }: {
             onDelete={(it) => removeItem(it, "削除しました")}
             onDetail={setDetail} onGo={goTab} toast={showToast}
             due={dueStores(household, foods)} onCheck={(p) => setChecking({ place: p })} onAddTo={addToExisting}
+            places={foodPlaces} onAddPlace={(n) => addPlace(n, "food")}
           />
         )}
         {mode === "food" && tab === "stock" && (
           <StockTab cats={cats} items={foods} place={stockPlace} setPlace={setStockPlace}
+            roomPlaces={foodPlaces} roomPlace={roomPlace} setRoomPlace={setRoomPlace} onEditPlaces={() => setPlacesOpen("food")}
             onCheck={() => setChecking({ place: null })}
             onDetail={setDetail} onEditCats={() => setSettings(true)}
             onUseOne={consumeOne} onFinish={(it) => removeItem(it, "使い切りました 🎉")} />
@@ -707,7 +715,7 @@ export default function Main({ session, householdId, onLeft }: {
       <DailySheet item={isDailyDetail ? detail : null} places={places} onClose={() => setDetail(null)}
         onQty={(it, n) => (n <= 0 ? removeItem(it, "使い切りました 🎉") : patchItem(it, { qty: n }))}
         onLowQty={setLowQty}
-        onDone={(it) => removeItem(it, "使い切りました 🎉")} onLow={toggleLow} onPlace={placeItem} onAddPlace={addPlace}
+        onDone={(it) => removeItem(it, "使い切りました 🎉")} onLow={toggleLow} onPlace={placeItem} onAddPlace={(n) => addPlace(n)}
         onEdit={startEdit} onDelete={(it) => removeItem(it, "削除しました")} />
 
       <DetailSheet
@@ -716,10 +724,14 @@ export default function Main({ session, householdId, onLeft }: {
         onLowQty={setLowQty}
         onOpen={openItem} onDone={(it) => removeItem(it, "使い切りました 🎉")}
         onFreeze={freezeItem} onThaw={thawItem} onHalf={(it) => consume(it, 0.5)} onLow={toggleLow}
+        places={foodPlaces} onPlace={placeItem} onAddPlace={(n) => addPlace(n, "food")}
         onEdit={startEdit} onDelete={(it) => removeItem(it, "削除しました")}
       />
 
-      <PlacesSheet open={placesOpen} places={places} items={daily} onClose={() => setPlacesOpen(false)} onSave={savePlaces} />
+      <PlacesSheet open={placesOpen === "daily"} places={places} items={daily} onClose={() => setPlacesOpen(null)}
+        onSave={(next, renames, removed) => savePlaces("daily", next, renames, removed)} />
+      <PlacesSheet food open={placesOpen === "food"} places={foodPlaces} items={foods.filter((i) => i.store === "room")} onClose={() => setPlacesOpen(null)}
+        onSave={(next, renames, removed) => savePlaces("food", next, renames, removed)} />
 
       <CookSheet recipe={cooking} items={foods} cats={cats} householdId={householdId} onClose={() => setCooking(null)} onApply={applyCook} />
       <RecipeEditSheet open={recipeEdit.open} editing={recipeEdit.r} items={foods}

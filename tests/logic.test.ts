@@ -1,7 +1,7 @@
 // 名前からの分類・数量表示などのテスト
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fmtQty, guessFoodCat, hasSpareStyle, qtyText, sameThing, shopCat } from "../lib/logic";
+import { leaveRoom, fmtQty, guessFoodCat, hasSpareStyle, qtyText, sameThing, shopCat } from "../lib/logic";
 import { guessDailyCat } from "../lib/daily";
 
 test("食品名からカテゴリを推測する", () => {
@@ -159,4 +159,13 @@ test("商品データベースのメーカー名で名前を分ける", () => {
   assert.deepEqual(splitName("アサヒ飲料 特濃グレープスカッシュ 500ml"), { maker: "アサヒ飲料", product: "特濃グレープスカッシュ", size: "500ml" });
   learnMaker("A B"); // 空白を含むものは覚えない
   assert.equal(splitName("A B 商品").maker, "A"); // 3語なので先頭がメーカー(従来どおり)
+});
+
+test("常温から移すと、常温の置き場所を消す", () => {
+  const food = { kind: "food", place: "パントリー" };
+  assert.equal(leaveRoom(food, { store: "freezer" as const, place: undefined as string | null | undefined }).place, null);
+  assert.equal(leaveRoom(food, { store: "fridge" as const, place: undefined as string | null | undefined }).place, null);
+  assert.equal("place" in leaveRoom(food, { store: "room" as const }), false);
+  assert.equal("place" in leaveRoom(food, { qty: 1 } as { qty: number; store?: undefined }), false);
+  assert.equal("place" in leaveRoom({ kind: "daily", place: "洗面所" }, { store: "fridge" as const }), false);
 });

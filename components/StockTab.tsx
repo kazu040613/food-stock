@@ -5,6 +5,8 @@ import { iconSvg } from "@/lib/icons";
 
 import { useEffect, useState } from "react";
 import SwipeRow from "./SwipeRow";
+import Tx from "./Tx";
+import { placeIcon } from "@/lib/icons";
 import { badge, byDeadline, catIcon, emojiOf, storeIcon, isFrozen, qtyText, isUrgent, S, SI, status, STORES } from "@/lib/logic";
 import type { Category, Item, Status } from "@/lib/types";
 
@@ -17,8 +19,12 @@ const GROUPS: [Status, string, string][] = [
 
 const HINT_KEY = "food-stock-swipe-hint-done";
 
-export default function StockTab({ cats, items, place, setPlace, onDetail, onEditCats, onUseOne, onFinish, onCheck }: {
+const NO_PLACE = "場所未設定";
+
+export default function StockTab({ cats, items, place, setPlace, roomPlaces, roomPlace, setRoomPlace, onEditPlaces, onDetail, onEditCats, onUseOne, onFinish, onCheck }: {
   cats: Category[]; items: Item[]; place: string; setPlace: (p: string) => void;
+  /** 常温の置き場所の一覧と、いま選んでいる場所(all=すべて) */
+  roomPlaces: string[]; roomPlace: string; setRoomPlace: (p: string) => void; onEditPlaces: () => void;
   onDetail: (i: Item) => void; onEditCats: () => void;
   onUseOne: (i: Item) => void; onFinish: (i: Item) => void; onCheck: () => void;
 }) {
@@ -28,7 +34,13 @@ export default function StockTab({ cats, items, place, setPlace, onDetail, onEdi
   useEffect(() => { try { setShowHint(!localStorage.getItem(HINT_KEY)); } catch {} }, []);
   const hintDone = () => { setShowHint(false); try { localStorage.setItem(HINT_KEY, "1"); } catch {} };
 
-  const inPlace = items.filter((i) => place === "all" || i.store === place);
+  // 常温の中の置き場所(一覧にない場所の物は「場所未設定」にまとめる)
+  const placeOf = (i: Item) => (i.place && roomPlaces.includes(i.place) ? i.place : NO_PLACE);
+  const rooms = items.filter((i) => i.store === "room");
+  const roomTabs = [...roomPlaces, ...(rooms.some((i) => placeOf(i) === NO_PLACE) ? [NO_PLACE] : [])];
+  const showRooms = place === "room" && roomPlaces.length > 0;
+  const curRoom = showRooms && roomTabs.includes(roomPlace) ? roomPlace : "all";
+  const inPlace = items.filter((i) => (place === "all" || i.store === place) && (curRoom === "all" || placeOf(i) === curRoom));
   const cnt = (id: string) => inPlace.filter((i) => id === "all" || i.cat === id).length;
   const curCat = cat !== "all" && !cnt(cat) ? "all" : cat;
   let list = inPlace.filter((i) => curCat === "all" || i.cat === curCat);
@@ -55,6 +67,19 @@ export default function StockTab({ cats, items, place, setPlace, onDetail, onEdi
           );
         })}
       </div>
+      {place === "room" && (
+        <div className="room-bar">
+          {showRooms && [["all", "すべて"], ...roomTabs.map((x) => [x, x])].map(([k, l]) => (
+            <button key={k} className={"chip" + (curRoom === k ? " on" : "")} onClick={() => setRoomPlace(k)}>
+              {k !== "all" && <Ico h={k === NO_PLACE ? iconSvg("box", 18) : placeIcon(k, 18)} />}{l}
+              <small>{k === "all" ? rooms.length : rooms.filter((i) => placeOf(i) === k).length}</small>
+            </button>
+          ))}
+          <button className="chip room-edit" onClick={onEditPlaces}>
+            <Ico h={withIcons("📍", 16)} />{showRooms ? "編集" : "パントリー・食器棚など、置き場所を作る"}
+          </button>
+        </div>
+      )}
       <div className="catbar">
         {[{ id: "all", name: "すべて", icon: "" }, ...cats].filter((c) => c.id === "all" || cnt(c.id)).map((c) => (
           <button key={c.id} className={"cat" + (curCat === c.id ? " on" : "")} onClick={() => setCat(c.id)}>
@@ -94,7 +119,7 @@ export default function StockTab({ cats, items, place, setPlace, onDetail, onEdi
                           : i.opened && <span className="tag opened">開封済</span>}
                         {i.low_at && <span className="tag low"><Ico h={withIcons("🛒", 18)} /></span>}</span>
                       <span className="meta" style={{ display: "block" }}>
-                        <Ico h={storeIcon(i.store, 14)} /> {S[i.store]} · {qtyText(i)}{i.memo ? " · " + i.memo : ""}
+                        <Ico h={storeIcon(i.store, 14)} /> {S[i.store]}{i.store === "room" && i.place && curRoom === "all" ? <Tx s={` 📍${i.place}`} size={13} /> : null} · {qtyText(i)}{i.memo ? " · " + i.memo : ""}
                       </span>
                     </span>
                     <span className={"badge " + (isFrozen(i) && status(i) === "ok" ? "frozen" : status(i))}><b>{b}</b><small>{s}</small></span>

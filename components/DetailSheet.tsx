@@ -8,16 +8,19 @@ import { iconSvg } from "@/lib/icons";
 import { useEffect, useState } from "react";
 import Sheet from "./Sheet";
 import FreezeDate from "./FreezeDate";
+import PlacePicker from "./PlacePicker";
 import {
   addDays, canFreeze, catIcon, catOf, emojiOf, storeIcon, fmtQty, freezeDays, spareCount, freezeTip, isFrozen, longLabel, foodOf, CAT_TIP, md, S, SI, status,
 } from "@/lib/logic";
 import type { Category, Item } from "@/lib/types";
 
-export default function DetailSheet({ item, cats, onClose, onQty, onLowQty, onOpen, onDone, onEdit, onDelete, onFreeze, onThaw, onHalf, onLow }: {
+export default function DetailSheet({ item, cats, places, onClose, onQty, onLowQty, onOpen, onDone, onEdit, onDelete, onFreeze, onThaw, onHalf, onLow, onPlace, onAddPlace }: {
   item: Item | null; cats: Category[]; onClose: () => void;
   onQty: (i: Item, n: number) => void; onLowQty: (i: Item, n: number | null) => void; onOpen: (i: Item) => void; onDone: (i: Item) => void;
   onEdit: (i: Item) => void; onDelete: (i: Item) => void;
   onFreeze: (i: Item, n: number, at: string, days: number) => void; onThaw: (i: Item) => void; onHalf: (i: Item) => void; onLow: (i: Item) => void;
+  /** 常温の置き場所 */
+  places: string[]; onPlace: (i: Item, place: string) => void; onAddPlace: (name: string) => void;
 }) {
   const show = Boolean(item);
   const i = item;
@@ -114,6 +117,12 @@ export default function DetailSheet({ item, cats, onClose, onQty, onLowQty, onOp
           </div>
         </div>
         <PackControls i={i} onQty={onQty} onLowQty={onLowQty} part="pack" />
+        {i.store === "room" && (
+          <div className="block">
+            <b style={{ fontSize: 14 }}><Ico h={withIcons("📍", 18)} /> 常温のどこ?</b>
+            <PlacePicker food places={places} value={i.place ?? ""} onChange={(v) => onPlace(i, v)} onAdd={onAddPlace} />
+          </div>
+        )}
         {/* 買い物リスト関係は1か所に */}
         <div className="block shop-group">
           <b className="sg-h"><Ico h={withIcons("🛒", 16)} /> 買い物リスト</b>

@@ -13,6 +13,7 @@ export type Household = {
   check_intervals: Record<Store, number>;      // 場所別の確認の間隔(日)
   check_log: Partial<Record<Store, string>>;   // 場所別の最後に確認した日
   places?: string[];                           // 日用品の置き場所
+  food_places?: string[];                      // 食品(常温)の置き場所
   created_at: string;
 };
 
@@ -39,7 +40,7 @@ export type Item = {
   checked_at?: string | null; // ストック確認で最後に確認した日
   low_at?: string | null;     // 「そろそろなくなる」の印を付けた日
   kind?: Kind;                // 食品か日用品か(なければ食品)
-  place?: string | null;      // 日用品の置き場所
+  place?: string | null;      // 置き場所(日用品・常温の食品)
   due?: string | null;        // 期限の日(お知らせ用にアプリが計算して保存)
   pack_size?: number | null;  // 箱・パックの入数(例:30)。qty は中身の数
   pack_unit?: string | null;  // 箱・パック・袋など

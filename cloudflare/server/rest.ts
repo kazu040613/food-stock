@@ -30,9 +30,9 @@ const T = (s: string): Record<string, ColType> =>
 
 export const TABLES: Record<string, TableCfg> = {
   households: {
-    cols: T("id name invite_code categories:json check_intervals:json check_log:json places:json created_at"),
+    cols: T("id name invite_code categories:json check_intervals:json check_log:json places:json food_places:json created_at"),
     pk: ["id"], scope: "household_self", ops: ["select", "update"], live: true,
-    writable: ["name", "categories", "check_intervals", "check_log", "places"],
+    writable: ["name", "categories", "check_intervals", "check_log", "places", "food_places"],
   },
   household_members: {
     cols: T("household_id user_id display_name role joined_at"),

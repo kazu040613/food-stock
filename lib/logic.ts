@@ -5,6 +5,12 @@ import { CAT_ICON, dailyIcon, FOOD_ICON, iconSvg, RECIPE_ICON, STORE_ICON } from
 import type { Category, CookAction, Household, HouseRecipe, Item, Status, Store } from "./types";
 
 export const S: Record<Store, string> = { fridge: "冷蔵", vege: "野菜室", freezer: "冷凍", room: "常温" };
+
+/** 食品を「常温」から別の場所(冷蔵・冷凍など)に移すときは、常温の置き場所を消す */
+export function leaveRoom<T extends { store?: Store; place?: string | null }>(it: { kind?: string; place?: string | null }, patch: T): T {
+  if (it.kind === "daily" || !it.place || !patch.store || patch.store === "room") return patch;
+  return { ...patch, place: null };
+}
 /** 食品の単位の候補(「自分で入力…」で好きな単位も使える) */
 export const FOOD_UNITS = ["個", "本", "パック", "袋", "箱", "缶", "瓶", "枚", "玉", "丁", "束", "切れ", "尾", "g", "kg", "ml", "L"];
 export const SI: Record<Store, string> = { fridge: "🧊", vege: "🥬", freezer: "❄️", room: "🧺" };
