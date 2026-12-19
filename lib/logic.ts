@@ -254,6 +254,25 @@ const baseCanon = (n: string) => { const c = canon(n); return SAME_AS[c] ?? c; }
 export const matchIngredient = (itemName: string, ing: string) =>
   baseCanon(itemName) === baseCanon(ing) || (!lookupFood(itemName) && ing.length >= 2 && itemName.includes(ing));
 
+/**
+ * 食品データで、ちがう物をひとまとめにしている項目(「お菓子」にチョコもポテトチップスも入っている など)。
+ * 保存のコツやレシピの材料にはこれでよいが、「同じ物か」を見るときは、名前どうしで比べる
+ */
+const BROAD = new Set(["きのこ", "ピーマン", "鶏肉", "豚肉", "牛肉", "鮭", "ごま油", "砂糖", "コンソメ", "うどん", "冷凍餃子", "お菓子", "焼肉のたれ", "料理酒", "カレールー"]);
+const squash = (n: string) => n.normalize("NFKC").replace(/\s+/g, "").toLowerCase();
+/**
+ * 同じ物か(登録のときの「すでにストックにあります」・買い物リストの重複・残りわずかの印を外すとき)。
+ * 例:「玉ねぎ」と「たまねぎ」は同じ。「湖池屋 ポテトチップス」と「チョコバッキー」はちがう(どちらも「お菓子」だが別の物)
+ */
+export function sameItem(a: string, b: string) {
+  const fa = lookupFood(a), fb = lookupFood(b);
+  if (fa && fb && fa.k[0] === fb.k[0] && BROAD.has(fa.k[0])) {
+    const x = squash(a), y = squash(b);
+    return x.includes(y) || y.includes(x); // 「ポテトチップス」と「湖池屋 ポテトチップス のり塩」は同じ物とみなす
+  }
+  return matchIngredient(a, b) || matchIngredient(b, a);
+}
+
 /** 材料名に合うストックを探す("A|B" はどちらか) */
 export function findStock(ing: string, items: Item[]): Item | undefined {
   const stock = items.filter((i) => i.qty > 0);
@@ -337,7 +356,7 @@ export const qtyText = (i: Item) => {
 };
 /** 登録しようとしている食品と同じもの(買いすぎ防止) */
 export const sameStock = (items: Item[], name: string, excludeId?: string) =>
-  name.trim() ? items.filter((i) => i.id !== excludeId && i.qty > 0 && (matchIngredient(i.name, name.trim()) || matchIngredient(name.trim(), i.name))) : [];
+  name.trim() ? items.filter((i) => i.id !== excludeId && i.qty > 0 && sameItem(i.name, name.trim())) : [];
 
 /* ---------- 買い物リスト ---------- */
 /** スーパーの売り場の順 */
@@ -346,4 +365,4 @@ export const SHOP_ORDER = ["veg", "meat", "dairy", "processed", "staple", "froze
 export const shopCat = (name: string, fallback = "other") =>
   isDailyCat(fallback) ? fallback : guessDailyCat(name) ?? guessFoodCat(name) ?? fallback;
 /** 同じ物か(買い物リストの重複チェック用) */
-export const sameThing = (a: string, b: string) => matchIngredient(a, b) || matchIngredient(b, a) || a.trim() === b.trim();
+export const sameThing = (a: string, b: string) => sameItem(a, b) || a.trim() === b.trim();

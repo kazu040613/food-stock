@@ -1,7 +1,7 @@
 // 名前からの分類・数量表示などのテスト
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { leaveRoom, fmtQty, guessFoodCat, hasSpareStyle, qtyText, sameThing, shopCat } from "../lib/logic";
+import { sameItem, leaveRoom, fmtQty, guessFoodCat, hasSpareStyle, qtyText, sameThing, shopCat } from "../lib/logic";
 import { guessDailyCat } from "../lib/daily";
 
 test("食品名からカテゴリを推測する", () => {
@@ -168,4 +168,15 @@ test("常温から移すと、常温の置き場所を消す", () => {
   assert.equal("place" in leaveRoom(food, { store: "room" as const }), false);
   assert.equal("place" in leaveRoom(food, { qty: 1 } as { qty: number; store?: undefined }), false);
   assert.equal("place" in leaveRoom({ kind: "daily", place: "洗面所" }, { store: "fridge" as const }), false);
+});
+
+test("同じ物か:ひとまとめの食品データ(お菓子など)でも、別の商品は同じにしない", () => {
+  assert.equal(sameItem("湖池屋 ポテトチップス のり塩 119g", "シャトレーゼ チョコバッキー"), false);
+  assert.equal(sameItem("しめじ", "えのき"), false);
+  assert.equal(sameItem("うどん", "ラーメン"), false);
+  assert.equal(sameItem("ポテトチップス", "湖池屋 ポテトチップス のり塩 119g"), true);
+  assert.equal(sameItem("冷凍餃子", "餃子"), true);
+  assert.equal(sameItem("玉ねぎ", "たまねぎ"), true);
+  assert.equal(sameItem("牛乳", "明治 おいしい牛乳"), true);
+  assert.equal(sameThing("湖池屋 ポテトチップス", "シャトレーゼ チョコバッキー"), false);
 });
