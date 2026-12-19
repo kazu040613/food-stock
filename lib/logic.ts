@@ -262,7 +262,8 @@ const BROAD = new Set(["きのこ", "ピーマン", "鶏肉", "豚肉", "牛肉"
 const squash = (n: string) => n.normalize("NFKC").replace(/\s+/g, "").toLowerCase();
 /**
  * 同じ物か(登録のときの「すでにストックにあります」・買い物リストの重複・残りわずかの印を外すとき)。
- * 例:「玉ねぎ」と「たまねぎ」は同じ。「湖池屋 ポテトチップス」と「チョコバッキー」はちがう(どちらも「お菓子」だが別の物)
+ * 例:「玉ねぎ」と「たまねぎ」・「牛乳」と「明治 おいしい牛乳」は同じ。「湖池屋 ポテトチップス」と「チョコバッキー」はちがう(どちらも「お菓子」だが別の物)。
+ * メーカー名の付いた商品どうしは、名前どうしで比べる
  */
 export function sameItem(a: string, b: string) {
   const fa = lookupFood(a), fb = lookupFood(b);
@@ -270,8 +271,15 @@ export function sameItem(a: string, b: string) {
     const x = squash(a), y = squash(b);
     return x.includes(y) || y.includes(x); // 「ポテトチップス」と「湖池屋 ポテトチップス のり塩」は同じ物とみなす
   }
+  // どちらもメーカー名などが付いた商品名なら、名前どうしで比べる(「ひかり味噌 円熟こうじみそ」と「◯◯ 合わせみそ」は別の物)
+  if (fa && fb && fa.k[0] === fb.k[0] && !isPlain(a, fa.k) && !isPlain(b, fb.k)) {
+    const x = squash(a), y = squash(b);
+    return x.includes(y) || y.includes(x);
+  }
   return matchIngredient(a, b) || matchIngredient(b, a);
 }
+/** 「たまねぎ」「牛乳」のように、食品の名前だけ(商品名ではない) */
+const isPlain = (name: string, keys: string[]) => keys.some((k) => squash(k) === squash(name));
 
 /** 材料名に合うストックを探す("A|B" はどちらか) */
 export function findStock(ing: string, items: Item[]): Item | undefined {

@@ -60,6 +60,7 @@ export const FOODS: Food[] = [
   {k:["めんつゆ"],e:"🍶",cat:"season",st:"room",type:"shomi",ost:"fridge",od:14,unit:"本",tip:"開封後は必ず冷蔵。ストレートタイプは3日以内。"},
   {k:["焼肉のたれ","たれ"],e:"🧴",cat:"season",st:"room",type:"shomi",ost:"fridge",od:14,unit:"本",tip:"開封後は必ず冷蔵、2週間が目安。"},
   {k:["ジャム"],e:"🍓",cat:"season",st:"room",type:"shomi",ost:"fridge",od:14,unit:"瓶",tip:"清潔なスプーンで取る。"},
+  {k:["鍋つゆ","鍋の素","鍋スープ"],e:"🍲",cat:"season",st:"room",type:"shomi",ost:"fridge",od:3,unit:"袋",tip:"開ける前は常温。開けたら冷蔵して早めに(ストレートは2〜3日)。濃縮タイプは表示を確認。"},
   {k:["味噌","みそ"],e:"🥣",cat:"season",st:"fridge",type:"shomi",ost:"fridge",od:90,unit:"個",tip:"冷蔵で。冷凍しても固まらず使える。"},
   {k:["みりん"],e:"🍶",cat:"season",st:"room",type:"shomi",ost:"room",od:30,unit:"本",tip:"本みりんはキャップを閉めて冷暗所で(冷蔵して白く結晶化しても品質は問題なし)。みりん風調味料は開封後冷蔵。"},
   {k:["酢"],e:"🍶",cat:"season",st:"room",type:"shomi",ost:"room",od:180,unit:"本",tip:"穀物酢・米酢は常温でOK。黒酢・りんご酢は3ヶ月目安、カンタン酢など調味酢は開封後冷蔵。"},

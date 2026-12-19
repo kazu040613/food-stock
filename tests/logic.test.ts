@@ -180,3 +180,11 @@ test("同じ物か:ひとまとめの食品データ(お菓子など)でも、�
   assert.equal(sameItem("牛乳", "明治 おいしい牛乳"), true);
   assert.equal(sameThing("湖池屋 ポテトチップス", "シャトレーゼ チョコバッキー"), false);
 });
+
+test("同じ物か:メーカー名の付いた商品どうしは名前で比べる(鍋つゆと味噌はちがう)", () => {
+  assert.equal(lookupFood("ミツカン 濃厚みそ鍋つゆ 750g")?.k[0], "鍋つゆ");
+  assert.equal(sameItem("ミツカン 濃厚みそ鍋つゆ 750g", "ひかり味噌 円熟こうじみそ 750g"), false);
+  assert.equal(sameItem("味噌", "ひかり味噌 円熟こうじみそ 750g"), true);
+  assert.equal(sameItem("明治 おいしい牛乳", "明治 おいしい牛乳 1000ml"), true);
+  assert.equal(sameItem("牛乳", "明治 おいしい牛乳"), true);
+});
