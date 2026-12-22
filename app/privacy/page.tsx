@@ -5,7 +5,7 @@ export const metadata: Metadata = { title: `プライバシーポリシー | ${S
 
 export default function Page() {
   return (
-    <Legal title="プライバシーポリシー" revised="2026年12月8日">
+    <Legal title="プライバシーポリシー" revised="2026年12月22日">
       <p>{SITE.operator}(以下「運営者」)は、「{SITE.name}」および「バーコード辞書づくり」(以下まとめて「本サービス」)における利用者の情報を、次のとおり取り扱います。</p>
 
       <h2>1. 集める情報</h2>
