@@ -29,6 +29,7 @@ export async function handleApi(req: Request, env: Env): Promise<Response> {
   const url = new URL(req.url);
   const path = url.pathname.replace(/\/+$/, "");
   const db = env.DB;
+  const ip = req.headers.get("cf-connecting-ip"); // Cloudflare が付ける接続元(利用者は書き換えられない)
   const secure = url.protocol === "https:";
   try {
     // 他のサイトからの書き込みを断る(アプリは必ずこの印を付けて送る)
@@ -38,7 +39,7 @@ export async function handleApi(req: Request, env: Env): Promise<Response> {
 
     /* ----- ログインなしで使えるもの ----- */
     if (path === "/api/auth/signup") {
-      const token = await auth.signUp(env, String(b.email ?? ""), String(b.password ?? ""), String(b.display_name ?? ""), env.APP_URL || url.origin, auth.safeNext(b.next));
+      const token = await auth.signUp(env, String(b.email ?? ""), String(b.password ?? ""), String(b.display_name ?? ""), env.APP_URL || url.origin, auth.safeNext(b.next), ip);
       // メールの確認が必要なときは、まだログインしない
       if (!token) return ok({ confirm: true });
       return ok(null, { "set-cookie": auth.sessionCookie(token, secure) });
@@ -56,7 +57,7 @@ export async function handleApi(req: Request, env: Env): Promise<Response> {
       return ok(null, { "set-cookie": auth.sessionCookie(token, secure) });
     }
     if (path === "/api/auth/recover") {
-      await auth.requestReset(env, String(b.email ?? ""), env.APP_URL || url.origin);
+      await auth.requestReset(env, String(b.email ?? ""), env.APP_URL || url.origin, ip);
       return ok(null);
     }
     if (path === "/api/auth/reset/check") return ok({ valid: await auth.checkReset(db, String(b.token ?? "")) });

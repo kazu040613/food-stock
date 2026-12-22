@@ -48,6 +48,28 @@ async function tooMany(db: D1Database, k: string, max: number, minutes: number) 
 const noteFailStmt = (db: D1Database, k: string) => db.prepare("insert into auth_attempts (k) values (?)").bind(k);
 const noteFail = (db: D1Database, k: string) => noteFailStmt(db, k).run();
 
+/** 接続元(IPアドレス)を記録用の値にする。IPv6 は1つの家で番号が変わるので、前半(/64)でまとめる */
+export async function ipKey(ip: string | null | undefined) {
+  ip = String(ip ?? "").trim().toLowerCase();
+  if (!ip) return "";
+  if (ip.includes(":") && !ip.includes(".")) {
+    const [head, tail] = ip.split("::");
+    const h = head ? head.split(":") : [];
+    const t = tail ? tail.split(":") : [];
+    const all = tail === undefined ? h : [...h, ...Array(Math.max(0, 8 - h.length - t.length)).fill("0"), ...t];
+    ip = all.slice(0, 4).map((x) => x.replace(/^0+(?=.)/, "")).join(":");
+  }
+  return (await sha256hex("ip:" + ip)).slice(0, 32);
+}
+const IP_MAX = 10; // 同じ接続元から1時間に10回まで(登録・再設定それぞれ)
+/** 同じ接続元からの使いすぎを断る。IPが分からないとき(手元のテスト)は数えない */
+async function limitIp(db: D1Database, kind: string, ip: string | null | undefined) {
+  const h = await ipKey(ip);
+  if (!h) return;
+  if (await tooMany(db, `${kind}:${h}`, IP_MAX, 60)) throw new ApiError("Too many requests. For security purposes, please wait.", 429);
+  await noteFail(db, `${kind}:${h}`);
+}
+
 /* ---------- ログイン情報(セッション) ---------- */
 function parseCookie(req: Request, name: string) {
   const c = req.headers.get("cookie") ?? "";
@@ -112,10 +134,14 @@ export function safeNext(next: unknown) {
   return /^\/(touroku)?(\?(invite|c)=[A-Za-z0-9_-]{1,40})?$/.test(n) ? n : "/";
 }
 
-/** メールを送ってよいか(同じメールに1時間に3回まで・全体で1時間に100回まで)。数えたら true */
+const SIGNUP_MAX = 200; // アプリ全体で1時間に登録できる数
+/**
+ * メールを送ってよいか(同じメールに1時間に3回まで)。数えたら true。
+ * 全体の上限は種類ごとに分ける(登録が殺到しても、パスワードの再設定は止まらないように)
+ */
 async function mayMail(db: D1Database, kind: string, email: string) {
-  if (await tooMany(db, `${kind}:${email}`, 3, 60) || await tooMany(db, "mail", 100, 60)) return false;
-  await db.batch([noteFailStmt(db, `${kind}:${email}`), noteFailStmt(db, "mail")]);
+  if (await tooMany(db, `${kind}:${email}`, 3, 60) || await tooMany(db, `mail:${kind}`, kind === "confirm" ? SIGNUP_MAX : 100, 60)) return false;
+  await db.batch([noteFailStmt(db, `${kind}:${email}`), noteFailStmt(db, `mail:${kind}`)]);
   return true;
 }
 
@@ -142,14 +168,15 @@ async function sendConfirm(env: Env, userId: string, email: string, appUrl: stri
  * 登録する。メールを送れるとき(RESEND_API_KEY がある)は確認メールを送り、ログインはしない(null を返す)。
  * 送れないとき(テスト・準備前)は、今までどおりすぐログインする(合言葉を返す)
  */
-export async function signUp(env: Env, email: string, password: string, displayName: string, appUrl = "", next = "/") {
+export async function signUp(env: Env, email: string, password: string, displayName: string, appUrl = "", next = "/", ip: string | null = null) {
   const db = env.DB;
   email = String(email ?? "").trim().toLowerCase();
   password = String(password ?? "");
   if (!EMAIL_RE.test(email) || email.length > 254) throw new ApiError("Unable to validate email address: invalid format", 400);
   if (password.length < 6) throw new ApiError("Password should be at least 6 characters.", 422);
   if (password.length > 200) throw new ApiError("Password is too long", 422);
-  if (await tooMany(db, "signup", 30, 60)) throw new ApiError("Email rate limit exceeded", 429);
+  await limitIp(db, "signupip", ip);
+  if (await tooMany(db, "signup", SIGNUP_MAX, 60)) throw new ApiError("Email rate limit exceeded", 429);
   const name = String(displayName ?? "").trim().slice(0, 40);
   const confirm = Boolean(env.RESEND_API_KEY);
   const exists = await db.prepare("select id, email_verified_at from users where email = ?").bind(email).first<{ id: string; email_verified_at: string | null }>();
@@ -251,11 +278,12 @@ const RESET_MIN = 30;
  * 再設定のメールを送る。登録のないメールでも同じ返事にする(誰が使っているかを知られないため)
  * 返り値:送ったリンクの合言葉(テスト用。登録がなければ null)
  */
-export async function requestReset(env: Env, email: string, appUrl: string): Promise<string | null> {
+export async function requestReset(env: Env, email: string, appUrl: string, ip: string | null = null): Promise<string | null> {
   const db = env.DB;
   email = String(email ?? "").trim().toLowerCase();
   if (!EMAIL_RE.test(email) || email.length > 254) throw new ApiError("Unable to validate email address: invalid format", 400);
   if (!env.RESEND_API_KEY) throw new ApiError("Email sending is not configured", 503, "mail_not_ready");
+  await limitIp(db, "resetip", ip);
   if (!(await mayMail(db, "reset", email))) throw new ApiError("Email rate limit exceeded", 429);
   const u = await db.prepare("select id from users where email = ?").bind(email).first<{ id: string }>();
   if (!u) return null;

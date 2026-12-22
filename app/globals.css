@@ -1008,3 +1008,26 @@ body:has(.adm-root){background:#070b0e}
 .room-bar .chip{flex-shrink:0;white-space:nowrap}
 .room-bar .chip small{margin-left:4px;opacity:.7}
 .room-bar .room-edit{border-style:dashed;color:var(--sub)}
+
+/* ---------- 紹介ページ(ログインしていないとき) ---------- */
+.lp{max-width:560px;margin:0 auto;padding:0 18px 24px}
+.lp section{margin-top:36px}
+.lp h2{font-size:19px;font-weight:900;text-align:center;margin:0 0 14px}
+.lp h3{font-size:15px;font-weight:900;margin:0 0 2px}
+.lp p{font-size:13.5px;line-height:1.75;color:var(--sub);margin:0}
+.lp-top{display:flex;justify-content:space-between;align-items:center;padding:14px 0}
+.lp-top b{display:flex;align-items:center;gap:6px;font-size:17px;font-weight:900}
+.lp-top button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:10px 18px;font-weight:700;font-size:13px;color:var(--ink)}
+.lp .lp-hero{text-align:center;margin-top:20px}
+.lp-hero h1{font-size:27px;font-weight:900;line-height:1.45;margin:0 0 12px}
+.lp-hero .save{max-width:320px;margin:20px auto 26px;display:block}
+.lp-hero img{display:block;width:72%;max-width:300px;height:auto;margin:0 auto;border:6px solid var(--card);border-radius:30px;box-shadow:0 8px 30px rgba(40,30,10,.14)}
+.lp-features{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.lp-features li{display:flex;gap:14px;align-items:center;padding:16px}
+.lp-how{padding:16px}
+.lp-how p+h3{margin-top:14px}
+.lp-qa{padding:4px 16px}
+.lp-qa details+details{border-top:1px solid var(--line)}
+.lp-qa summary{padding:14px 0;font-weight:700;font-size:14px;cursor:pointer}
+.lp-qa details p{padding-bottom:14px}
+.lp-form .center{min-height:0;padding:0}

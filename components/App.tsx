@@ -7,7 +7,8 @@ import { isConfigured, api, storedSession } from "@/lib/backend";
 import Auth from "./Auth";
 import Setup from "./Setup";
 import Main from "./Main";
-import { registerSW } from "@/lib/push";
+import Landing from "./Landing";
+import { isStandalone, registerSW } from "@/lib/push";
 import { isOnline, recallHid, rememberHid } from "@/lib/offline";
 
 const INVITE_KEY = "food-stock-pending-invite";
@@ -102,7 +103,8 @@ export default function App() {
   if (session === undefined || (session && householdId === undefined)) {
     return <Spinner />;
   }
-  if (!session) return <Auth hasInvite={Boolean(invite)} />;
+  // 招待された人・ホーム画面のアプリで開いた人には、紹介を出さずにログイン画面だけ
+  if (!session) return invite || isStandalone() ? <Auth hasInvite={Boolean(invite)} /> : <Landing />;
   if (!householdId) {
     return (
       <Setup

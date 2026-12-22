@@ -36,8 +36,8 @@ function returnTo() {
 
 export const ja = (m: string) => ERRORS.find(([re]) => re.test(m))?.[1] ?? "うまくいきませんでした。時間をおいてもう一度試してください";
 
-export default function Auth({ hasInvite, title, lead }: { hasInvite: boolean; title?: string; lead?: string }) {
-  const [mode, setMode] = useState<"login" | "signup" | "forgot">(hasInvite ? "signup" : "login");
+export default function Auth({ hasInvite, title, lead, start }: { hasInvite: boolean; title?: string; lead?: string; start?: "login" | "signup" }) {
+  const [mode, setMode] = useState<"login" | "signup" | "forgot">(start ?? (hasInvite ? "signup" : "login"));
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
