@@ -43,6 +43,7 @@ await check("商品情報の関数(ログインなしは断る)", async () => {
 await check("商品情報API(キーと接続)", async () => {
   const r = await fetch(`${FN}/jan`, { method: "POST", headers: H, body: '{"selftest":true,"force":true}', signal: AbortSignal.timeout(30000) });
   const j = await body(r);
+  if (j.off) return "使わない設定";
   if (!j.ok) throw new Error(j.reason ?? `HTTP ${r.status}`);
   return j.name;
 });

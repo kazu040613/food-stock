@@ -16,10 +16,11 @@ type Stats = {
   items_food: number; items_daily: number; items_new7_food: number; items_new7_daily: number; items_new14: Day[]; shopping_open: number;
   barcodes: number; dict_codes: number; dict_listed: number; dict_entries: number; contributors: number;
   push_subs: number; push_sent_today: number; jan_found: number; jan_not_found: number; jan_calls24: number; reports_open?: number;
+  scans30?: Partial<Record<"dict" | "api" | "none", number>>; dict_same_api?: number;
   households_using: number; push_households: number; features30: Partial<Record<"shopping" | "cook" | "daily" | "freeze", number>>;
   health: Health; now: string;
 };
-type Check = { state: "ok" | "ng" | "wait"; text: string };
+type Check = { state: "ok" | "ng" | "wait" | "off"; text: string };
 
 const ago = (iso?: string | null) => {
   if (!iso) return "記録なし";
@@ -107,7 +108,7 @@ function Feat({ label, n, total, color }: { label: string; n: number; total: num
   );
 }
 
-const TAG = { ok: "ONLINE", ng: "ALERT", wait: "CHECKING" } as const;
+const TAG = { ok: "ONLINE", ng: "ALERT", wait: "CHECKING", off: "OFF" } as const;
 function Status({ title, c, extra }: { title: string; c: Check; extra?: string }) {
   return (
     <div className={`adm-status ${c.state}`}>
@@ -160,9 +161,10 @@ export default function AdminApp() {
   const [apiChecked, setApiChecked] = useState<string | null>(null);
   const checkApi = useCallback((force: boolean) => {
     apiAt.current = Date.now();
-    setApi((a) => (a.state === "ok" || a.state === "ng" ? a : { state: "wait", text: "" }));
+    setApi((a) => (a.state !== "wait" ? a : { state: "wait", text: "" }));
     api.functions.invoke("jan", { body: { selftest: true, force } })
       .then(({ data: d, error: e }) => {
+        if (!e && d?.off) { setApi({ state: "off", text: "使わない設定です(みんなの辞書だけ)" }); setApiChecked(null); return; }
         const ok = !e && d?.ok;
         setApi(ok ? { state: "ok", text: "つながっています" } : { state: "ng", text: "つながりません" });
         setApiChecked(d?.checked_at ?? new Date().toISOString());
@@ -216,11 +218,15 @@ export default function AdminApp() {
 
   const s = stats;
   const cron = cronCheck(s.health);
-  const checks = [site, janApi, cron];
+  const checks = [site, janApi, cron].filter((c) => c.state !== "off");
   const ng = checks.filter((c) => c.state === "ng").length;
   const okN = checks.filter((c) => c.state === "ok").length;
   const janTotal = s.jan_found + s.jan_not_found;
   const hit = janTotal ? Math.round((s.jan_found / janTotal) * 100) : 0;
+
+  const sc = { dict: s.scans30?.dict ?? 0, api: s.scans30?.api ?? 0, none: s.scans30?.none ?? 0 };
+  const scTotal = sc.dict + sc.api + sc.none;
+  const pct = (x: number) => (scTotal ? Math.round((x / scTotal) * 100) : 0);
 
   return (
     <div className="adm-root">
@@ -301,6 +307,19 @@ export default function AdminApp() {
         <div className="adm-card" style={{ marginTop: 10 }}>
           <div className="adm-card-h"><b>商品データベースで見つかった割合</b><small className="adm-mono">{hit}%</small></div>
           <div className="adm-meter"><i style={{ width: `${hit}%` }} /></div>
+        </div>
+
+        <div className="adm-card" style={{ marginTop: 10 }}>
+          <div className="adm-card-h"><b>読み取って名前が出た割合</b><small className="adm-mono">30 DAYS / {fmt(scTotal)}回</small></div>
+          <div className="adm-feats">
+            {([["辞書だけで出た", sc.dict, "#2fd08a"], ["商品情報APIで出た", sc.api, "#ffb547"], ["出なかった", sc.none, "#ff7aa8"]] as [string, number, string][]).map(([label, n, c]) => (
+              <div key={label} className="adm-feat" style={{ ["--c" as string]: c }}>
+                <span>{label}</span><div className="adm-meter"><i style={{ width: `${pct(n)}%` }} /></div>
+                <b className="adm-mono">{n}<small>回・{pct(n)}%</small></b>
+              </div>
+            ))}
+          </div>
+          <p className="adm-note">家庭のアプリの読み取りだけ(辞書づくりと、その家で登録済みの物は数えません)。「辞書だけで出た」が50%以上なら、APIをやめる目安。<br />協力者の登録のうち、APIの名前と同じ物:{fmt(s.dict_same_api)}件</p>
         </div>
 
         <h2 className="adm-h adm-mono">DICTIONARY</h2>

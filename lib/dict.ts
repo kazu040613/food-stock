@@ -93,8 +93,9 @@ export function validCode(raw: string): boolean {
 /** offline=電波がない、slow=時間がかかって答えが来なかった(しばらくして調べ直すと見つかることが多い) */
 export type LookupResult = { hit: SharedHit | null; offline?: boolean; slow?: boolean };
 
-/** みんなの辞書 → 商品データベース を、サーバーへの1回の問い合わせで調べる(スマホの記録があればそれを使う) */
-export async function lookupCode(raw: string): Promise<LookupResult> {
+/** count = 名前が出た割合に数える(家庭のアプリの読み取りだけ)
+ * みんなの辞書 → 商品データベース を、サーバーへの1回の問い合わせで調べる(スマホの記録があればそれを使う) */
+export async function lookupCode(raw: string, count = false): Promise<LookupResult> {
   const code = normCode(raw);
   if (!/^[0-9]{8,14}$/.test(code)) return { hit: null };
   // 1. スマホの記録(前に商品データベースで見つかった物)があれば、通信せずにすぐ使う
@@ -103,8 +104,10 @@ export async function lookupCode(raw: string): Promise<LookupResult> {
     learnMaker(cached.maker);
     // 裏でサーバーにも聞いておく:辞書で直された・登録された名前があれば、次からはそちらを使う
     if (typeof navigator === "undefined" || navigator.onLine) {
-      api.functions.invoke("jan", { body: { code, dict: true } }).then((res) => {
-        const d = res.data as { found?: boolean; source?: string; name?: string; genre?: string; maker?: string } | null;
+      api.functions.invoke("jan", { body: { code, dict: true, count } }).then((res) => {
+        const d = res.data as { found?: boolean; source?: string; name?: string; genre?: string; maker?: string; reason?: string } | null;
+        // 商品データベースを使わない設定になった:スマホの記録も次から使わない
+        if (!res.error && d?.reason === "no_key") { cacheDrop(code); return; }
         if (res.error || !d?.found || !d.name) return;
         if (d.source === "dict") cacheDrop(code);
         else cachePut(code, apiHitFrom(d.name, d.genre ?? "", d.maker ?? ""));
@@ -115,7 +118,7 @@ export async function lookupCode(raw: string): Promise<LookupResult> {
   if (typeof navigator !== "undefined" && !navigator.onLine) return { hit: null, offline: true };
   // 2. サーバーに1回だけ聞く(辞書 → 商品データベース)。初めての商品は時間がかかることがあるので15秒まで待つ
   try {
-    const call = api.functions.invoke("jan", { body: { code, dict: true } });
+    const call = api.functions.invoke("jan", { body: { code, dict: true, count } });
     const timeout = new Promise<null>((r) => setTimeout(() => r(null), 15000));
     const res = await Promise.race([call, timeout]);
     if (!res) return { hit: null, slow: true };

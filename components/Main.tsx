@@ -624,7 +624,7 @@ export default function Main({ session, householdId, onLeft }: {
     if (bc) { setMode(bc.kind === "daily" ? "daily" : "food"); setScan({ code, nonce }); return; }
     // 先にカードを開いて、探した結果はあとから入れる
     setScan({ code, nonce, pending: true });
-    const { hit, offline, slow } = await lookupCode(code);
+    const { hit, offline, slow } = await lookupCode(code, true);
     if (lastScan.current !== code) return; // その間に別の番号を読み取った
     if (hit?.kind) setMode(hit.kind === "daily" ? "daily" : "food");
     setScan({ code, nonce: nonce + 1, hit, offline, slow, update: true });

@@ -7,9 +7,10 @@ import type { Env } from "./env";
 import type { Session } from "./auth";
 import { lookup } from "./dict";
 import { fromApi, fromApiError, isInstore, validJan, type ApiProduct, type Result } from "./jan-core";
-import { nowIso } from "./util";
+import { jstToday, nowIso } from "./util";
 
 const base = (env: Env) => env.JAN_API_BASE ?? "https://jancode.tanaharu.jp/api/v1";
+const off = (env: Env) => env.JAN_API === "off";
 const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
 
 async function cachePut(env: Env, code: string, found: boolean, display: string | null, name: string | null, maker: string | null, genre: string | null) {
@@ -22,6 +23,7 @@ async function cachePut(env: Env, code: string, found: boolean, display: string 
 
 /** 接続確認:テスト用コードでAPIにつながるか(ログイン不要)。30分覚えておく。force でも1分に1回まで */
 export async function janSelftest(env: Env, force: boolean) {
+  if (off(env)) return { ok: false, off: true, reason: "off" };
   if (!env.JAN_API_KEY) return { ok: false, reason: "no_key" };
   const db = env.DB;
   const keep = force ? 60_000 : 30 * 60_000;
@@ -48,7 +50,23 @@ export async function janSelftest(env: Env, force: boolean) {
   return { ...out, checked_at: nowIso(), cached: false };
 }
 
+/**
+ * 名前を調べる。count: true(家庭のアプリの読み取り)のときだけ、名前が出たかを1日ごとの件数に足す。
+ * 辞書づくりの読み取りは「まだ無い物」を探すので数えない。お店独自の番号・通信の失敗も数えない
+ */
 export async function janLookup(env: Env, s: Session, body: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const r = await find(env, s, body);
+  if (body.count === true) {
+    const kind = r.found ? (r.source === "dict" ? "dict" : "api") : r.reason === "not_found" || r.reason === "no_key" ? "none" : null;
+    if (kind) {
+      await env.DB.prepare("insert into scan_days (day, result, n) values (?, ?, 1) on conflict (day, result) do update set n = n + 1")
+        .bind(jstToday(), kind).run().catch((e) => console.error("scan count failed", e)); // 数えられなくても検索は返す
+    }
+  }
+  return r;
+}
+
+async function find(env: Env, s: Session, body: Record<string, unknown>): Promise<Record<string, unknown>> {
   const db = env.DB;
   const code = String(body.code ?? "").trim();
 
@@ -59,6 +77,8 @@ export async function janLookup(env: Env, s: Session, body: Record<string, unkno
 
   if (!validJan(code)) return { found: false, reason: "invalid" } satisfies Result;
   if (isInstore(code)) return { found: false, reason: "instore" } satisfies Result;
+
+  if (off(env)) return { found: false, reason: "no_key" } satisfies Result;
 
   const row = await db.prepare("select * from jan_cache where code = ? and fetched_at > case when found = 1 then ? else ? end")
     .bind(code, ago(30 * 86400_000), ago(7 * 86400_000)).first<{ found: number; display_name: string | null; name: string | null; maker: string | null; genre: string | null }>();

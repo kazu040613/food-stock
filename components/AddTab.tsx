@@ -145,7 +145,7 @@ export default function AddTab(p: Props) {
       } else {
         p.toast(p.scan.offline ? "📴 電波がないため探せませんでした<br>名前を入れてください"
           : p.scan.slow ? "⏳ 商品データベースの返事が遅れています<br>自動で調べ直します(そのまま待つか、名前を入れてね)"
-          : "初めての商品です<br>メーカーから名前を入れてね(次から自動で出ます)");
+          : "✏️ まだ辞書にない商品です<br>パッケージの名前を入れてね(次からは自動で出ます)");
         if (!p.scan.update) { pick(""); setAutoName(true); }
         setTimeout(() => draftNameRef.current?.focus(), 400);
       }

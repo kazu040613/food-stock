@@ -804,6 +804,7 @@ body:has(.adm-root){background:#070b0e}
 .adm-status small{display:block;font-size:11px;color:#8fb3a4;margin-top:2px}
 .adm-status .adm-tag{font-size:10px;letter-spacing:.18em;font-weight:800}
 .adm-status.ok .adm-tag{color:#7df0b8}.adm-status.ng .adm-tag{color:#ff8a8a}.adm-status.wait .adm-tag{color:#ffd36b}
+.adm-status.off{opacity:.6}.adm-status.off .adm-dot{background:#7c8f88}
 .adm-status.ng{border-color:rgba(255,99,99,.4);background:rgba(255,80,80,.07)}
 .adm-dot{position:absolute;top:14px;right:14px;width:10px;height:10px;border-radius:50%}
 .adm-status.ok .adm-dot{background:#2fd08a;box-shadow:0 0 12px #2fd08a}

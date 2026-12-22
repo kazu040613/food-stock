@@ -240,7 +240,7 @@ export default function DictApp() {
       setCatTouched(true);
       setNote(`${hitLabel(hit)}の名前です。合っていればそのまま登録してください`);
     } else {
-      setNote(slow ? "商品データベースから返事がありませんでした。名前を入れてください" : "初めての商品です。名前を入れてください");
+      setNote(slow ? "商品データベースから返事がありませんでした。名前を入れてください" : "🎉 まだ辞書にない商品です。あなたが最初の登録者!パッケージの名前を入れてください");
       setTimeout(() => nameRef.current?.focus(), 100);
     }
   };

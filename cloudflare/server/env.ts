@@ -21,6 +21,8 @@ export interface Env {
   /** 商品情報API(TanaHaru Networks)のキー。Cloudflare の Secrets に置く */
   JAN_API_KEY?: string;
   JAN_API_BASE?: string;
+  /** "off" にすると商品情報API(保存済みの結果も)を使わず、みんなの辞書だけにする。wrangler.jsonc の vars */
+  JAN_API?: string;
   /** 定期チェック用(scripts/health.mjs)の合言葉。Cloudflare の Secrets に置く。無ければ health は使えない */
   HEALTH_TOKEN?: string;
   /** メール送信(Resend)のキー。Cloudflare の Secrets に置く。無ければパスワード再設定のメールは送れない */

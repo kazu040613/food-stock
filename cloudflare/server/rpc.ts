@@ -3,7 +3,7 @@ import type { D1Database } from "./env";
 import type { Session } from "./auth";
 import { effective, listedCodes, lookup } from "./dict";
 import { bumpRev } from "./rest";
-import { ApiError, forbidden, isJanLike, isUuid, jstToday, nfkc, nowIso, randomFrom, uuid } from "./util";
+import { nkey, ApiError, forbidden, isJanLike, isUuid, jstToday, nfkc, nowIso, randomFrom, uuid } from "./util";
 
 type Args = Record<string, unknown>;
 type Ctx = { db: D1Database; s: Session; me: string };
@@ -107,7 +107,15 @@ async function adminStats(c: Ctx) {
   const today = jstToday();
   const since30 = jstToday(new Date(Date.now() - 30 * 86400_000));
   const features = (await db.prepare("select feature, count(distinct household_id) n from feature_days where day > ? group by feature").bind(since30).all<{ feature: string; n: number }>()).results;
+  const scans = (await db.prepare("select result, sum(n) n from scan_days where day > ? group by result").bind(since30).all<{ result: string; n: number }>()).results;
+  // 協力者の登録のうち、商品情報APIの名前と同じ物(APIをやめるときに見直す目安)
+  const pairs = (await db.prepare(
+    "select v.code, v.nkey, c.display_name, c.name from barcode_votes v join jan_cache c on c.code = v.code and c.found = 1 where v.source = 'dict'",
+  ).all<{ code: string; nkey: string; display_name: string | null; name: string | null }>()).results;
+  const sameAsApi = new Set(pairs.filter((p) => [p.display_name, p.name].some((x) => x && nkey(x) === p.nkey)).map((p) => p.code)).size;
   return {
+    scans30: Object.fromEntries(scans.map((r) => [r.result, r.n])),
+    dict_same_api: sameAsApi,
     households: await n("select count(*) n from households"),
     households_active7: await n("select count(distinct household_id) n from items where updated_at > ?", ago(7)),
     members: await n("select count(*) n from household_members"),
